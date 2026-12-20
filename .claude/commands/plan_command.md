@@ -1,6 +1,9 @@
-# Synthesize Implementation Plan
+# Implementation Plan
 
-Critically evaluate the proposed implementation strategies provided below (from one or more AI assistants) and synthesize a comprehensive, step-by-step implementation plan tailored to our active Tauri 2.0 / Svelte 5 sub-project.
+Generate a comprehensive, step-by-step implementation plan tailored to our active Tauri 2.0 / Svelte 5 sub-project.
+
+- **If external AI proposals are provided below:** Critically evaluate and synthesize them against our codebase.
+- **If only a feature request, bug report, or requirements are provided:** Inspect the relevant files in the active sub-project and design the implementation plan from scratch.
 
 ## Input(s)
 $ARGUMENTS
@@ -8,8 +11,10 @@ $ARGUMENTS
 ## Phase 1: Analysis & Alignment
 Structure your response **exactly** as follows:
 
-1. **Input Reconciliation Log:** Extract every unique recommendation from the provided inputs. List them bullet by bullet. Next to each, explicitly mark it as `[ACCEPTED]`, `[MODIFIED]`, or `[REJECTED]`, along with a 1-sentence technical justification.
-2. **Critical Peer Review & Gap Analysis:** Flag any accepted/modified points that conflict with standard Tauri security paradigms, Svelte 5 state management, or rely on OS-specific behavior. Identify missing steps (e.g., frontend-to-backend IPC command bindings, cross-platform path normalization, `pnpm` workspace sync issues, or Rust error handling) and add them to the plan.
+1. **Input Reconciliation Log (Conditional):**
+   - *If external AI proposals were provided:* Extract every unique recommendation bullet by bullet. Next to each, explicitly mark it as `[ACCEPTED]`, `[MODIFIED]`, or `[REJECTED]`, along with a 1-sentence technical justification.
+   - *If no external AI proposals were provided:* Replace this section with a **Codebase & Scope Analysis** listing the existing files, Tauri IPC commands, Svelte 5 components, or configs that will be affected.
+2. **Critical Peer Review & Gap Analysis:** Flag any points or design choices that conflict with standard Tauri security paradigms, Svelte 5 state management, or rely on OS-specific behavior. Identify missing steps (e.g., frontend-to-backend IPC command bindings, cross-platform path normalization, `pnpm` workspace sync issues, or Rust error handling) and add them to the plan.
 3. **The Structured Plan:** Organize the final implementation plan by logical domains (e.g., Workspace Configuration, Svelte 5 Frontend UI, Tauri IPC & Core Rust Logic, Cross-Platform CI/CD). Ensure CI/CD steps explicitly reference the app's workflow files in `../.github/workflows/` (at the `rust/` root).
 4. **Approval Pause:** Do not write code or create files yet. Wait for explicit approval.
 
