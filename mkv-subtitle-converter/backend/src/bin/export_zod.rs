@@ -10,6 +10,11 @@ fn main() {
     builder.register_mut::<SubtitleMetadata>();
     builder.register_mut::<DirectoryStats>();
     builder.register_mut::<FileStat>();
+    builder.register_mut::<ConversionMode>();
+    builder.register_mut::<CollisionPolicy>();
+    builder.register_mut::<SourceKind>();
+    builder.register_mut::<SourceCounts>();
+    builder.register_mut::<RunSummary>();
 
     let mut zod_str = Zod::default()
         .export(&builder, &specta_serde::Format)

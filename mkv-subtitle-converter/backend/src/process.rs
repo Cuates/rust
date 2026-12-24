@@ -10,7 +10,7 @@ use tauri_plugin_shell::process::CommandEvent;
 pub const EVENT_PROCESS_LOG: &str = "process-log";
 
 use crate::error::AppError;
-use crate::models::{AppState, IpcPayloadData, SubtitleMetadata};
+use crate::models::{AppState, IpcPayloadData, SourceKind, SubtitleMetadata};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FileOutcome {
@@ -709,6 +709,7 @@ pub async fn process_one_mkv_file<R: tauri::Runtime>(
                     },
                     codec: stream.codec.clone(),
                     source_file: file_name.clone(),
+                    source: SourceKind::Embedded,
                 });
             }
             Ok(Ok(Err((stream, err_msg)))) => {

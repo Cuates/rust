@@ -85,6 +85,8 @@ pub async fn process_mkv_directory<R: tauri::Runtime>(
     let _ = on_progress.send(IpcPayloadData::StartedScanned {
         total_count,
         folder_counts: folder_counts.clone(),
+        mkv_count: total_count,
+        srt_count: 0,
     });
     append_log(
         &app,
@@ -585,6 +587,8 @@ pub async fn get_directory_stats(
                 exists: false,
                 file_count: 0,
                 total_size_bytes: 0,
+                mkv_count: 0,
+                srt_count: 0,
                 files: Vec::new(),
             };
         }
@@ -620,6 +624,8 @@ pub async fn get_directory_stats(
             exists: true,
             file_count,
             total_size_bytes,
+            mkv_count: file_count,
+            srt_count: 0,
             files,
         }
     })
@@ -889,6 +895,7 @@ pub fn sort_natural(a: &SubtitleMetadata, b: &SubtitleMetadata) -> std::cmp::Ord
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::models::SourceKind;
 
     #[test]
     fn test_classify_result() {
@@ -914,6 +921,7 @@ mod tests {
             track_name: String::new(),
             codec: String::new(),
             source_file: String::new(),
+            source: SourceKind::Embedded,
         };
         assert_eq!(
             classify_result(std::slice::from_ref(&md), &[], FileOutcome::Processed),
@@ -956,6 +964,7 @@ mod tests {
                 track_name: String::new(),
                 codec: String::new(),
                 source_file: String::new(),
+                source: SourceKind::Embedded,
             },
             SubtitleMetadata {
                 file: "Track 2".into(),
@@ -963,6 +972,7 @@ mod tests {
                 track_name: String::new(),
                 codec: String::new(),
                 source_file: String::new(),
+                source: SourceKind::Embedded,
             },
             SubtitleMetadata {
                 file: "Track 1".into(),
@@ -970,6 +980,7 @@ mod tests {
                 track_name: String::new(),
                 codec: String::new(),
                 source_file: String::new(),
+                source: SourceKind::Embedded,
             },
         ];
         items.sort_by(sort_natural);

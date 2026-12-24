@@ -86,12 +86,12 @@ Phase A results: held back SvelteKit 3 (open advisories: 1 high, 1 moderate, 2 l
 
 ## Domain 1: Backend models and IPC types
 
-- [ ] Add `ConversionMode { Embedded, Loose, Both }`, `CollisionPolicy { Skip, Overwrite, KeepBoth }`, `SourceKind { Embedded, Loose }` to `backend/src/models.rs` (serde camelCase, `specta::Type`).
-- [ ] Add `source: SourceKind` to `SubtitleMetadata`.
-- [ ] Extend `IpcPayloadData::StartedScanned` with `mkv_count` and `srt_count`; update the serialization test.
-- [ ] Add typed `RunSummary` and `SourceCounts` (replaces the `json!` summary), including `skipped_existing` and `source_deleted` counts.
-- [ ] Extend `DirectoryStats` with `mkv_count`, `srt_count`.
-- [ ] Register new types in `backend/src/bin/export_zod.rs` (add `z.lazy` workarounds if needed) and run `pnpm run generate:types`.
+- [x] Add `ConversionMode { Embedded, Loose, Both }`, `CollisionPolicy { Skip, Overwrite, KeepBoth }`, `SourceKind { Embedded, Loose }` to `backend/src/models.rs` (serde camelCase, `specta::Type`).
+- [x] Add `source: SourceKind` to `SubtitleMetadata`.
+- [x] Extend `IpcPayloadData::StartedScanned` with `mkv_count` and `srt_count`; update the serialization test.
+- [x] Add typed `RunSummary` and `SourceCounts` (replaces the `json!` summary), including `skipped_existing` and `source_deleted` counts.
+- [x] Extend `DirectoryStats` with `mkv_count`, `srt_count`.
+- [x] Register new types in `backend/src/bin/export_zod.rs` (add `z.lazy` workarounds if needed) and run `pnpm run generate:types`.
 
 ## Domain 2: Shared conversion engine
 
