@@ -5,6 +5,7 @@
   import { listen } from '@tauri-apps/api/event';
   import { open } from '@tauri-apps/plugin-dialog';
   import { revealItemInDir } from '@tauri-apps/plugin-opener';
+  import { defaultExportName, isRootPathError, parseList } from '../lib/search-input';
 
   let rootPath = $state('');
   let fileTypes = $state('.xml');
@@ -113,63 +114,34 @@
   }
 
   async function runSearch() {
-    if (!rootPath) return;
+    const rootDir = rootPath.trim();
+    if (!rootDir) return;
 
-    const components = rootPath.split(/[/\\]/).filter(Boolean);
-    let rootName = components.pop() || components[0] || 'export';
-    rootName = rootName.replace(/[:\\/]/g, '');
-    const now = new Date();
-    const ts = now.toISOString().split('.')[0].replace(/:/g, '-').replace('T', '_');
-    const defaultFilename = `${rootName}_${ts}.json`;
-
-    let path: string | null;
-    try {
-      path = await invoke<string | null>('choose_save_path', { defaultName: defaultFilename });
-    } catch (e: unknown) {
-      validationError = `System Error: ${e}`;
-      return;
-    }
-
-    if (!path) return;
-
-    isSearching = true;
-    isCancelled = false;
-    savedTo = '';
-    result = null;
-    validationError = '';
-    liveFilesFound = 0;
-    liveDirsScanned = 0;
-
-    const types = fileTypes
-      .split(',')
-      .map((s) => s.trim())
-      .filter((s) => s !== '');
-    const excludeList = excludes
-      .split(',')
-      .map((s) => s.trim())
-      .filter((s) => s !== '');
+    const request = {
+      rootDir,
+      fileTypes: parseList(fileTypes),
+      excludePatterns: parseList(excludes)
+    };
+    clearResults();
 
     try {
-      const metadata = await invoke<Record<string, unknown>>('search_files', {
-        rootDir: rootPath.trim(),
-        fileTypes: types,
-        excludePatterns: excludeList
+      const path = await invoke<string | null>('choose_save_path', {
+        ...request,
+        defaultName: defaultExportName(rootDir, new Date())
       });
+      if (!path) return;
 
-      result = metadata;
+      isSearching = true;
+      result = await invoke<Record<string, unknown>>('search_files', request);
       savedTo = path;
     } catch (e: unknown) {
       const errMsg = typeof e === 'string' ? e : (e as Error)?.message || JSON.stringify(e);
 
       if (errMsg === 'Operation cancelled by user') {
         isCancelled = true;
-        result = null;
-      } else if (errMsg.includes('Path does not exist') || errMsg.includes('is not a directory')) {
-        validationError = errMsg;
-        result = null;
       } else {
-        validationError = `System Error: ${errMsg}`;
-        console.error('Critical Error:', e);
+        validationError = errMsg;
+        console.error('Search failed:', e);
       }
     } finally {
       isSearching = false;
@@ -205,7 +177,7 @@
           disabled={isSearching}
           placeholder="Select or paste folder path..."
           autocomplete="off"
-          style="{inputStyle}{validationError
+          style="{inputStyle}{isRootPathError(validationError)
             ? 'border-color:#ef4444;outline:1px solid #ef4444;'
             : ''}"
         />
@@ -219,7 +191,7 @@
         Browse
       </button>
     </div>
-    {#if validationError}
+    {#if isRootPathError(validationError)}
       <span class="error-subtext">✕ {validationError}</span>
     {/if}
   </div>
@@ -329,6 +301,12 @@
           <p class={isDarkMode ? 'dark-theme-text' : 'light-theme-text'}>
             Search Time: <strong>{result.executionTimeFormatted}</strong>
           </p>
+          {#if result.skippedCount}
+            <p class={isDarkMode ? 'warning-text-dark' : 'warning-text-light'}>
+              Skipped (could not be read): <strong>{result.skippedCount}</strong>. Paths and reasons
+              are listed under skippedPaths in the JSON.
+            </p>
+          {/if}
 
           {#if result.totalMatchingFiles === 0}
             <p
@@ -341,7 +319,7 @@
 
         {#if savedTo}
           <div class="success-banner">
-            <span class="success-text">✓ Streamed to: {savedTo}</span>
+            <span class="success-text">✓ Saved to: {savedTo}</span>
             <button
               class="btn secondary-action"
               onclick={() => openFolder(savedTo)}
