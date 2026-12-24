@@ -4,23 +4,21 @@ import crypto from 'node:crypto';
 import { Readable } from 'node:stream';
 import { finished } from 'node:stream/promises';
 
-// Replace this with the URL of the GitHub Release you created in Phase 2
+// The shared GitHub Release of sidecar binaries published by the MKV Filter Metadata project.
+// This app only downloads the FFmpeg and FFprobe files it needs (not mkvmerge, not Intel macOS).
 // NOTE: The hash map below is tightly coupled to the binaries hosted at this URL.
-// If you update the URL or rebuild the binaries, you MUST regenerate and update the hashes below.
-const REPO_URL = "https://github.com/Cuates/rust/releases/download/v2.0.0-binaries";
+// If you update the URL or the release assets, you MUST regenerate and update the hashes below.
+const REPO_URL = "https://github.com/Cuates/rust/releases/download/mkv-filter-metadata-sidecars-2026-12";
 const TARGET_DIR = path.resolve(process.cwd(), 'backend/sidecars');
 
-// Map of filename to expected SHA-256 hash.
-// Replace null with actual hashes for production security.
+// Map of filename to expected SHA-256 hash (from the release's SHA256SUMS.txt).
 const sidecars = {
-    "ffmpeg-aarch64-apple-darwin": "591260c945d0eef150e3bf82b0ef988bd36a9cecc18ff05d6679617159f0a95e",
-    "ffmpeg-x86_64-apple-darwin": "f6db556b9e00083dbb22fc28c2370e07f1373a5402a20bfd3b22dd33cc6eeb8f",
-    "ffmpeg-x86_64-pc-windows-msvc.exe": "227af0691433b703ffc5725e47f7d06eefc34b4a72e7870e73d30e2cda483ecf",
-    "ffmpeg-x86_64-unknown-linux-gnu": "e7e7fb30477f717e6f55f9180a70386c62677ef8a4d4d1a5d948f4098aa3eb99",
-    "ffprobe-aarch64-apple-darwin": "e11c17e8200b3ee4c4c186d245e2b4053f01d56957336c1817fca0b997469106",
-    "ffprobe-x86_64-apple-darwin": "248c015ea397b31a342029d7693baf284d2396895726dad3b1ea17905d6f2f20",
-    "ffprobe-x86_64-pc-windows-msvc.exe": "901f0efe4793cbb0f017101e3427f816e8fbf9a407bd585f49df30f4325cfd88",
-    "ffprobe-x86_64-unknown-linux-gnu": "4f231a1960d83e403d08f7971e271707bec278a9ae18e21b8b5b03186668450d"
+    "ffmpeg-aarch64-apple-darwin": "bc18dd239c4e699e080f0d92d3707004a160da54e12f8d4946e4145080143d40",
+    "ffmpeg-x86_64-pc-windows-msvc.exe": "ed8f66cb877087a96f5bbb40a2944f0e764f2ad8870d5cb647360d912e62bc07",
+    "ffmpeg-x86_64-unknown-linux-gnu": "4c3c9a9905fae6e76cb4de93891dc8b328f92dc5ef9115c112f7b2bd486c9322",
+    "ffprobe-aarch64-apple-darwin": "9f0f5582b5d59c26279309b71fa8d7e2cec23910a2dfb0212e6724f2e18a521d",
+    "ffprobe-x86_64-pc-windows-msvc.exe": "df0199f606faa88e9ad192732a7c3987acfb647663534c297772e17730611a08",
+    "ffprobe-x86_64-unknown-linux-gnu": "8040bf9826da26ec26c76798c6845c6976df49f0d38ac0ac184cf4161383ca5f"
 };
 
 async function verifyChecksum(filePath, expectedHash) {

@@ -19,11 +19,9 @@ function generateHash(filePath) {
 
 const sidecars = [
     'ffmpeg-aarch64-apple-darwin',
-    'ffmpeg-x86_64-apple-darwin',
     'ffmpeg-x86_64-pc-windows-msvc.exe',
     'ffmpeg-x86_64-unknown-linux-gnu',
     'ffprobe-aarch64-apple-darwin',
-    'ffprobe-x86_64-apple-darwin',
     'ffprobe-x86_64-pc-windows-msvc.exe',
     'ffprobe-x86_64-unknown-linux-gnu'
 ];

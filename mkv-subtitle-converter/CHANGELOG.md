@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Sidecars**: FFmpeg and FFprobe are now version 9.1, downloaded from the shared `mkv-filter-metadata-sidecars-2026-12` release with pinned SHA-256 hashes.
+- **Platforms**: Intel macOS (`x86_64-apple-darwin`) is no longer supported; macOS builds target Apple Silicon only.
+
 ## [1.11.0] - 2026-08-09
 
 ### Added

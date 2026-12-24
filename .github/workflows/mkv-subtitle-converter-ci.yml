@@ -104,9 +104,7 @@ jobs:
     name: Test on macOS
     strategy:
       matrix:
-        # Note: macos-13 (Intel) was removed due to extreme queue times (> 1 hour) on GitHub's free tier. 
-        # We are intentionally opting out of a scheduled weekly Intel Mac job as well.
-        # Apple Silicon (macos-latest) provides sufficient validation for macOS CI logic.
+        # Intel Macs are no longer supported; Apple Silicon (macos-latest) is the only macOS target.
         os: [macos-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20

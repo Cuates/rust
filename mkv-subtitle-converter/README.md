@@ -41,7 +41,7 @@ Before attempting to compile or run the application locally, ensure your develop
 ### Operating System Build Pillars
 
 - **Windows 11 / 10:** Install the **Visual Studio C++ Build Tools** through the official installer. Ensure the "Desktop development with C++" workload is selected.
-- **macOS (Intel & Silicon):** Install the official command line development environment by executing `xcode-select --install` inside your terminal application.
+- **macOS (Apple Silicon):** Install the official command line development environment by executing `xcode-select --install` inside your terminal application.
 - **Linux (\*nix Distros):** System-wide C-compilers and developer system packages for WebKit are mandatory. For Debian/Ubuntu distributions, execute the following block:
 
 ```bash
