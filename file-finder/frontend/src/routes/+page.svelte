@@ -3,7 +3,7 @@
   import { onMount } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
   import { listen } from '@tauri-apps/api/event';
-  import { open, save } from '@tauri-apps/plugin-dialog';
+  import { open } from '@tauri-apps/plugin-dialog';
   import { revealItemInDir } from '@tauri-apps/plugin-opener';
 
   let rootPath = $state('');
@@ -122,11 +122,13 @@
     const ts = now.toISOString().split('.')[0].replace(/:/g, '-').replace('T', '_');
     const defaultFilename = `${rootName}_${ts}.json`;
 
-    const path = await save({
-      title: 'Select Save Destination',
-      filters: [{ name: 'JSON', extensions: ['json'] }],
-      defaultPath: defaultFilename
-    });
+    let path: string | null;
+    try {
+      path = await invoke<string | null>('choose_save_path', { defaultName: defaultFilename });
+    } catch (e: unknown) {
+      validationError = `System Error: ${e}`;
+      return;
+    }
 
     if (!path) return;
 
@@ -151,8 +153,7 @@
       const metadata = await invoke<Record<string, unknown>>('search_files', {
         rootDir: rootPath.trim(),
         fileTypes: types,
-        excludePatterns: excludeList,
-        savePath: path
+        excludePatterns: excludeList
       });
 
       result = metadata;

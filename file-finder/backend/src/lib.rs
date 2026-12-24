@@ -6,9 +6,10 @@ use std::fs::File;
 use std::io::BufWriter;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Instant;
-use tauri::{Emitter, State, Theme, Window};
+use tauri::{AppHandle, Emitter, State, Theme, Window};
+use tauri_plugin_dialog::DialogExt;
 use walkdir::WalkDir;
 
 #[derive(Debug, Serialize, Deserialize, Default, Clone)]
@@ -21,6 +22,11 @@ pub struct DirectoryResult {
 }
 
 pub struct CancelState(pub Arc<AtomicBool>);
+
+/// Destination picked in the native save dialog. It is only ever set from Rust,
+/// so the webview cannot choose where `search_files` writes.
+#[derive(Default)]
+pub struct SaveTarget(Mutex<Option<PathBuf>>);
 
 #[derive(Clone, Serialize)]
 struct ProgressPayload {
@@ -85,15 +91,48 @@ fn cancel_search(state: State<'_, CancelState>) {
     state.0.store(true, Ordering::SeqCst);
 }
 
+/// Opens the native save dialog and remembers the chosen path for the next search.
+/// Returns the path for display, or `None` if the dialog was dismissed.
+#[tauri::command]
+async fn choose_save_path(
+    app: AppHandle,
+    window: Window,
+    target: State<'_, SaveTarget>,
+    default_name: String,
+) -> Result<Option<String>, String> {
+    let dialog = app
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .set_title("Select Save Destination")
+        .add_filter("JSON", &["json"])
+        .set_file_name(default_name);
+    let chosen = tauri::async_runtime::spawn_blocking(move || dialog.blocking_save_file())
+        .await
+        .map_err(|e| e.to_string())?
+        .map(|path| path.into_path().map_err(|e| e.to_string()))
+        .transpose()?;
+
+    let display = chosen.as_ref().map(|p| p.to_string_lossy().into_owned());
+    *target.0.lock().map_err(|e| e.to_string())? = chosen;
+    Ok(display)
+}
+
 #[tauri::command]
 async fn search_files(
     window: Window,
     state: State<'_, CancelState>,
+    target: State<'_, SaveTarget>,
     root_dir: String,
     file_types: Vec<String>,
     exclude_patterns: Vec<String>,
-    save_path: String,
 ) -> Result<Metadata, String> {
+    let save_path = target
+        .0
+        .lock()
+        .map_err(|e| e.to_string())?
+        .take()
+        .ok_or("No save destination selected")?;
     state.0.store(false, Ordering::SeqCst);
     let start_instant = Instant::now();
     let start_time_local = ZonedDateTime::now()
@@ -199,9 +238,11 @@ async fn search_files(
 pub fn run() {
     tauri::Builder::default()
         .manage(CancelState(Arc::new(AtomicBool::new(false))))
+        .manage(SaveTarget::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
+            choose_save_path,
             search_files,
             cancel_search,
             set_window_theme
