@@ -266,3 +266,156 @@ fn format_duration(duration: Duration) -> String {
         duration.subsec_millis()
     )
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+    use tempfile::TempDir;
+
+    fn tree(files: &[&str]) -> TempDir {
+        let dir = tempfile::tempdir().unwrap();
+        for file in files {
+            let path = dir.path().join(file);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, "x").unwrap();
+        }
+        dir
+    }
+
+    fn request(root: &Path, types: &[&str], excludes: &[&str]) -> Result<SearchRequest, String> {
+        let owned = |values: &[&str]| values.iter().map(|v| v.to_string()).collect();
+        SearchRequest::new(
+            root.to_string_lossy().into_owned(),
+            owned(types),
+            owned(excludes),
+        )
+    }
+
+    fn search(root: &Path, types: &[&str], excludes: &[&str]) -> OutputData {
+        let request = request(root, types, excludes).unwrap();
+        run(request, &AtomicBool::new(false), |_| {}).unwrap()
+    }
+
+    fn found(root: &Path, types: &[&str], excludes: &[&str]) -> usize {
+        search(root, types, excludes).metadata.total_matching_files
+    }
+
+    #[test]
+    fn exclusions_ignore_case() {
+        let dir = tree(&["Temp/a.xml", "TEMP2/a.xml", "ÉTÉ/a.xml", "ok/a.xml"]);
+        assert_eq!(found(dir.path(), &[".xml"], &["*temp*"]), 2);
+        assert_eq!(found(dir.path(), &[".xml"], &["*TeMp*", "été"]), 1);
+    }
+
+    #[test]
+    fn exclusions_do_not_apply_to_the_chosen_folder() {
+        let dir = tree(&["my_backup/a.xml", "my_backup/old_backup/b.xml"]);
+        let root = dir.path().join("my_backup");
+        assert_eq!(found(&root, &[".xml"], &["*backup*"]), 1);
+    }
+
+    #[test]
+    fn invalid_exclusions_are_rejected() {
+        let dir = tree(&[]);
+        let error = request(dir.path(), &[".xml"], &["*ok*", "[abc"]).unwrap_err();
+        assert!(error.contains("\"[abc\""), "{error}");
+    }
+
+    #[test]
+    fn extensions_match_with_or_without_dot_and_in_any_case() {
+        let dir = tree(&["a.xml", "b.XML", "c.xmlx", "noext"]);
+        for types in [["xml"], [".xml"], ["XML"]] {
+            assert_eq!(found(dir.path(), &types, &[]), 2, "{types:?}");
+        }
+    }
+
+    #[test]
+    fn missing_or_non_folder_roots_are_rejected() {
+        let dir = tree(&["a.xml"]);
+        let missing = request(&dir.path().join("nope"), &[], &[]).unwrap_err();
+        assert!(missing.starts_with("Path does not exist"));
+        let file = request(&dir.path().join("a.xml"), &[], &[]).unwrap_err();
+        assert!(file.starts_with("Path is not a directory"));
+    }
+
+    #[test]
+    fn cancelling_stops_the_scan() {
+        let dir = tree(&["a.xml"]);
+        let request = request(dir.path(), &[".xml"], &[]).unwrap();
+        let error = run(request, &AtomicBool::new(true), |_| {}).unwrap_err();
+        assert_eq!(error, CANCELLED);
+    }
+
+    #[test]
+    fn json_keeps_the_existing_layout() {
+        let dir = tree(&["sub/b.xml", "sub/A.xml", "c.xml"]);
+        let json = serde_json::to_value(search(dir.path(), &[".xml"], &[])).unwrap();
+        let expected = serde_json::json!({
+            "matchingFiles": ["c.xml"],
+            "subdirectories": { "sub": { "matchingFiles": ["A.xml", "b.xml"] } }
+        });
+        assert_eq!(json["results"], expected);
+        assert_eq!(json["metadata"]["totalDirectoriesProcessed"], 2);
+        assert!(json.get("skippedPaths").is_none());
+    }
+
+    #[test]
+    fn skipped_paths_are_exported_with_reasons() {
+        let dir = tree(&[]);
+        let mut output = search(dir.path(), &[], &[]);
+        output.skipped_paths.push(SkippedPath {
+            path: "locked".into(),
+            reason: "Access is denied".into(),
+        });
+        let json = serde_json::to_value(output).unwrap();
+        let expected = serde_json::json!([{ "path": "locked", "reason": "Access is denied" }]);
+        assert_eq!(json["skippedPaths"], expected);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn unreadable_folders_are_skipped_and_reported() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tree(&["locked/a.xml", "open/b.xml"]);
+        let locked = dir.path().join("locked");
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o000)).unwrap();
+        // Root can read everything, so there is nothing to verify in that case.
+        let enforced = fs::read_dir(&locked).is_err();
+        let output = search(dir.path(), &[".xml"], &[]);
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
+
+        if enforced {
+            assert_eq!(output.metadata.total_matching_files, 1);
+            assert_eq!(output.skipped_paths.len(), 1);
+            assert_eq!(output.skipped_paths[0].path, locked.to_string_lossy());
+            assert!(output.skipped_paths[0].reason.contains("denied"));
+        }
+    }
+
+    #[test]
+    fn save_replaces_the_file_and_leaves_no_temporary_files() {
+        let dir = tree(&["export.json"]);
+        let path = dir.path().join("export.json");
+        save(&path, &search(dir.path(), &[], &[])).unwrap();
+        let json: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        assert!(json["metadata"].is_object());
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn write_errors_are_reported() {
+        struct FullDisk;
+        impl Write for FullDisk {
+            fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+                Err(io::Error::other("disk full"))
+            }
+            fn flush(&mut self) -> io::Result<()> {
+                Ok(())
+            }
+        }
+        let dir = tree(&[]);
+        let error = write_json(FullDisk, &search(dir.path(), &[], &[])).unwrap_err();
+        assert!(error.to_string().contains("disk full"));
+    }
+}
