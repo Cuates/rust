@@ -29,3 +29,5 @@ overrides:
   source-map-js: "^1.2.2"
   cross-spawn: "^7.1.1"
   parse5: "^8.1.1"
+  formatly: "0.14.0"
+  "@bramus/specificity": "2.4.6"
