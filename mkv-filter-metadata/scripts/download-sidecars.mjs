@@ -17,15 +17,12 @@ const TARGET_DIR = path.resolve(process.cwd(), 'backend/sidecars');
 //   --all     fetch every platform (for releases or cross-platform packaging)
 const sidecars = {
     "ffmpeg-aarch64-apple-darwin": "bc18dd239c4e699e080f0d92d3707004a160da54e12f8d4946e4145080143d40",
-    "ffmpeg-x86_64-apple-darwin": "1d6e304464619a50c36dfc9a6a2f08bc124cef7f7901fa66158b9d5df1da9be2",
     "ffmpeg-x86_64-pc-windows-msvc.exe": "ed8f66cb877087a96f5bbb40a2944f0e764f2ad8870d5cb647360d912e62bc07",
     "ffmpeg-x86_64-unknown-linux-gnu": "4c3c9a9905fae6e76cb4de93891dc8b328f92dc5ef9115c112f7b2bd486c9322",
     "ffprobe-aarch64-apple-darwin": "9f0f5582b5d59c26279309b71fa8d7e2cec23910a2dfb0212e6724f2e18a521d",
-    "ffprobe-x86_64-apple-darwin": "08628babfba2b69c83f5071586d75207feb698594304e4bee0c5c134a258f1d1",
     "ffprobe-x86_64-pc-windows-msvc.exe": "df0199f606faa88e9ad192732a7c3987acfb647663534c297772e17730611a08",
     "ffprobe-x86_64-unknown-linux-gnu": "8040bf9826da26ec26c76798c6845c6976df49f0d38ac0ac184cf4161383ca5f",
-    "mkvmerge-aarch64-apple-darwin": "c1f88a57744b18119b7c8b581c2697ea443ade9d958aafe8ccff85398e28b911", // universal binary (MKVToolNix-###.#-#-universal.dmg) — same file as x86_64 entry below, intentional
-    "mkvmerge-x86_64-apple-darwin": "c1f88a57744b18119b7c8b581c2697ea443ade9d958aafe8ccff85398e28b911",  // same universal binary as above
+    "mkvmerge-aarch64-apple-darwin": "c1f88a57744b18119b7c8b581c2697ea443ade9d958aafe8ccff85398e28b911",
     "mkvmerge-x86_64-pc-windows-msvc.exe": "e95ad4c93fc8a070ba7e0f2da070c65b2dd98f9660569f3edea717416fb34c4e",
     "mkvmerge-x86_64-unknown-linux-gnu": "ee2d258cb43bf19b52101f429091a38217e542cee29a9722523a1c88e8fccb99"
 };

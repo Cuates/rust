@@ -19,15 +19,12 @@ function generateHash(filePath) {
 
 const sidecars = [
     'ffmpeg-aarch64-apple-darwin',
-    'ffmpeg-x86_64-apple-darwin',
     'ffmpeg-x86_64-pc-windows-msvc.exe',
     'ffmpeg-x86_64-unknown-linux-gnu',
     'ffprobe-aarch64-apple-darwin',
-    'ffprobe-x86_64-apple-darwin',
     'ffprobe-x86_64-pc-windows-msvc.exe',
     'ffprobe-x86_64-unknown-linux-gnu',
     'mkvmerge-aarch64-apple-darwin',
-    'mkvmerge-x86_64-apple-darwin',
     'mkvmerge-x86_64-pc-windows-msvc.exe',
     'mkvmerge-x86_64-unknown-linux-gnu'
 ];
@@ -52,13 +49,7 @@ for (let i = 0; i < entries.length; i++) {
     const [key, value] = entries[i];
     let line = `    "${key}": "${value}"`;
 
-    if (key === "mkvmerge-aarch64-apple-darwin" && results["mkvmerge-aarch64-apple-darwin"] === results["mkvmerge-x86_64-apple-darwin"]) {
-        line += `, // universal binary (MKVToolNix-###.#-#-universal.dmg) — same file as x86_64 entry below, intentional`;
-    } else if (key === "mkvmerge-x86_64-apple-darwin" && results["mkvmerge-aarch64-apple-darwin"] === results["mkvmerge-x86_64-apple-darwin"]) {
-        line += i < entries.length - 1 ? `,  // same universal binary as above` : `   // same universal binary as above`;
-    } else {
-        line += i < entries.length - 1 ? `,` : ``;
-    }
+    line += i < entries.length - 1 ? `,` : ``;
     output += line + "\n";
 }
 output += "};";
