@@ -632,9 +632,9 @@
                       {/if}
                     </span>
                   {:else if statsCache[folder] !== undefined && statsCache[folder] > 0}
-                    <span class="badge badge-outline" title={getTooltip(folder)}
-                      >{statsCache[folder]} files</span
-                    >
+                    <span class="badge badge-outline" title={getTooltip(folder)}>
+                      {statsCache[folder]} files
+                    </span>
                   {/if}
                 </span>
                 <span class="folder-path" title={folder}>{folder}</span>
@@ -777,11 +777,11 @@
                   {#if typeof file === 'string'}
                     {file}
                   {:else}
-                    <strong
-                      >{baseName(
+                    <strong>
+                      {baseName(
                         typeof file === 'string' ? file : file.path || file.file || file.name || ''
-                      )}</strong
-                    >
+                      )}
+                    </strong>
                     - {typeof file === 'string' ? '' : file.error || file.reason || 'Unknown error'}
                   {/if}
                 </li>

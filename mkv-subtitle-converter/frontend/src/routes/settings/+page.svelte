@@ -208,13 +208,13 @@
       <div class="slider-group">
         <div class="slider-header">
           <strong>Parallel File Processing</strong>
-          <span class="slider-value"
-            >{config.concurrency} worker{config.concurrency > 1 ? 's' : ''}</span
-          >
+          <span class="slider-value">
+            {config.concurrency} worker{config.concurrency > 1 ? 's' : ''}
+          </span>
         </div>
-        <span class="slider-desc"
-          >Number of files to process simultaneously. Higher values use more CPU and disk I/O.</span
-        >
+        <span class="slider-desc">
+          Number of files to process simultaneously. Higher values use more CPU and disk I/O.
+        </span>
         <input type="range" min="1" max="8" bind:value={config.concurrency} class="slider-input" />
       </div>
 
