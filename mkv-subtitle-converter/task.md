@@ -30,10 +30,13 @@ Status legend: `- [ ]` Pending, `- [>]` In Progress, `- [x]` Completed.
 
 ## Domain A1: Shared-repo safeguards
 
-- [ ] Confirm the working copy is clean and level with `origin/main`, then create a local branch for Phase A.
-- [ ] List every project, script and workflow in the monorepo that uses the `v2.0.0-binaries` release, and which files each one downloads.
-- [ ] List which workflows, lockfiles and root config files are shared. Limit edits to this project unless a shared file has to change, and name the affected siblings when it does.
-- [ ] Record a baseline before any upgrade: `cargo test`, `cargo clippy`, `pnpm lint`, `pnpm check` and `pnpm test:unit`.
+- [x] Confirm the working copy is clean and level with `origin/main`, then create a local branch for Phase A.
+- [x] List every project, script and workflow in the monorepo that uses the `v2.0.0-binaries` release, and which files each one downloads.
+- [x] List which workflows, lockfiles and root config files are shared. Limit edits to this project unless a shared file has to change, and name the affected siblings when it does.
+- [x] Record a baseline before any upgrade: `cargo test`, `cargo clippy`, `pnpm lint`, `pnpm check` and `pnpm test:unit`.
+- [ ] NEW (needs approval): baseline `cargo clippy -- -D warnings` already fails on `main` with rustc 1.99.1 (`clippy::result_unit_err` at `backend/src/commands.rs:475`, `abort_mkv_directory_processing` returns `Result<(), ()>`). CI runs this check, so it must be fixed or allowed before CI can pass. Not touched yet.
+
+A1 findings: `v2.0.0-binaries` is used only by `mkv-subtitle-converter/scripts/download-sidecars.mjs` and `mkv-filter-metadata/scripts/download-sidecars.mjs` (no workflow references it). Each project has its own workflows, setup action and lockfiles. The only shared file is `.github/dependabot.yml`, which does not exist on `main`; the unmerged branch `mkv-filter-metadata/sidecar-and-security-updates` already adds it. Baseline: `cargo test` 19 passed; `cargo fmt --check` clean; `pnpm lint` clean; `pnpm check` 0 errors; vitest 109 passed; clippy 1 pre-existing error.
 
 ## Domain A2: Sidecar binaries
 
