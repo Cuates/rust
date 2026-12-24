@@ -77,7 +77,7 @@ The field is left out when nothing was skipped.
 
 ## Developer Commands
 
-Requires Rust 1.95 or newer and Node.js 22.17 or newer (22 or 24 series). Run these from `file-finder/`:
+Requires Rust 1.95 or newer and Node.js 22.17 or newer (22, 24, or 26 series). Run these from `file-finder/`:
 
 * `pnpm install`: Install dependencies.
 * `pnpm run dev`: Start the development environment.
