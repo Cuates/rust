@@ -59,18 +59,24 @@ export default defineConfig(() => ({
   //
   // 1. prevent Vite from obscuring rust errors
   clearScreen: false,
-  esbuild: {
-    drop:
-      process.env.NODE_ENV === 'production'
-        ? (['console', 'debugger'] as ('console' | 'debugger')[])
-        : []
-  },
+  // Vite 8 minifies with Oxc through Rolldown, so console and debugger statements are
+  // dropped in production through the minifier's compress options instead of esbuild.
   build: {
-    target: 'es2022'
+    target: 'es2022',
+    rolldownOptions: {
+      output: {
+        minify:
+          process.env.NODE_ENV === 'production'
+            ? { compress: { dropConsole: true, dropDebugger: true } }
+            : undefined
+      }
+    }
   },
   optimizeDeps: {
-    esbuildOptions: {
-      target: 'es2022'
+    rolldownOptions: {
+      transform: {
+        target: 'es2022'
+      }
     }
   },
   // 2. tauri expects a fixed port, fail if that port is not available
