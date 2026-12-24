@@ -903,6 +903,7 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-dialog",
  "tauri-plugin-opener",
+ "tempfile",
  "walkdir 3.1.1",
 ]
 
