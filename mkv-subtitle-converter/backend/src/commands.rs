@@ -1,7 +1,7 @@
 use indexmap::IndexMap;
 use serde_json::json;
 use std::collections::{HashMap, HashSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use tauri::ipc::Channel;
@@ -14,11 +14,13 @@ pub const EVENT_LARGE_BATCH_WARNING: &str = "large-batch-warning";
 
 use crate::error::AppError;
 use crate::models::{
-    AppState, DirectoryStats, FileStat, FolderReportStatus, IpcPayloadData, SubtitleMetadata,
+    AppState, CollisionPolicy, ConversionMode, DirectoryStats, FileStat, FolderReportStatus,
+    IpcPayloadData, RunSummary, SourceCounts, SourceKind, SubtitleMetadata,
 };
 use crate::process::{
-    FileOutcome, append_log, discover_mkv_files, flush_log_writer, process_one_mkv_file,
+    FileOutcome, append_log, flush_log_writer, process_one_loose_srt, process_one_mkv_file,
 };
+use crate::work::{CollisionResolver, discover_work};
 
 // =============================================================================
 // PRIMARY PROCESSING COMMAND
@@ -26,21 +28,93 @@ use crate::process::{
 
 type FolderResultsMap = HashMap<String, (Vec<SubtitleMetadata>, Vec<crate::models::FailedFile>)>;
 
+/// Per-source tally of how every discovered file ended.
+///
+/// Every file ends in exactly one bucket, so for each source
+/// `found = succeeded + failed + skipped + skipped_existing + no_tracks + not_started`.
+#[derive(Debug, Default)]
+pub struct RunTally {
+    embedded: SourceCounts,
+    loose: SourceCounts,
+}
+
+impl RunTally {
+    fn counts_mut(&mut self, kind: SourceKind) -> &mut SourceCounts {
+        match kind {
+            SourceKind::Embedded => &mut self.embedded,
+            SourceKind::Loose => &mut self.loose,
+        }
+    }
+
+    pub fn add_found(&mut self, kind: SourceKind, n: usize) {
+        self.counts_mut(kind).found += n;
+    }
+
+    pub fn record(&mut self, kind: SourceKind, category: &FileCategory) {
+        let c = self.counts_mut(kind);
+        match category {
+            FileCategory::Success => c.succeeded += 1,
+            FileCategory::Failed => c.failed += 1,
+            FileCategory::HistorySkipped | FileCategory::Ghost => c.skipped += 1,
+            FileCategory::ExistingSkipped => c.skipped_existing += 1,
+            FileCategory::NoTracks => c.no_tracks += 1,
+        }
+    }
+
+    /// An unexpected error while processing a file counts as a failure.
+    pub fn record_error(&mut self, kind: SourceKind) {
+        self.counts_mut(kind).failed += 1;
+    }
+
+    /// Fills `not_started` (files cancelled before they finished) and returns the totals.
+    pub fn into_summary(mut self) -> RunSummary {
+        for c in [&mut self.embedded, &mut self.loose] {
+            let done = c.succeeded + c.failed + c.skipped + c.skipped_existing + c.no_tracks;
+            c.not_started = c.found.saturating_sub(done);
+        }
+        let (e, l) = (&self.embedded, &self.loose);
+        RunSummary {
+            succeeded_files: e.succeeded + l.succeeded,
+            failed_files: e.failed + l.failed,
+            skipped_files: e.skipped + l.skipped,
+            skipped_existing: e.skipped_existing + l.skipped_existing,
+            no_tracks_files: e.no_tracks + l.no_tracks,
+            not_started_files: e.not_started + l.not_started,
+            embedded: self.embedded,
+            loose: self.loose,
+            ..RunSummary::default()
+        }
+    }
+}
+
+/// Removes the given temporary directories, but only the ones that are empty.
+/// A directory with anything in it is left alone: there is no wildcard sweep.
+pub fn remove_empty_tmp_dirs(dirs: &HashSet<PathBuf>) -> usize {
+    dirs.iter()
+        .filter(|d| std::fs::remove_dir(d).is_ok())
+        .count()
+}
+
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub async fn process_mkv_directory<R: tauri::Runtime>(
     app: AppHandle<R>,
     state: tauri::State<'_, AppState>,
     paths: Vec<String>,
     recursive: bool,
     concurrency: usize,
+    mode: ConversionMode,
+    collision: CollisionPolicy,
+    delete_source_srt: bool,
     on_progress: Channel<IpcPayloadData>,
-) -> Result<serde_json::Value, AppError> {
+) -> Result<RunSummary, AppError> {
     // --- Reset session state ---
     let cancel_token = {
         let mut session = state.process.lock().await;
         session.cancel = tokio_util::sync::CancellationToken::new();
         session.active_paths = paths.clone();
         session.session_output_files.clear();
+        session.tmp_dirs.clear();
         session.children.clear();
         session.cancel.clone()
     };
@@ -55,59 +129,70 @@ pub async fn process_mkv_directory<R: tauri::Runtime>(
     );
     append_log(&app, "🚀 Initializing Core Engine Components...");
 
-    // Fetch sidecar versions concurrently (L-2)
-    let (ffmpeg_res, ffprobe_res) = tokio::join!(
-        get_sidecar_version(app.clone(), "ffmpeg".to_string()),
-        get_sidecar_version(app.clone(), "ffprobe".to_string())
-    );
+    // Loose-only runs never touch FFmpeg, so they do not look the sidecars up.
+    if mode.includes_embedded() {
+        let (ffmpeg_res, ffprobe_res) = tokio::join!(
+            get_sidecar_version(app.clone(), "ffmpeg".to_string()),
+            get_sidecar_version(app.clone(), "ffprobe".to_string())
+        );
 
-    for (binary, res) in [("ffmpeg", ffmpeg_res), ("ffprobe", ffprobe_res)] {
-        match res {
-            Ok(ver) => append_log(&app, format!("📦 Sidecar {}: {}", binary, ver)),
-            Err(_) => append_log(&app, format!("📦 Sidecar {}: Unknown", binary)),
+        for (binary, res) in [("ffmpeg", ffmpeg_res), ("ffprobe", ffprobe_res)] {
+            match res {
+                Ok(ver) => append_log(&app, format!("📦 Sidecar {}: {}", binary, ver)),
+                Err(_) => append_log(&app, format!("📦 Sidecar {}: Unknown", binary)),
+            }
         }
     }
+    append_log(
+        &app,
+        format!(
+            "Mode: {:?} · Existing files: {:?}{}",
+            mode,
+            collision,
+            if mode.includes_loose() && delete_source_srt {
+                " · Verified .srt sources will be deleted"
+            } else {
+                ""
+            }
+        ),
+    );
 
-    // --- Discover MKV files (C-3: Wrap in spawn_blocking) ---
+    // --- Discover work (C-3: Wrap in spawn_blocking) ---
     let paths_clone = paths.clone();
-    let all_files =
-        tokio::task::spawn_blocking(move || discover_mkv_files(&paths_clone, recursive))
+    let all_items =
+        tokio::task::spawn_blocking(move || discover_work(&paths_clone, recursive, mode))
             .await
             .unwrap_or_default();
 
-    let total_count = all_files.len();
-
+    let total_count = all_items.len();
+    let mut tally = RunTally::default();
     let mut folder_counts = HashMap::new();
-    for (_, folder_path) in &all_files {
-        *folder_counts.entry(folder_path.clone()).or_insert(0) += 1;
+    for item in &all_items {
+        *folder_counts.entry(item.root.clone()).or_insert(0) += 1;
+        tally.add_found(item.kind, 1);
     }
+    let mkv_count = tally.embedded.found;
+    let srt_count = tally.loose.found;
 
     let _ = on_progress.send(IpcPayloadData::StartedScanned {
         total_count,
         folder_counts: folder_counts.clone(),
-        mkv_count: total_count,
-        srt_count: 0,
+        mkv_count,
+        srt_count,
     });
     append_log(
         &app,
         format!(
-            "Analysis complete: Found {} MKV file(s) across {} folder(s).",
-            total_count,
+            "Analysis complete: Found {} MKV file(s) and {} loose SRT file(s) across {} folder(s).",
+            mkv_count,
+            srt_count,
             paths.len()
         ),
     );
 
     if total_count == 0 {
-        let empty_payload = json!({
-            "success_file": "",
-            "failure_file": "",
-            "seconds": 0u64,
-            "milliseconds": 0u32,
-            "folder_statuses": {}
-        });
-
         // M-2: Removed redundant Finished emit
-        return Ok(empty_payload);
+        return Ok(tally.into_summary());
     }
 
     if total_count > 300 {
@@ -131,19 +216,14 @@ pub async fn process_mkv_directory<R: tauri::Runtime>(
     .unwrap_or_default();
 
     let history_cache = Arc::new(history_cache);
-    let resolver = Arc::new(crate::work::CollisionResolver::new(
-        crate::models::CollisionPolicy::Skip,
-    ));
+    let resolver = Arc::new(CollisionResolver::new(collision));
     let new_history_records = Arc::new(tokio::sync::Mutex::new(HashSet::new()));
 
     // --- Shared counters ---
     let files_processed = Arc::new(AtomicUsize::new(0));
     let tracks_converted = Arc::new(AtomicUsize::new(0));
     let sources_deleted = Arc::new(AtomicUsize::new(0));
-    let files_success = Arc::new(AtomicUsize::new(0));
-    let files_failed = Arc::new(AtomicUsize::new(0));
-    let files_skipped = Arc::new(AtomicUsize::new(0));
-    let files_no_tracks = Arc::new(AtomicUsize::new(0));
+    let tally = Arc::new(std::sync::Mutex::new(tally));
 
     // --- Per-folder result accumulator: folder_path → (successes, failures) ---
     let results: Arc<tokio::sync::Mutex<FolderResultsMap>> =
@@ -164,7 +244,7 @@ pub async fn process_mkv_directory<R: tauri::Runtime>(
     let mut announced_folders = HashSet::new(); // H-4: Deduplicate FolderStatusUpdate
 
     for path_str in &paths {
-        for (file_path, folder_path) in all_files.iter().filter(|(_, f)| f == path_str) {
+        for item in all_items.iter().filter(|i| &i.root == path_str) {
             if cancel_token.is_cancelled() {
                 break;
             }
@@ -175,10 +255,10 @@ pub async fn process_mkv_directory<R: tauri::Runtime>(
             };
 
             // H-4: Only announce folder processing once
-            if !announced_folders.contains(folder_path) {
-                announced_folders.insert(folder_path.clone());
+            if !announced_folders.contains(&item.root) {
+                announced_folders.insert(item.root.clone());
                 let _ = on_progress.send(IpcPayloadData::FolderStatusUpdate {
-                    folder: folder_path.clone(),
+                    folder: item.root.clone(),
                     status: "processing".into(),
                 });
             }
@@ -190,15 +270,13 @@ pub async fn process_mkv_directory<R: tauri::Runtime>(
             let fp_clone = files_processed.clone();
             let tc_clone = tracks_converted.clone();
             let sd_clone = sources_deleted.clone();
-            let fs_clone = files_success.clone();
-            let ff_clone = files_failed.clone();
-            let fsk_clone = files_skipped.clone();
-            let fnt_clone = files_no_tracks.clone();
+            let tally_clone = tally.clone();
             let history_cache_clone = history_cache.clone();
             let resolver_clone = resolver.clone();
             let new_history_records_clone = new_history_records.clone();
-            let folder_owned = folder_path.clone();
-            let file_owned = file_path.clone();
+            let folder_owned = item.root.clone();
+            let file_owned = item.path.clone();
+            let kind = item.kind;
 
             join_set.spawn(async move {
                 let _permit = permit;
@@ -207,7 +285,7 @@ pub async fn process_mkv_directory<R: tauri::Runtime>(
                     return folder_owned;
                 }
 
-                match process_one_mkv_file(crate::process::ProcessContext {
+                let ctx = crate::process::ProcessContext {
                     app: &app_clone,
                     file_path: &file_owned,
                     root_dir: &folder_owned,
@@ -219,30 +297,19 @@ pub async fn process_mkv_directory<R: tauri::Runtime>(
                     history_cache: &history_cache_clone,
                     resolver: &resolver_clone,
                     new_history_records: &new_history_records_clone,
-                })
-                .await
-                {
+                };
+                let outcome = match kind {
+                    SourceKind::Embedded => process_one_mkv_file(ctx).await,
+                    SourceKind::Loose => process_one_loose_srt(ctx, delete_source_srt).await,
+                };
+
+                match outcome {
                     Ok((convs, fails, outcome)) => {
-                        match classify_result(&convs, &fails, outcome) {
-                            FileCategory::HistorySkipped => {
-                                fsk_clone.fetch_add(1, Ordering::Relaxed);
-                            }
-                            FileCategory::ExistingSkipped => {
-                                fsk_clone.fetch_add(1, Ordering::Relaxed);
-                            }
-                            FileCategory::NoTracks => {
-                                fnt_clone.fetch_add(1, Ordering::Relaxed);
-                            }
-                            FileCategory::Failed => {
-                                ff_clone.fetch_add(1, Ordering::Relaxed);
-                            }
-                            FileCategory::Success => {
-                                fs_clone.fetch_add(1, Ordering::Relaxed);
-                            }
-                            FileCategory::Ghost => {
-                                fsk_clone.fetch_add(1, Ordering::Relaxed);
-                            } // Treat ghost files as skipped
-                        }
+                        let category = classify_result(&convs, &fails, outcome);
+                        tally_clone
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner())
+                            .record(kind, &category);
 
                         let mut r = results_clone.lock().await;
                         if let Some(entry) = r.get_mut(&folder_owned) {
@@ -252,7 +319,10 @@ pub async fn process_mkv_directory<R: tauri::Runtime>(
                     }
                     Err(AppError::Aborted) => {}
                     Err(e) => {
-                        ff_clone.fetch_add(1, Ordering::Relaxed);
+                        tally_clone
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner())
+                            .record_error(kind);
                         append_log(
                             &app_clone,
                             format!("  | [ERROR] Unexpected file error: {}", e),
@@ -267,7 +337,7 @@ pub async fn process_mkv_directory<R: tauri::Runtime>(
     let mut completed_per_folder = HashMap::new();
     let mut any_success_dir = String::new();
     let mut any_failure_dir = String::new();
-    let mut folder_statuses = IndexMap::new();
+    let mut folder_statuses: IndexMap<String, &str> = IndexMap::new();
 
     // Handle folders with 0 files immediately
     for path_str in &paths {
@@ -387,10 +457,13 @@ pub async fn process_mkv_directory<R: tauri::Runtime>(
         }
     }
 
+    let cancelled = cancel_token.is_cancelled();
+    let delta = start_instant.elapsed();
+
     // --- Post-processing ---
-    if cancel_token.is_cancelled() {
-        {
-            let mut session = state.process.lock().await;
+    {
+        let mut session = state.process.lock().await;
+        if cancelled {
             for path in session.session_output_files.drain(..) {
                 if path.exists() {
                     let _ = std::fs::remove_file(&path);
@@ -401,83 +474,82 @@ pub async fn process_mkv_directory<R: tauri::Runtime>(
                 let _ = std::fs::remove_file(dir.join("converted_files.json"));
                 let _ = std::fs::remove_file(dir.join("failed_files.json"));
             }
-            session.active_paths.clear();
         }
+        // Temporary folders are removed after every run, but only when they are empty.
+        remove_empty_tmp_dirs(&session.tmp_dirs);
+        session.tmp_dirs.clear();
+        session.active_paths.clear();
+    }
 
+    let mut summary =
+        std::mem::take(&mut *tally.lock().unwrap_or_else(|e| e.into_inner())).into_summary();
+    summary.cancelled = cancelled;
+    summary.seconds = delta.as_secs();
+    summary.milliseconds = delta.subsec_millis();
+    summary.source_deleted = sources_deleted.load(Ordering::Relaxed);
+    summary.folder_statuses = folder_statuses
+        .into_iter()
+        .map(|(k, v)| (k, v.to_string()))
+        .collect();
+
+    if cancelled {
         append_log(
             &app,
             "🛑 Processing aborted. Session files have been cleaned up.",
         );
         flush_log_writer(&app);
-
         let _ = on_progress.send(IpcPayloadData::Cancelled("Interrupted.".into()));
-    } else {
-        let delta = start_instant.elapsed();
-        let results_map = results.lock().await;
-        let total_tracks_success: usize = results_map.values().map(|(c, _)| c.len()).sum();
-        let total_tracks_fails: usize = results_map.values().map(|(_, f)| f.len()).sum();
-
-        let f_success = files_success.load(Ordering::Relaxed);
-        let f_failed = files_failed.load(Ordering::Relaxed);
-        let f_skipped = files_skipped.load(Ordering::Relaxed);
-        let f_no_tracks = files_no_tracks.load(Ordering::Relaxed);
-
-        let hours = delta.as_secs() / 3600;
-        let minutes = (delta.as_secs() % 3600) / 60;
-        let seconds = delta.as_secs() % 60;
-        let millis = delta.subsec_millis();
-
-        let mut time_parts = Vec::new();
-        if hours > 0 {
-            time_parts.push(format!("{}h", hours));
-        }
-        if minutes > 0 {
-            time_parts.push(format!("{}m", minutes));
-        }
-        if seconds > 0 {
-            time_parts.push(format!("{}s", seconds));
-        }
-        time_parts.push(format!("{}ms", millis));
-
-        append_log(
-            &app,
-            format!(
-                "Conversion Complete!\nFiles: {} Succeeded, {} Failed, {} Skipped, {} No Tracks.\nTracks: {} Converted, {} Failed.\nSession finished at: {}\nTotal Conversion Time: {}",
-                f_success,
-                f_failed,
-                f_skipped,
-                f_no_tracks,
-                total_tracks_success,
-                total_tracks_fails,
-                chrono::Local::now().format("%-m/%-d/%Y, %-I:%M:%S %p"),
-                time_parts.join(" ")
-            ),
-        );
-        flush_log_writer(&app);
-
-        let final_payload = json!({
-            "success_file": any_success_dir,
-            "failure_file": any_failure_dir,
-            "seconds": delta.as_secs(),
-            "milliseconds": delta.subsec_millis(),
-            "folder_statuses": folder_statuses,
-            "succeeded_files": f_success, // L-1 / U-1 breakdown
-            "failed_files": f_failed,
-            "skipped_files": f_skipped,
-            "no_tracks_files": f_no_tracks,
-        });
-
-        // M-2: Removed redundant Finished emit. Frontend uses invoke result.
-
-        {
-            let mut session = state.process.lock().await;
-            session.active_paths.clear();
-        }
-
-        return Ok(final_payload);
+        return Ok(summary);
     }
 
-    Ok(json!(""))
+    let results_map = results.lock().await;
+    let total_tracks_success: usize = results_map.values().map(|(c, _)| c.len()).sum();
+    let total_tracks_fails: usize = results_map.values().map(|(_, f)| f.len()).sum();
+
+    let mut time_parts = Vec::new();
+    let (hours, minutes, seconds) = (
+        delta.as_secs() / 3600,
+        (delta.as_secs() % 3600) / 60,
+        delta.as_secs() % 60,
+    );
+    if hours > 0 {
+        time_parts.push(format!("{}h", hours));
+    }
+    if minutes > 0 {
+        time_parts.push(format!("{}m", minutes));
+    }
+    if seconds > 0 {
+        time_parts.push(format!("{}s", seconds));
+    }
+    time_parts.push(format!("{}ms", delta.subsec_millis()));
+
+    append_log(
+        &app,
+        format!(
+            "Conversion Complete!\nFiles: {} Succeeded, {} Failed, {} Skipped, {} Already Exist, {} No Tracks.\nSubtitles: {} Converted, {} Failed.{}\nSession finished at: {}\nTotal Conversion Time: {}",
+            summary.succeeded_files,
+            summary.failed_files,
+            summary.skipped_files,
+            summary.skipped_existing,
+            summary.no_tracks_files,
+            total_tracks_success,
+            total_tracks_fails,
+            if summary.source_deleted > 0 {
+                format!("\nSource .srt files deleted: {}", summary.source_deleted)
+            } else {
+                String::new()
+            },
+            chrono::Local::now().format("%-m/%-d/%Y, %-I:%M:%S %p"),
+            time_parts.join(" ")
+        ),
+    );
+    flush_log_writer(&app);
+
+    summary.success_file = any_success_dir;
+    summary.failure_file = any_failure_dir;
+
+    // M-2: Removed redundant Finished emit. Frontend uses invoke result.
+    Ok(summary)
 }
 
 // =============================================================================
@@ -586,59 +658,76 @@ pub async fn read_report_file(dir_path: String, report_type: String) -> Result<S
 }
 // =============================================================================
 
+/// Counts what a run in `mode` would find under `dir`.
+///
+/// `file_count`, `total_size_bytes` and `files` cover every counted file (MKVs and/or loose SRTs).
+pub fn compute_directory_stats(
+    dir: &Path,
+    recursive: bool,
+    mode: ConversionMode,
+) -> DirectoryStats {
+    if !dir.is_dir() {
+        return DirectoryStats {
+            exists: false,
+            file_count: 0,
+            total_size_bytes: 0,
+            mkv_count: 0,
+            srt_count: 0,
+            files: Vec::new(),
+        };
+    }
+
+    let root = dir.to_string_lossy().into_owned();
+    let mut found: Vec<PathBuf> = Vec::new();
+    let mut mkv_count = 0usize;
+    let mut srt_count = 0usize;
+
+    if mode.includes_embedded() {
+        let mkvs = crate::work::walk_by_extension(&root, recursive, "mkv");
+        mkv_count = mkvs.len();
+        found.extend(mkvs);
+    }
+    if mode.includes_loose() {
+        let srts: Vec<PathBuf> = crate::work::walk_by_extension(&root, recursive, "srt")
+            .into_iter()
+            .filter(|p| !crate::work::is_extraction_leftover(p))
+            .collect();
+        srt_count = srts.len();
+        found.extend(srts);
+    }
+
+    let mut total_size_bytes = 0u64;
+    let mut files = Vec::with_capacity(found.len());
+    for p in &found {
+        let size_bytes = std::fs::metadata(p).map(|m| m.len()).unwrap_or(0);
+        total_size_bytes += size_bytes;
+        files.push(FileStat {
+            name: p
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+            size_bytes,
+        });
+    }
+
+    DirectoryStats {
+        exists: true,
+        file_count: found.len(),
+        total_size_bytes,
+        mkv_count,
+        srt_count,
+        files,
+    }
+}
+
 #[tauri::command]
 pub async fn get_directory_stats(
     dir_path: String,
     recursive: bool,
+    mode: ConversionMode,
 ) -> Result<DirectoryStats, AppError> {
     tokio::task::spawn_blocking(move || {
-        let path = Path::new(&dir_path);
-        if !path.exists() || !path.is_dir() {
-            return DirectoryStats {
-                exists: false,
-                file_count: 0,
-                total_size_bytes: 0,
-                mkv_count: 0,
-                srt_count: 0,
-                files: Vec::new(),
-            };
-        }
-
-        let mut walker = walkdir::WalkDir::new(path).follow_links(false);
-        if !recursive {
-            walker = walker.max_depth(1);
-        }
-
-        let mut file_count = 0usize;
-        let mut total_size_bytes = 0u64;
-        let mut files = Vec::new();
-
-        for entry in walker.into_iter().flatten() {
-            let p = entry.path();
-            if p.is_file()
-                && p.extension()
-                    .and_then(|e| e.to_str())
-                    .map(|e| e.eq_ignore_ascii_case("mkv"))
-                    .unwrap_or(false)
-            {
-                file_count += 1;
-                let size_bytes = entry.metadata().map(|m| m.len()).unwrap_or(0);
-                total_size_bytes += size_bytes;
-                files.push(FileStat {
-                    name: entry.file_name().to_string_lossy().into_owned(),
-                    size_bytes,
-                });
-            }
-        }
-
-        DirectoryStats {
-            exists: true,
-            file_count,
-            total_size_bytes,
-            mkv_count: file_count,
-            srt_count: 0,
-            files,
-        }
+        compute_directory_stats(Path::new(&dir_path), recursive, mode)
     })
     .await
     .map_err(|e| AppError::Process {
@@ -1023,7 +1112,11 @@ mod tests {
 
         let stats = tokio::time::timeout(
             std::time::Duration::from_secs(5),
-            get_directory_stats(temp.path().to_string_lossy().into_owned(), false),
+            get_directory_stats(
+                temp.path().to_string_lossy().into_owned(),
+                false,
+                ConversionMode::Embedded,
+            ),
         )
         .await
         .expect("test timed out")
@@ -1031,6 +1124,8 @@ mod tests {
 
         assert!(stats.exists);
         assert_eq!(stats.file_count, 1);
+        assert_eq!(stats.mkv_count, 1);
+        assert_eq!(stats.srt_count, 0);
         assert_eq!(stats.files.len(), 1);
         assert_eq!(stats.files[0].name, "test1.mkv");
     }
@@ -1180,14 +1275,22 @@ mod tests {
         let temp_dir = tempfile::tempdir().unwrap();
         let paths = vec![temp_dir.path().to_string_lossy().into_owned()];
 
-        let result =
-            process_mkv_directory(handle.clone(), state.clone(), paths, false, 1, on_progress)
-                .await
-                .unwrap();
+        let result = process_mkv_directory(
+            handle.clone(),
+            state.clone(),
+            paths,
+            false,
+            1,
+            ConversionMode::Both,
+            CollisionPolicy::Skip,
+            false,
+            on_progress,
+        )
+        .await
+        .unwrap();
 
         // With 0 files, it returns an empty payload
-        assert_eq!(result.get("success_file").unwrap().as_str().unwrap(), "");
-        assert_eq!(result.get("seconds").unwrap().as_u64().unwrap(), 0);
+        assert_eq!(result, RunSummary::default());
 
         // Verify the initial scan event was sent
         let msg = rx.recv().await.unwrap();
@@ -1197,5 +1300,93 @@ mod tests {
             }
             _ => panic!("Expected StartedScanned event"),
         }
+    }
+
+    #[test]
+    fn test_directory_stats_counts_by_mode() {
+        let temp = tempfile::tempdir().unwrap();
+        let d = temp.path();
+        std::fs::write(d.join("a.mkv"), b"12345").unwrap();
+        std::fs::write(d.join("b.SRT"), b"123").unwrap();
+        std::fs::write(d.join("c_track1_x_extracted.srt"), b"1").unwrap();
+        std::fs::create_dir_all(d.join(".processing_tmp")).unwrap();
+        std::fs::write(d.join(".processing_tmp").join("t.srt"), b"1").unwrap();
+        std::fs::create_dir_all(d.join("sub")).unwrap();
+        std::fs::write(d.join("sub").join("e.srt"), b"1").unwrap();
+
+        let both = compute_directory_stats(d, false, ConversionMode::Both);
+        assert_eq!((both.mkv_count, both.srt_count, both.file_count), (1, 1, 2));
+        assert_eq!(both.total_size_bytes, 8);
+
+        let loose = compute_directory_stats(d, true, ConversionMode::Loose);
+        assert_eq!((loose.mkv_count, loose.srt_count), (0, 2));
+
+        let embedded = compute_directory_stats(d, true, ConversionMode::Embedded);
+        assert_eq!((embedded.mkv_count, embedded.srt_count), (1, 0));
+
+        assert!(!compute_directory_stats(&d.join("missing"), false, ConversionMode::Both).exists);
+    }
+
+    #[test]
+    fn test_tally_invariant_holds_for_every_source() {
+        let mut t = RunTally::default();
+        t.add_found(SourceKind::Embedded, 6);
+        t.add_found(SourceKind::Loose, 7);
+        for c in [
+            FileCategory::Success,
+            FileCategory::Failed,
+            FileCategory::HistorySkipped,
+            FileCategory::Ghost,
+            FileCategory::NoTracks,
+        ] {
+            t.record(SourceKind::Embedded, &c);
+        }
+        for c in [
+            FileCategory::Success,
+            FileCategory::Success,
+            FileCategory::ExistingSkipped,
+            FileCategory::NoTracks,
+        ] {
+            t.record(SourceKind::Loose, &c);
+        }
+        t.record_error(SourceKind::Loose);
+
+        let s = t.into_summary();
+        for c in [&s.embedded, &s.loose] {
+            assert_eq!(
+                c.found,
+                c.succeeded
+                    + c.failed
+                    + c.skipped
+                    + c.skipped_existing
+                    + c.no_tracks
+                    + c.not_started
+            );
+        }
+        // Cancelled files show up as not started.
+        assert_eq!(s.embedded.not_started, 1);
+        assert_eq!(s.loose.not_started, 2);
+        assert_eq!(s.loose.failed, 1);
+        assert_eq!(s.succeeded_files, 3);
+        assert_eq!(s.skipped_files, 2);
+        assert_eq!(s.skipped_existing, 1);
+        assert_eq!(s.no_tracks_files, 2);
+        assert_eq!(s.not_started_files, 3);
+    }
+
+    #[test]
+    fn test_remove_empty_tmp_dirs_only_removes_empty_ones() {
+        let temp = tempfile::tempdir().unwrap();
+        let empty = temp.path().join("a").join(".processing_tmp");
+        let busy = temp.path().join("b").join(".processing_tmp");
+        std::fs::create_dir_all(&empty).unwrap();
+        std::fs::create_dir_all(&busy).unwrap();
+        std::fs::write(busy.join("keep.part"), b"x").unwrap();
+        let missing = temp.path().join("c").join(".processing_tmp");
+
+        let set: HashSet<PathBuf> = [empty.clone(), busy.clone(), missing].into_iter().collect();
+        assert_eq!(remove_empty_tmp_dirs(&set), 1);
+        assert!(!empty.exists());
+        assert!(busy.join("keep.part").exists());
     }
 }

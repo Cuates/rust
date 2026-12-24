@@ -128,13 +128,13 @@ Phase A results: held back SvelteKit 3 (open advisories: 1 high, 1 moderate, 2 l
 
 ## Domain 6: Command, counters and cancellation
 
-- [ ] Update `process_mkv_directory` signature: add `mode`, `collision`, `delete_source_srt`; return `RunSummary`; dispatch on `WorkItem.kind`.
-- [ ] Update `get_directory_stats(dir_path, recursive, mode)`.
-- [ ] Maintain counters so found = succeeded + failed + skipped + already-exists + empty (+ not-started on cancel); test the invariant.
-- [ ] Loose-only runs must not depend on sidecars; sidecar lookup failures never fail the run.
-- [ ] Cancellation: signal-only abort (ADR 0004) unchanged; remove empty `.processing_tmp` at the end of every run, normal or cancelled, only when empty (never a wildcard sweep).
-- [ ] `backend/src/lib.rs` `CloseRequested`: bounded wait for in-flight work, then delete tracked files, retry once; no wildcard sweep.
-- [ ] Test: after a normal run and after a cancelled run, no empty `.processing_tmp` directory is left in any queued folder.
+- [x] Update `process_mkv_directory` signature: add `mode`, `collision`, `delete_source_srt`; return `RunSummary`; dispatch on `WorkItem.kind`.
+- [x] Update `get_directory_stats(dir_path, recursive, mode)`.
+- [x] Maintain counters so found = succeeded + failed + skipped + already-exists + empty (+ not-started on cancel); test the invariant.
+- [x] Loose-only runs must not depend on sidecars; sidecar lookup failures never fail the run.
+- [x] Cancellation: signal-only abort (ADR 0004) unchanged; remove empty `.processing_tmp` at the end of every run, normal or cancelled, only when empty (never a wildcard sweep).
+- [x] `backend/src/lib.rs` `CloseRequested`: bounded wait for in-flight work, then delete tracked files, retry once; no wildcard sweep.
+- [x] Test: after a normal run and after a cancelled run, no empty `.processing_tmp` directory is left in any queued folder.
 
 ## Domain 7: Frontend state and types
 
