@@ -266,4 +266,27 @@ describe('TerminalLog Component', () => {
       await tick();
     }
   });
+
+  it('shows scroll buttons when scrolled mid-way and scrolls on click', async () => {
+    const logs = Array.from({ length: 50 }, (_, i) => `Line ${i}`);
+    render(TerminalLog, { props: { logs } });
+
+    const terminalEl = screen.getByLabelText('Processing log output');
+    const scrollTo = vi.fn();
+    Object.defineProperty(terminalEl, 'scrollTo', { value: scrollTo, configurable: true });
+    Object.defineProperty(terminalEl, 'scrollHeight', { value: 1000, configurable: true });
+    Object.defineProperty(terminalEl, 'clientHeight', { value: 200, configurable: true });
+    Object.defineProperty(terminalEl, 'scrollTop', {
+      value: 400,
+      configurable: true,
+      writable: true
+    });
+    await fireEvent.scroll(terminalEl);
+
+    await fireEvent.click(screen.getByLabelText('Scroll to top'));
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 0, behavior: 'smooth' });
+
+    await fireEvent.click(screen.getByLabelText('Scroll to latest log entry'));
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 1000, behavior: 'smooth' });
+  });
 });

@@ -64,7 +64,7 @@ Target versions come from the 24 December 2026 audit and are rechecked at execut
 - [x] If a major upgrade is blocked by an incompatible package, hold it at the newest compatible, patched version and report the blocker.
 - [x] Install `cargo-audit` as a developer tool and rescan both lockfiles. List any advisory left open and why, such as those inherited from Tauri on Linux.
 
-Phase A results: held back SvelteKit 3 (open advisories: 1 high, 1 moderate, 2 low in `@sveltejs/kit`), TypeScript 7 and vitest 5. `cargo audit`: 0 vulnerabilities, 4 unmaintained warnings (chrono, zbus_names, zvariant, zvariant_derive). NEW (needs approval): frontend line coverage is 89.93% against a 90% gate (baseline 90.05%); `pnpm run lint:md` fails on the project's own CLAUDE.md files (7 errors); `svelte-check` reports 13 deprecation warnings under Svelte 5.63; knip flagged `ToastType`, whose `export` was removed.
+Phase A results: held back SvelteKit 3 (open advisories: 1 high, 1 moderate, 2 low in `@sveltejs/kit`), TypeScript 7 and vitest 5. `cargo audit`: 0 vulnerabilities, 4 unmaintained warnings (chrono, zbus_names, zvariant, zvariant_derive). NEW (needs approval): frontend line coverage fell to 89.93% against a 90% gate (baseline 90.05%), fixed with a TerminalLog scroll-button test (now 90.5%); `pnpm run lint:md` fails on the project's own CLAUDE.md files (7 errors); `svelte-check` reports 13 deprecation warnings under Svelte 5.63; knip flagged `ToastType`, whose `export` was removed.
 
 ## Domain A4: GitHub Actions
 
