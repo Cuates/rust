@@ -8,11 +8,11 @@
     "dev": "pnpm -F backend exec tauri dev",
     "fix": "pnpm -F frontend format && pnpm -F frontend lint --fix && cargo fmt --manifest-path backend/Cargo.toml && cargo clippy --manifest-path backend/Cargo.toml --fix --allow-dirty --allow-staged -- -D warnings",
     "app-info": "pnpm -F backend exec tauri info",
-    "audit": "pnpm audit && cargo audit --manifest-path backend/Cargo.toml",
+    "audit": "pnpm audit && cargo audit --file backend/Cargo.lock",
     "test": "pnpm -F frontend test:unit --run && cargo test --manifest-path backend/Cargo.toml",
     "test:coverage": "pnpm -F frontend coverage && cargo tarpaulin --manifest-path backend/Cargo.toml --out Html"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.11.2"
+    "@tauri-apps/cli": "^2.13.1"
   }
 }

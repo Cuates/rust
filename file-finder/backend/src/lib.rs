@@ -1,5 +1,5 @@
-use chrono::Local;
 use glob::Pattern;
+use jiff::ZonedDateTime;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fs::File;
@@ -96,7 +96,9 @@ async fn search_files(
 ) -> Result<Metadata, String> {
     state.0.store(false, Ordering::SeqCst);
     let start_instant = Instant::now();
-    let start_time_local = Local::now().format("%Y-%m-%dT%H:%M:%S%.6f").to_string();
+    let start_time_local = ZonedDateTime::now()
+        .strftime("%Y-%m-%dT%H:%M:%S%.6f")
+        .to_string();
 
     let root_path = PathBuf::from(&root_dir);
 
@@ -164,7 +166,9 @@ async fn search_files(
 
     sort_all_files(&mut root_result);
     let duration = start_instant.elapsed();
-    let end_time_local = Local::now().format("%Y-%m-%dT%H:%M:%S%.6f").to_string();
+    let end_time_local = ZonedDateTime::now()
+        .strftime("%Y-%m-%dT%H:%M:%S%.6f")
+        .to_string();
 
     let metadata = Metadata {
         start_time: start_time_local,
