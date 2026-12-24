@@ -12,47 +12,62 @@ It provides a high-performance GUI for recursive file searching with structured 
 
 ## Project Structure
 ```text
-file-finder-rust/
-├── src/                        # Frontend source code
-│   ├── routes/                 # SvelteKit routing & pages
-│   │   ├── +layout.svelte      # Global app shell & theme provider
-│   │   ├── +layout.ts          # Disables SSR for Tauri compatibility
-│   │   └── +page.svelte        # Main UI: search logic, state, and event listeners
-│   ├── styles/
-│   │   └── app.scss            # Modular SCSS: animations, themes, and layouts
-│   └── lib/                    # Shared frontend utilities/components
-├── src-tauri/                  # Rust backend source code
+file-finder/
+├── backend/                    # Rust backend (Tauri)
 │   ├── src/
-│   │   ├── lib.rs              # Logic Hub: search commands, streaming, and state
+│   │   ├── lib.rs              # Tauri commands, app state, and setup
+│   │   ├── search.rs           # Directory scan and JSON export, with tests
 │   │   └── main.rs             # Entry point: minimal wrapper for the Tauri app
-│   ├── capabilities/           # Security: defines plugin & window permissions
-│   │   └── default.json        # Configures access to dialogs and filesystem
-│   ├── Cargo.toml              # Rust manifest: defines crates like walkdir & serde
-│   └── tauri.conf.json         # Tauri config: window specs, icons, and bundles
-├── package.json                # Project scripts and Node.js dependencies
-├── PROJECT_LOG.md              # Historical log of development and bug fixes
-└── README.md                   # Project documentation and architectural overview
+│   ├── capabilities/
+│   │   └── default.json        # Permissions granted to the window
+│   ├── icons/                  # App icons
+│   ├── Cargo.toml              # Rust manifest
+│   └── tauri.conf.json         # Tauri config: window, security policy, bundles
+├── frontend/                   # SvelteKit frontend
+│   ├── src/
+│   │   ├── lib/                # Input parsing helpers, with tests
+│   │   ├── routes/
+│   │   │   ├── +layout.svelte  # App shell
+│   │   │   ├── +layout.ts      # Disables SSR for Tauri compatibility
+│   │   │   └── +page.svelte    # Main UI: search form, progress, and results
+│   │   ├── styles/app.scss     # Animations, themes, and layouts
+│   │   └── app.html            # HTML template
+│   ├── static/                 # Static assets
+│   └── vite.config.js          # Vite and SvelteKit configuration
+├── docs/PROJECT_LOG.md         # Historical log of development and bug fixes
+├── CLAUDE.md                   # App context for AI assistants
+├── package.json                # Workspace scripts
+├── pnpm-workspace.yaml         # pnpm workspace definition
+└── README.md
 ```
 
-## Data Flow & Architecture (Enterprise Streaming)
+## Data Flow
 
-The application utilizes a memory-efficient "Direct-to-Disk" streaming architecture:
+1. **Input**: The user picks or pastes a folder, then sets extensions and exclusions. Rust validates them before anything else happens.
+2. **Save destination**: Rust opens the save dialog before the scan and keeps the chosen path. The frontend cannot choose where the app writes.
+3. **Scan**: Rust walks the folder on a worker thread, builds the result tree in memory, and emits `search-progress` every 100 entries.
+4. **Export**: Rust writes the JSON to a temporary file beside the destination, then renames it into place. A failed write leaves any previous export intact.
+5. **Summary**: Only the metadata and a count of skipped paths go back to the UI, so large result trees never reach the frontend.
 
-1. **Input Phase**: User enters a directory path (Browse or Paste). Frontend trims whitespace and clears previous results.
-2. **Save Intent Phase**: Unlike standard apps, the Save Dialog triggers **before** the scan. Svelte captures the target path.
-3. **Traversal & Stream Phase**:
-* Rust spawns a `WalkDir` iterator.
-* **Streaming Writer**: Rust opens a `BufWriter` directly to the disk path.
-* As files are found, they are organized in memory, but the final write bypasses the JavaScript string limits.
-* Rust "emits" a `search-progress` event every 100 entries for the UI monitor.
+Memory use grows with the number of matching files, because the tree is held in memory until it is written.
 
-4. **Completion Phase**:
-* Rust finishes writing the file and returns **only** the `Metadata` object to Svelte.
-* This prevents the frontend from crashing when handling datasets with millions of files.
+## Search Rules
+
+- **Extensions** match in any letter case, with or without the leading dot.
+- **Exclusions** are glob patterns matched against file and folder names, ignoring letter case. They never apply to the chosen folder itself. Note that `*temp*` also excludes names such as `templates`.
+- **Unreadable paths** are skipped, and the export lists them in `skippedPaths`:
+
+```json
+"skippedPaths": [
+  { "path": "C:\\Data\\Private", "reason": "Access is denied. (os error 5)" }
+]
+```
+
+The field is left out when nothing was skipped.
 
 ## Key Features (Legacy Parity)
 
-* [x] **Streaming Writes**: Handles millions of files without RAM exhaustion using `serde_json::to_writer_pretty`.
+* [x] **Safe Exports**: Writes to a temporary file and renames it, so an export is never left half-written.
 * [x] **High Speed**: Significantly faster than Python `rglob`.
 * [x] **Path Validation**: Detects and displays invalid/missing directories immediately.
 * [x] **Live Monitor**: Visual indeterminate progress and real-time file counters.
@@ -62,8 +77,20 @@ The application utilizes a memory-efficient "Direct-to-Disk" streaming architect
 
 ## Developer Commands
 
-* `pnpm tauri dev`: Start development environment.
-* `pnpm tauri build`: Generate cross-platform binaries.
+Requires Rust 1.95 or newer and Node.js 22.17 or newer (22 or 24 series). Run these from `file-finder/`:
+
+* `pnpm install`: Install dependencies.
+* `pnpm run dev`: Start the development environment.
+* `pnpm run build`: Build the app and installers for the current platform.
+* `pnpm test`: Run the frontend and backend tests.
+* `pnpm run check`: Type-check the frontend and backend.
+* `pnpm run audit`: Check dependencies for known vulnerabilities (needs `cargo install cargo-audit`).
+
+## Update Log: 2026-12-24
+
+* Updated all dependencies, including SvelteKit 3, Vite 8, and Tauri 2.13. TypeScript stays on 6.0 and sass-embedded on 1.x until `typescript-eslint` and Vite support newer versions.
+* Added a content security policy and narrowed the window's permissions.
+* Fixed searches that lost results, and added tests. See Search Rules above.
 
 ## Update Log: 2026-05-09
 
