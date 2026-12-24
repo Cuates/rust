@@ -40,43 +40,45 @@ A1 findings: `v2.0.0-binaries` is used only by `mkv-subtitle-converter/scripts/d
 
 ## Domain A2: Sidecar binaries
 
-- [ ] Wait for the MKV Filter Metadata project to publish the shared release. This project does not collect, upload or change release assets.
-- [ ] Confirm the release has the FFmpeg and FFprobe 9.1 files this app needs: Windows x64 (LGPL), Linux x64 (LGPL, BtbN) and Apple Silicon (GPL). Report anything missing before changing the scripts.
-- [ ] Record the release tag, exact file names, build versions, licences and SHA-256 hashes, and check the hashes against the downloaded files.
-- [ ] Confirm each build has the Matroska demuxer and the SubRip decoder, encoder and muxer. Extract a real SubRip track with every build that can be run; report any platform that could not be tested.
-- [ ] Update `scripts/download-sidecars.mjs` (URL, file list and hashes) and `scripts/generate-hashes.mjs` to fetch only the FFmpeg and FFprobe files this app uses, not mkvmerge.
-- [ ] Remove the Intel Mac target from this app's sidecar scripts, build workflow, configuration and docs.
-- [ ] Update the About modal, README, CHANGELOG and licence notices: LGPL for Windows and Linux, GPL for macOS.
-- [ ] Replace the unreadable local `ffmpeg-aarch64-apple-darwin` file on CUATESWC and verify its hash.
+- [x] Wait for the MKV Filter Metadata project to publish the shared release. This project does not collect, upload or change release assets.
+- [x] Confirm the release has the FFmpeg and FFprobe 9.1 files this app needs: Windows x64 (LGPL), Linux x64 (LGPL, BtbN) and Apple Silicon (GPL). Report anything missing before changing the scripts. **Mismatch:** all three FFmpeg builds are GPL (`--enable-gpl`), not LGPL; Windows is gyan.dev essentials, Linux is BtbN GPL, macOS is Martin Riedl GPL. Reported.
+- [x] Record the release tag, exact file names, build versions, licences and SHA-256 hashes, and check the hashes against the downloaded files. Tag `mkv-filter-metadata-sidecars-2026-12`; hashes in `scripts/download-sidecars.mjs`; all six ffmpeg/ffprobe files match `SHA256SUMS.txt`.
+- [x] Confirm each build has the Matroska demuxer and the SubRip decoder, encoder and muxer. Extract a real SubRip track with every build that can be run; report any platform that could not be tested. Windows and Linux (via WSL) verified and a real SubRip track extracted; macOS Apple Silicon could not be run here.
+- [x] Update `scripts/download-sidecars.mjs` (URL, file list and hashes) and `scripts/generate-hashes.mjs` to fetch only the FFmpeg and FFprobe files this app uses, not mkvmerge.
+- [x] Remove the Intel Mac target from this app's sidecar scripts, build workflow, configuration and docs.
+- [>] Update the About modal, README, CHANGELOG and licence notices: LGPL for Windows and Linux, GPL for macOS. CHANGELOG and README done for the Intel removal; **licence wording on hold**: the decision (LGPL for Windows and Linux) does not match the published GPL builds. Needs a decision.
+- [>] Replace the unreadable local `ffmpeg-aarch64-apple-darwin` file on CUATESWC and verify its hash. Not touched: that file lives in the main checkout, outside this worktree. `node scripts/download-sidecars.mjs` replaces it after the old hash fails.
 
 ## Domain A3: Dependencies
 
 Target versions come from the 24 December 2026 audit and are rechecked at execution. Each group is upgraded, tested and committed separately.
 
-- [ ] Security fixes: `pnpm` 11.11.0 or later, `serde_json` 1.0.157, `tokio` 1.55, `url` 2.5.9, `cookie` 0.18.3, `rustix` 1.1.6, and `chrono` to its latest release.
-- [ ] `rusqlite` 0.31 to 0.44, which brings in a fixed `libsqlite3-sys`. Test that an existing history database still opens and keeps its records.
-- [ ] Tauri 2.13.1, `tauri-build` 2.8.1, the Tauri plugins and the matching JavaScript packages, moved together.
-- [ ] Type generation set, moved together: `specta` rc.29, `specta-zod` 0.0.7, `specta-serde` 0.0.16. Keep exact pins and review the diff in the generated types.
-- [ ] `walkdir` 2.5 to 3.1.1. Recheck recursion and symlink behaviour.
-- [ ] `zod` 3 to 4.6.7, including the generated IPC schemas and `export_zod.rs`.
-- [ ] Frontend build set, moved together: `vite` 8, `@sveltejs/kit` 3, `vite-plugin-svelte` 7, `adapter-static` 4, `svelte` 5.63.0, `vitest` 5.
-- [ ] `typescript` 7.1.2, `jsdom` 31, `sass-embedded` 2, `@types/node`, `eslint`, `prettier` and `knip`. Keep `@types/node` in line with the Node version CI uses.
-- [ ] If a major upgrade is blocked by an incompatible package, hold it at the newest compatible, patched version and report the blocker.
-- [ ] Install `cargo-audit` as a developer tool and rescan both lockfiles. List any advisory left open and why, such as those inherited from Tauri on Linux.
+- [x] Security fixes: `pnpm` 11.11.0 or later, `serde_json` 1.0.157, `tokio` 1.55, `url` 2.5.9, `cookie` 0.18.3, `rustix` 1.1.6, and `chrono` to its latest release.
+- [x] `rusqlite` 0.31 to 0.44, which brings in a fixed `libsqlite3-sys`. Test that an existing history database still opens and keeps its records.
+- [x] Tauri 2.13.1, `tauri-build` 2.8.1, the Tauri plugins and the matching JavaScript packages, moved together.
+- [x] Type generation set, moved together: `specta` rc.29, `specta-zod` 0.0.7, `specta-serde` 0.0.16. Keep exact pins and review the diff in the generated types.
+- [x] `walkdir` 2.5 to 3.1.1. Recheck recursion and symlink behaviour.
+- [x] `zod` 3 to 4.6.7, including the generated IPC schemas and `export_zod.rs`.
+- [>] Frontend build set, moved together: `vite` 8, `@sveltejs/kit` 3, `vite-plugin-svelte` 7, `adapter-static` 4, `svelte` 5.63.0, `vitest` 5. **CIRCUIT BREAKER TRIGGERED** on SvelteKit 3: Vite 8 and vite-plugin-svelte 7 are in. SvelteKit stays on 2.70.4 (adapter-static 3.0.11) and vitest on 4.x (jest-dom 8 types fail with vitest 5).
+- [>] `typescript` 7.1.2, `jsdom` 31, `sass-embedded` 2, `@types/node`, `eslint`, `prettier` and `knip`. Keep `@types/node` in line with the Node version CI uses. Held at TypeScript 6.0.3 (TS 7 failed under SvelteKit 3 with `$lib` unresolved, same errors on TS 6). jsdom 31, sass-embedded 1.x (Vite 8 peer), `@types/node` 24 done.
+- [x] If a major upgrade is blocked by an incompatible package, hold it at the newest compatible, patched version and report the blocker.
+- [x] Install `cargo-audit` as a developer tool and rescan both lockfiles. List any advisory left open and why, such as those inherited from Tauri on Linux.
+
+Phase A results: held back SvelteKit 3 (open advisories: 1 high, 1 moderate, 2 low in `@sveltejs/kit`), TypeScript 7 and vitest 5. `cargo audit`: 0 vulnerabilities, 4 unmaintained warnings (chrono, zbus_names, zvariant, zvariant_derive). NEW (needs approval): frontend line coverage is 89.93% against a 90% gate (baseline 90.05%); `pnpm run lint:md` fails on the project's own CLAUDE.md files (7 errors); `svelte-check` reports 13 deprecation warnings under Svelte 5.63; knip flagged `ToastType`, whose `export` was removed.
 
 ## Domain A4: GitHub Actions
 
-- [ ] Update the outdated actions: `checkout` v7, `upload-artifact` v7 with `download-artifact` v8 (confirm the pair is compatible), `setup-node` v7, `cache` v6, `pnpm/action-setup` v6 and `action-gh-release` v3.
-- [ ] Pin every action to a full commit SHA, with the version in a comment.
-- [ ] Add or extend the repository's Dependabot config for GitHub Actions, without changing the settings of sibling projects.
+- [x] Update the outdated actions: `checkout` v7, `upload-artifact` v7 with `download-artifact` v8 (confirm the pair is compatible), `setup-node` v7, `cache` v6, `pnpm/action-setup` v6 and `action-gh-release` v3.
+- [x] Pin every action to a full commit SHA, with the version in a comment.
+- [x] Add or extend the repository's Dependabot config for GitHub Actions, without changing the settings of sibling projects.
 
 ## Domain A5: Phase A verification
 
-- [ ] Rerun the A1 baseline checks and compare the results.
-- [ ] Run a clean sidecar download, build the app and convert a sample MKV.
-- [ ] Confirm sibling projects that use shared files still resolve their assets.
-- [ ] Remove temporary downloads and scratch files, and confirm `git status` shows only intended changes.
-- [ ] Check that no commit message or file carries co-author or tool attribution, then hand the branch over to be pushed.
+- [x] Rerun the A1 baseline checks and compare the results.
+- [x] Run a clean sidecar download, build the app and convert a sample MKV. Release build passes; a real MKV was probed and extracted with the new Windows and Linux ffmpeg/ffprobe using the app arguments.
+- [x] Confirm sibling projects that use shared files still resolve their assets. Only `.github/dependabot.yml` is shared; sibling branch adds the same file (merge needs a trivial resolution).
+- [x] Remove temporary downloads and scratch files, and confirm `git status` shows only intended changes.
+- [x] Check that no commit message or file carries co-author or tool attribution, then hand the branch over to be pushed.
 
 ---
 
