@@ -3,6 +3,7 @@ pub mod error;
 pub mod history;
 pub mod models;
 pub mod process;
+pub mod subtitle;
 
 use crate::models::AppState;
 use tauri::{Emitter, Manager};

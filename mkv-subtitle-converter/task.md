@@ -95,12 +95,12 @@ Phase A results: held back SvelteKit 3 (open advisories: 1 high, 1 moderate, 2 l
 
 ## Domain 2: Shared conversion engine
 
-- [ ] Make `convert_srt_to_ass` decode input robustly: strip UTF-8 BOM, UTF-16 by BOM, UTF-8 first, `encoding_rs` fallback (Windows-1252); output stays UTF-8. Add `encoding_rs` to `backend/Cargo.toml`.
-- [ ] Escape `{` and `}` in cue text.
-- [ ] Add a cancellation check every N cues (returns `io::ErrorKind::Interrupted`).
-- [ ] Add `write_ass_atomic(input, final_path, tmp_dir, cancel)`: writes `<folder>/.processing_tmp/<stem>.<id>.part`, renames onto the final path, never leaves a final file on failure.
-- [ ] Return a conversion report from the shared engine: cue count, dropped-cue count, and whether the encoding was guessed (the Windows-1252 fallback). Log a warning for a guessed encoding or dropped cues.
-- [ ] Unit tests: encodings, BOM, CRLF, escaping, empty and malformed SRT, cancel mid-write, atomicity.
+- [x] Make `convert_srt_to_ass` decode input robustly: strip UTF-8 BOM, UTF-16 by BOM, UTF-8 first, `encoding_rs` fallback (Windows-1252); output stays UTF-8. Add `encoding_rs` to `backend/Cargo.toml`.
+- [x] Escape `{` and `}` in cue text.
+- [x] Add a cancellation check every N cues (returns `io::ErrorKind::Interrupted`).
+- [x] Add `write_ass_atomic(input, final_path, tmp_dir, cancel)`: writes `<folder>/.processing_tmp/<stem>.<id>.part`, renames onto the final path, never leaves a final file on failure.
+- [x] Return a conversion report from the shared engine: cue count, dropped-cue count, and whether the encoding was guessed (the Windows-1252 fallback). Log a warning for a guessed encoding or dropped cues.
+- [x] Unit tests: encodings, BOM, CRLF, escaping, empty and malformed SRT, cancel mid-write, atomicity.
 
 ## Domain 3: Discovery and collisions
 

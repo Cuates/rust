@@ -37,6 +37,7 @@ tracing  = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
 regex    = "1.10"
+encoding_rs = "0.8.35"
 chrono   = "0.4.46"
 indexmap = { version = "2.0", features = ["serde"] }
 

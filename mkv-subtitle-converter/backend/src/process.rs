@@ -1,4 +1,4 @@
-use std::io::{BufRead, BufReader, Write};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -11,6 +11,7 @@ pub const EVENT_PROCESS_LOG: &str = "process-log";
 
 use crate::error::AppError;
 use crate::models::{AppState, IpcPayloadData, SourceKind, SubtitleMetadata};
+use crate::subtitle::convert_srt_to_ass;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FileOutcome {
@@ -122,128 +123,6 @@ pub fn discover_mkv_files(paths: &[String], recursive: bool) -> Vec<(PathBuf, St
     }
 
     results
-}
-
-// -----------------------------------------------------------------------------
-// SRT → ASS Conversion Engine
-// -----------------------------------------------------------------------------
-
-pub fn strip_srt_html(text: &str) -> String {
-    static RE_ITALIC_OPEN: std::sync::LazyLock<regex::Regex> =
-        std::sync::LazyLock::new(|| regex::Regex::new(r"(?i)<i>").unwrap());
-    static RE_ITALIC_CLOSE: std::sync::LazyLock<regex::Regex> =
-        std::sync::LazyLock::new(|| regex::Regex::new(r"(?i)</i>").unwrap());
-    static RE_BOLD_OPEN: std::sync::LazyLock<regex::Regex> =
-        std::sync::LazyLock::new(|| regex::Regex::new(r"(?i)<b>").unwrap());
-    static RE_BOLD_CLOSE: std::sync::LazyLock<regex::Regex> =
-        std::sync::LazyLock::new(|| regex::Regex::new(r"(?i)</b>").unwrap());
-    static RE_UNDERLINE_OPEN: std::sync::LazyLock<regex::Regex> =
-        std::sync::LazyLock::new(|| regex::Regex::new(r"(?i)<u>").unwrap());
-    static RE_UNDERLINE_CLOSE: std::sync::LazyLock<regex::Regex> =
-        std::sync::LazyLock::new(|| regex::Regex::new(r"(?i)</u>").unwrap());
-    static RE_REMAINING_TAGS: std::sync::LazyLock<regex::Regex> =
-        std::sync::LazyLock::new(|| regex::Regex::new(r"<[^>]+>").unwrap());
-
-    let s = RE_ITALIC_OPEN.replace_all(text, "{\\i1}");
-    let s = RE_ITALIC_CLOSE.replace_all(&s, "{\\i0}");
-    let s = RE_BOLD_OPEN.replace_all(&s, "{\\b1}");
-    let s = RE_BOLD_CLOSE.replace_all(&s, "{\\b0}");
-    let s = RE_UNDERLINE_OPEN.replace_all(&s, "{\\u1}");
-    let s = RE_UNDERLINE_CLOSE.replace_all(&s, "{\\u0}");
-    RE_REMAINING_TAGS.replace_all(&s, "").to_string()
-}
-
-pub fn format_srt_time_to_ass(srt_time: &str) -> String {
-    let srt_time = srt_time.trim();
-
-    if let Some((time_part, ms_str)) = srt_time.split_once(',') {
-        let parts: Vec<&str> = time_part.split(':').collect();
-        if parts.len() == 3 {
-            let hours = parts[0].parse::<u32>().unwrap_or(0);
-            let minutes = parts[1];
-            let seconds = parts[2];
-            let centiseconds = ms_str.get(..2).unwrap_or("00");
-            return format!("{}:{}:{}.{}", hours, minutes, seconds, centiseconds);
-        }
-    }
-
-    srt_time.to_string()
-}
-
-pub fn convert_srt_to_ass(input_path: &Path, output_path: &Path) -> std::io::Result<bool> {
-    let file = std::fs::File::open(input_path)?;
-    let reader = BufReader::new(file);
-    let mut ass_file = std::io::BufWriter::new(std::fs::File::create(output_path)?);
-    let mut dialogue_count = 0u32;
-
-    writeln!(ass_file, "[Script Info]")?;
-    writeln!(ass_file, "ScriptType: v4.00+")?;
-    writeln!(ass_file, "WrapStyle: 0")?;
-    writeln!(ass_file, "ScaledBorderAndShadow: yes")?;
-    writeln!(ass_file)?;
-    writeln!(ass_file, "[V4+ Styles]")?;
-    writeln!(
-        ass_file,
-        "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, \
-         Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, \
-         Shadow, Alignment, MarginL, MarginR, MarginV, Encoding"
-    )?;
-    writeln!(
-        ass_file,
-        "Style: Default,Trebuchet MS,20,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,\
-         0,0,0,0,100,100,0,0,1,1.0,1.0,2,10,10,10,1"
-    )?;
-    writeln!(ass_file)?;
-    writeln!(ass_file, "[Events]")?;
-    writeln!(
-        ass_file,
-        "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"
-    )?;
-
-    let mut lines = reader.lines().map_while(Result::ok).peekable();
-
-    while let Some(line) = lines.next() {
-        let trimmed = line.trim();
-        if trimmed.is_empty() {
-            continue;
-        }
-
-        if trimmed.parse::<u32>().is_ok()
-            && let Some(next) = lines.peek()
-            && next.contains("-->")
-        {
-            let time_line = lines.next().unwrap();
-            let parts: Vec<&str> = time_line.splitn(2, "-->").collect();
-            if parts.len() == 2 {
-                let start = format_srt_time_to_ass(parts[0].trim());
-                let end = format_srt_time_to_ass(parts[1].trim());
-
-                let mut text = String::new();
-                while let Some(next_line) = lines.peek() {
-                    let next_trimmed = next_line.trim();
-                    if next_trimmed.is_empty() {
-                        break;
-                    }
-                    if let Some(actual_line) = lines.next() {
-                        if !text.is_empty() {
-                            text.push_str("\\N");
-                        }
-                        text.push_str(&strip_srt_html(&actual_line));
-                    }
-                }
-
-                writeln!(
-                    ass_file,
-                    "Dialogue: 0,{},{},Default,,0,0,0,,{}",
-                    start, end, text
-                )?;
-                dialogue_count += 1;
-            }
-        }
-    }
-
-    ass_file.flush()?;
-    Ok(dialogue_count > 0)
 }
 
 // -----------------------------------------------------------------------------
@@ -768,6 +647,7 @@ pub async fn process_one_mkv_file<R: tauri::Runtime>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::subtitle::{format_srt_time_to_ass, strip_srt_html};
 
     #[test]
     fn test_format_srt_time_to_ass() {

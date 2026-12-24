@@ -2039,6 +2039,7 @@ name = "mkv-subtitle-extractor-converter-rust"
 version = "1.11.0"
 dependencies = [
  "chrono",
+ "encoding_rs",
  "indexmap 2.14.0",
  "proptest",
  "regex",
