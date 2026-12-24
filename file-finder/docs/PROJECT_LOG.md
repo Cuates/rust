@@ -26,8 +26,10 @@ Steps taken to initialize the environment and dependencies:
 To prevent `node_modules`, `package.json`, and lockfiles from leaking into the user home directory, a `pnpm-workspace.yaml` was created in the root:
 ```yaml
 packages:
-  - '.'
+  - 'frontend'
+  - 'backend'
 allowBuilds:
+  '@parcel/watcher': true
   esbuild: true
 ```
 
@@ -73,13 +75,13 @@ allowBuilds:
 ## Architectural Decisions
 
 * **Backend Logic Hub**: Consolidated all commands and traversal logic into `lib.rs`. `main.rs` is now a minimal entry point.
-* **Streaming Architecture**: Implemented `BufWriter` to stream JSON results directly to disk.
+* **Export**: The result tree is built in memory, written to a temporary file through a `BufWriter`, then renamed into place.
 * **Frontend**: Svelte 5. Using Runes (`$state`) for more efficient reactivity.
 * **IPC Strategy**: Reduced IPC payload by 99% for large scans by returning only `Metadata` from Rust.
 
 ## Current Status
 
-* **Backend**: Rust (Tauri 2.0) using `walkdir`, `serde_json` streaming, and `BTreeMap` for ordered results.
+* **Backend**: Rust (Tauri 2.0) using `walkdir`, `serde_json`, and `BTreeMap` for ordered results.
 * **Frontend**: Svelte 5 with "Save-First" workflow. Fully responsive Dark/Light mode theme integration.
 * **Release**: Production build successful (2026-05-09). Refactored library structure to resolve linker conflicts.
 
@@ -94,8 +96,8 @@ allowBuilds:
 ### Production Build (Current Environment: Windows)
 
 1. `pnpm tauri build`
-2. Binary located in: `src-tauri/target/release/`
-3. Installers located in: `src-tauri/target/release/bundle/`
+2. Binary located in: `backend/target/release/`
+3. Installers located in: `backend/target/release/bundle/`
 
 ## Deployment Notes
 
@@ -108,7 +110,7 @@ allowBuilds:
 1. `rm -r -Force node_modules, pnpm-lock.yaml`
 2. `pnpm store prune`
 * *Note*: If `pnpm store prune` fails with `EPERM`, close VS Code and run the terminal as Administrator.
-3. `cd .\src-tauri\`
+3. `cd .\backend\`
 4. `cargo clean`
 5. `cd ..`
 6. `pnpm install`
@@ -116,7 +118,7 @@ allowBuilds:
 ## Completed Features
 
 * **Recursive Search**: Implemented via Rust's `walkdir` crate.
-* **Direct-to-Disk Streaming**: Rust writes the JSON file directly using a buffered stream.
+* **Safe Export**: Rust writes the JSON to a temporary file, then renames it into place.
 * **Ordered JSON**: Migrated from `HashMap` to `BTreeMap` for alphanumeric subdirectory sorting.
 * **Exclusion Logic**: Supports wildcard glob patterns.
 * **OS-Level Theme Sync**: Title bar follows UI theme changes (Light/Dark).
@@ -124,9 +126,17 @@ allowBuilds:
 
 ## Technical Maintenance
 
-* **Linker Resolution**: Moved core logic and command definitions to `src-tauri/src/lib.rs` to fix `pnpm tauri dev` compilation failure caused by multiple symbol definitions.
+* **Linker Resolution**: Moved core logic and command definitions to `backend/src/lib.rs` to fix `pnpm tauri dev` compilation failure caused by multiple symbol definitions.
 * **Deterministic Sorting**: Replaced `HashMap` with `BTreeMap` in the Rust backend to guarantee alphanumeric JSON keys.
 * **Memory Management**: Fixed potential memory leaks by ensuring Svelte doesn't proxy the entire directory result tree.
+
+## Update: 2026-12-24
+
+* Moved search logic from `lib.rs` to `search.rs` and added backend and frontend tests.
+* Unreadable paths are skipped and listed in `skippedPaths`; previously one of them ended the scan.
+* Exclusions ignore letter case, never apply to the chosen folder, and are rejected when invalid.
+* The save dialog now opens from Rust, and a content security policy is set.
+* Replaced the unmaintained `chrono` crate with `jiff`.
 
 ## Evolution
 

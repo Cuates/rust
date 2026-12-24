@@ -1,8 +1,8 @@
 [package]
 name = "file-finder-rust"
 version = "0.1.0"
-description = "A Tauri App"
-authors = ["you"]
+description = "Recursive file search with JSON export"
+authors = ["CuatesHD"]
 edition = "2021"
 rust-version = "1.95"
 
