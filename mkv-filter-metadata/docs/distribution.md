@@ -128,3 +128,9 @@ git push origin mkv-filter-metadata-v2.5.0
 ```
 
 Once you run that final command, if you check the **Actions** tab on your GitHub repository, you will see a brand new release pipeline starting up, and this time the Ubuntu runner should successfully bundle the `.AppImage` without cancelling your Windows build!
+
+---
+
+## Sidecar Binaries
+
+Sidecars are downloaded from a GitHub Release by `scripts/download-sidecars.mjs` (this device's files only, or every platform with `--all`) and verified against pinned SHA-256 hashes. Source URLs, versions, and license notes are in [sidecar-sources.md](sidecar-sources.md). To update them, publish a new release, then update `REPO_URL` and the hashes (see `scripts/README.md`).

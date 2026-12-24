@@ -8,7 +8,7 @@ The sidecar binaries are fetched from GitHub Releases. If you release new versio
 
 1. Generate new hashes for all binaries (you can use `generate-hashes.mjs` if available).
 2. Open `download-sidecars.mjs`.
-3. Update `REPO_URL` if you created a new release tag.
+3. Update `REPO_URL` if you created a new release tag, and record the new sources in `docs/sidecar-sources.md`.
 4. Replace the old hashes in the `sidecars` map with the newly generated ones.
 
 ## Running the Download Script
