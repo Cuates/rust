@@ -21,7 +21,7 @@ jobs:
         working-directory: mkv-subtitle-converter
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Environment
         uses: ./.github/actions/mkv-subtitle-converter-setup
@@ -57,13 +57,13 @@ jobs:
         working-directory: mkv-subtitle-converter
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Environment
         uses: ./.github/actions/mkv-subtitle-converter-setup
 
       - name: Install cargo-llvm-cov
-        uses: taiki-e/install-action@cargo-llvm-cov
+        uses: taiki-e/install-action@5683bd45fdac4538ff45e32e352f469334b5c07c # cargo-llvm-cov
 
       - name: Enforce test coverage
         run: xvfb-run pnpm run test:coverage
@@ -76,7 +76,7 @@ jobs:
         working-directory: mkv-subtitle-converter
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Environment
         uses: ./.github/actions/mkv-subtitle-converter-setup
@@ -92,7 +92,7 @@ jobs:
         working-directory: mkv-subtitle-converter
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Environment
         uses: ./.github/actions/mkv-subtitle-converter-setup
@@ -115,7 +115,7 @@ jobs:
         working-directory: mkv-subtitle-converter
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Environment
         uses: ./.github/actions/mkv-subtitle-converter-setup
