@@ -122,9 +122,9 @@ Phase A results: held back SvelteKit 3 (open advisories: 1 high, 1 moderate, 2 l
 
 ## Domain 5: Embedded path migration
 
-- [ ] Switch `process_one_mkv_file` to `write_ass_atomic` with the same collision policy (embedded names unchanged).
-- [ ] Fix the per-folder counter: send `root_directory: None` on per-track `FileProcessed` events and `Some` only on the final per-file event.
-- [ ] Regression tests: embedded output names unchanged, completed tracks survive an abort, 2-track MKV counts once.
+- [x] Switch `process_one_mkv_file` to `write_ass_atomic` with the same collision policy (embedded names unchanged).
+- [x] Fix the per-folder counter: send `root_directory: None` on per-track `FileProcessed` events and `Some` only on the final per-file event.
+- [x] Regression tests: embedded output names unchanged, completed tracks survive an abort, 2-track MKV counts once.
 
 ## Domain 6: Command, counters and cancellation
 

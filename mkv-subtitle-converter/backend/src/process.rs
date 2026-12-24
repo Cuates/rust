@@ -11,7 +11,8 @@ pub const EVENT_PROCESS_LOG: &str = "process-log";
 
 use crate::error::AppError;
 use crate::models::{AppState, IpcPayloadData, SourceKind, SubtitleMetadata};
-use crate::subtitle::convert_srt_to_ass;
+use crate::subtitle::{new_part_path, write_ass_atomic_with_part};
+use crate::work::Resolution;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FileOutcome {
@@ -232,7 +233,6 @@ pub async fn run_ffmpeg_extract_subtitle<R: tauri::Runtime>(
     input_mkv: &Path,
     stream_index: u32,
     output_srt: &Path,
-    final_ass_path: &Path,
     cancel_token: &tokio_util::sync::CancellationToken,
 ) -> Result<bool, AppError> {
     let sidecar = app
@@ -265,9 +265,6 @@ pub async fn run_ffmpeg_extract_subtitle<R: tauri::Runtime>(
         let mut session = state.process.lock().await;
         session.children.insert(tracking_path.clone(), child);
         session.session_output_files.push(output_srt.to_path_buf());
-        session
-            .session_output_files
-            .push(final_ass_path.to_path_buf());
     }
 
     let mut success = false;
@@ -294,6 +291,34 @@ pub async fn run_ffmpeg_extract_subtitle<R: tauri::Runtime>(
 // -----------------------------------------------------------------------------
 // Single-File Processing
 // -----------------------------------------------------------------------------
+
+/// File names for one embedded track: the intermediate SRT and the final ASS.
+/// These names are part of the app's output and must not change between releases.
+pub fn embedded_track_filenames(file_stem: &str, stream: &SubtitleStream) -> (String, String) {
+    let sanitized_title = if stream.title.trim().is_empty() {
+        "unnamed".to_string()
+    } else {
+        stream
+            .title
+            .replace(|c: char| !c.is_alphanumeric() && c != '_', "_")
+    };
+    let base_name = format!(
+        "{}_track{}_{}_default{}_forced{}",
+        file_stem, stream.index, sanitized_title, stream.default_flag, stream.forced_flag
+    );
+    (
+        format!("{}_extracted.srt", base_name),
+        format!("{}.{}.ass", base_name, stream.language),
+    )
+}
+
+/// Result of converting one embedded subtitle track.
+enum TrackResult {
+    Converted(SubtitleStream, String),
+    ExistingSkipped(SubtitleStream, String),
+    Empty(SubtitleStream),
+    Failed(String),
+}
 
 type HistorySet = std::collections::HashSet<(String, u64, u64)>;
 
@@ -351,6 +376,16 @@ pub async fn process_one_loose_srt<R: tauri::Runtime>(
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
     append_log(app, format!("📄 Loose SRT: {}", file_name));
+
+    {
+        let state = app.state::<AppState>();
+        state.process.lock().await.tmp_dirs.insert(
+            file_path
+                .parent()
+                .unwrap_or_else(|| Path::new("."))
+                .join(crate::subtitle::TMP_DIR_NAME),
+        );
+    }
 
     let part_slot: Arc<std::sync::Mutex<Option<PathBuf>>> = Arc::new(std::sync::Mutex::new(None));
     let result = {
@@ -606,7 +641,7 @@ pub async fn process_one_mkv_file<R: tauri::Runtime>(
             processed,
             converted,
             file_completed: None,
-            root_directory: None,
+            root_directory: Some(root_dir.to_string()),
         });
         return Ok((Vec::new(), Vec::new(), FileOutcome::HistorySkipped));
     }
@@ -626,7 +661,7 @@ pub async fn process_one_mkv_file<R: tauri::Runtime>(
                 processed,
                 converted,
                 file_completed: None,
-                root_directory: None,
+                root_directory: Some(root_dir.to_string()),
             });
             return Ok((
                 Vec::new(),
@@ -668,9 +703,15 @@ pub async fn process_one_mkv_file<R: tauri::Runtime>(
             processed,
             converted,
             file_completed: None,
-            root_directory: None,
+            root_directory: Some(root_dir.to_string()),
         });
         return Ok((Vec::new(), Vec::new(), FileOutcome::NoTracks));
+    }
+
+    let tmp_dir = output_dir.join(crate::subtitle::TMP_DIR_NAME);
+    {
+        let state = app.state::<AppState>();
+        state.process.lock().await.tmp_dirs.insert(tmp_dir.clone());
     }
 
     let mut join_set = tokio::task::JoinSet::new();
@@ -681,41 +722,42 @@ pub async fn process_one_mkv_file<R: tauri::Runtime>(
         let file_stem_clone = file_stem.clone();
         let file_name_clone = file_name.clone();
         let output_dir_clone = output_dir.to_path_buf();
+        let tmp_dir_clone = tmp_dir.clone();
         let cancel_token_clone = cancel_token.clone();
+        let resolver_clone = resolver.clone();
 
         join_set.spawn(async move {
             if cancel_token_clone.is_cancelled() {
                 return Err(AppError::Aborted);
             }
 
-            let sanitized_title = if stream.title.trim().is_empty() {
-                "unnamed".to_string()
-            } else {
-                stream
-                    .title
-                    .replace(|c: char| !c.is_alphanumeric() && c != '_', "_")
+            let (srt_filename, ass_filename) = embedded_track_filenames(&file_stem_clone, &stream);
+
+            // Decide the output name first, so a skipped track is never extracted.
+            let final_ass_path = match resolver_clone.resolve(&output_dir_clone.join(&ass_filename))
+            {
+                Resolution::Skip => return Ok(TrackResult::ExistingSkipped(stream, ass_filename)),
+                Resolution::Write(p) => p,
             };
+            let ass_filename = final_ass_path
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or(ass_filename);
 
-            let base_name = format!(
-                "{}_track{}_{}_default{}_forced{}",
-                file_stem_clone,
-                stream.index,
-                sanitized_title,
-                stream.default_flag,
-                stream.forced_flag
-            );
-            let srt_filename = format!("{}_extracted.srt", base_name);
-            let ass_filename = format!("{}.{}.ass", base_name, stream.language);
-
-            let tmp_srt_path = output_dir_clone.join(&srt_filename);
-            let final_ass_path = output_dir_clone.join(&ass_filename);
+            if let Err(e) = tokio::fs::create_dir_all(&tmp_dir_clone).await {
+                let err_msg = format!(
+                    "Could not create temporary folder for stream {}: {}",
+                    stream.index, e
+                );
+                return Ok(TrackResult::Failed(err_msg));
+            }
+            let tmp_srt_path = tmp_dir_clone.join(&srt_filename);
 
             let extraction_ok = run_ffmpeg_extract_subtitle(
                 &app_clone,
                 &file_path_clone,
                 stream.index,
                 &tmp_srt_path,
-                &final_ass_path,
                 &cancel_token_clone,
             )
             .await?;
@@ -726,61 +768,88 @@ pub async fn process_one_mkv_file<R: tauri::Runtime>(
                     "Extraction failed on stream {}: {}",
                     stream.index, file_name_clone
                 );
-                return Ok(Err((stream, err_msg)));
+                return Ok(TrackResult::Failed(err_msg));
             }
 
-            let tmp_srt_path_clone = tmp_srt_path.clone();
-            let final_ass_path_clone = final_ass_path.clone();
+            let part_path = new_part_path(&tmp_dir_clone, &final_ass_path);
+            {
+                let state = app_clone.state::<AppState>();
+                state
+                    .process
+                    .lock()
+                    .await
+                    .session_output_files
+                    .push(part_path.clone());
+            }
 
-            let conversion_res = tokio::task::spawn_blocking(move || {
-                convert_srt_to_ass(&tmp_srt_path_clone, &final_ass_path_clone)
-            })
-            .await;
-
-            let had_dialogue = match conversion_res {
-                Ok(Ok(has_content)) => has_content,
-                Ok(Err(e)) => {
-                    tokio::fs::remove_file(&tmp_srt_path).await.ok();
-                    let err_msg =
-                        format!("ASS conversion failed on stream {}: {}", stream.index, e);
-                    return Ok(Err((stream, err_msg)));
-                }
-                Err(e) => {
-                    tokio::fs::remove_file(&tmp_srt_path).await.ok();
-                    let err_msg =
-                        format!("Spawn blocking failed on stream {}: {}", stream.index, e);
-                    return Ok(Err((stream, err_msg)));
-                }
+            let conversion_res = {
+                let (src, dst, part, cancel) = (
+                    tmp_srt_path.clone(),
+                    final_ass_path.clone(),
+                    part_path.clone(),
+                    cancel_token_clone.clone(),
+                );
+                tokio::task::spawn_blocking(move || {
+                    write_ass_atomic_with_part(&src, &dst, &part, Some(&cancel))
+                })
+                .await
             };
 
             tokio::fs::remove_file(&tmp_srt_path).await.ok();
+            {
+                // Both temporary files are gone after every outcome, so stop tracking them.
+                let state = app_clone.state::<AppState>();
+                state
+                    .process
+                    .lock()
+                    .await
+                    .session_output_files
+                    .retain(|p| p != &tmp_srt_path && p != &part_path);
+            }
 
-            if had_dialogue {
-                {
-                    let state = app_clone.state::<AppState>();
-                    let mut session = state.process.lock().await;
-                    session
-                        .session_output_files
-                        .retain(|p| p != &tmp_srt_path && p != &final_ass_path);
+            match conversion_res {
+                Ok(Ok(report)) if report.cue_count > 0 => {
+                    if report.dropped_cues > 0 || report.encoding_guessed {
+                        append_log(
+                            &app_clone,
+                            format!(
+                                "  | ⚠️  Stream {} of {}: {} unreadable block(s){}",
+                                stream.index,
+                                file_name_clone,
+                                report.dropped_cues,
+                                if report.encoding_guessed {
+                                    ", encoding guessed"
+                                } else {
+                                    ""
+                                }
+                            ),
+                        );
+                    }
+                    Ok(TrackResult::Converted(stream, ass_filename))
                 }
-
-                Ok(Ok((stream, ass_filename)))
-            } else {
-                tokio::fs::remove_file(&final_ass_path).await.ok();
-                Ok(Err((
-                    stream,
-                    "Stream produced an empty subtitle track — skipped.".to_string(),
-                )))
+                Ok(Ok(_)) => Ok(TrackResult::Empty(stream)),
+                Ok(Err(e)) if e.kind() == std::io::ErrorKind::Interrupted => Err(AppError::Aborted),
+                Ok(Err(e)) => {
+                    let err_msg =
+                        format!("ASS conversion failed on stream {}: {}", stream.index, e);
+                    Ok(TrackResult::Failed(err_msg))
+                }
+                Err(e) => {
+                    let err_msg =
+                        format!("Spawn blocking failed on stream {}: {}", stream.index, e);
+                    Ok(TrackResult::Failed(err_msg))
+                }
             }
         });
     }
 
     let mut conv_list: Vec<SubtitleMetadata> = Vec::new();
     let mut fail_list: Vec<crate::models::FailedFile> = Vec::new();
+    let mut existing_skipped = 0usize;
 
     while let Some(res) = join_set.join_next().await {
         match res {
-            Ok(Ok(Ok((stream, ass_filename)))) => {
+            Ok(Ok(TrackResult::Converted(stream, ass_filename))) => {
                 let count = tracks_converted.fetch_add(1, Ordering::Relaxed) + 1;
                 append_log(
                     app,
@@ -790,12 +859,14 @@ pub async fn process_one_mkv_file<R: tauri::Runtime>(
                     ),
                 );
 
+                // Per-track events carry no folder: a file is counted once per folder, by the
+                // final event below.
                 let processed = files_processed.load(Ordering::Relaxed);
                 let _ = on_progress.send(IpcPayloadData::FileProcessed {
                     processed,
                     converted: count,
                     file_completed: Some(file_name.clone()),
-                    root_directory: Some(root_dir.to_string()),
+                    root_directory: None,
                 });
 
                 conv_list.push(SubtitleMetadata {
@@ -811,19 +882,31 @@ pub async fn process_one_mkv_file<R: tauri::Runtime>(
                     source: SourceKind::Embedded,
                 });
             }
-            Ok(Ok(Err((stream, err_msg)))) => {
-                if err_msg.contains("empty subtitle track") {
-                    append_log(
-                        app,
-                        format!("  ℹ Stream {} in {} {}", stream.index, file_name, err_msg),
-                    );
-                } else {
-                    append_log(app, format!("  | [ERROR] {}", err_msg));
-                    fail_list.push(crate::models::FailedFile {
-                        path: path_str.clone(),
-                        reason: err_msg,
-                    });
-                }
+            Ok(Ok(TrackResult::ExistingSkipped(stream, ass_filename))) => {
+                existing_skipped += 1;
+                append_log(
+                    app,
+                    format!(
+                        "  | ⏭️  Stream {} of {}: {} already exists, skipped",
+                        stream.index, file_name, ass_filename
+                    ),
+                );
+            }
+            Ok(Ok(TrackResult::Empty(stream))) => {
+                append_log(
+                    app,
+                    format!(
+                        "  ℹ Stream {} in {} produced an empty subtitle track — skipped.",
+                        stream.index, file_name
+                    ),
+                );
+            }
+            Ok(Ok(TrackResult::Failed(err_msg))) => {
+                append_log(app, format!("  | [ERROR] {}", err_msg));
+                fail_list.push(crate::models::FailedFile {
+                    path: path_str.clone(),
+                    reason: err_msg,
+                });
             }
             Ok(Err(AppError::Aborted)) => return Err(AppError::Aborted),
             Ok(Err(e)) => {
@@ -857,7 +940,12 @@ pub async fn process_one_mkv_file<R: tauri::Runtime>(
             .insert((path_str, original_size, modified_ts));
     }
 
-    Ok((conv_list, fail_list, FileOutcome::Processed))
+    let outcome = if conv_list.is_empty() && fail_list.is_empty() && existing_skipped > 0 {
+        FileOutcome::ExistingSkipped
+    } else {
+        FileOutcome::Processed
+    };
+    Ok((conv_list, fail_list, outcome))
 }
 
 // -----------------------------------------------------------------------------
@@ -867,7 +955,35 @@ pub async fn process_one_mkv_file<R: tauri::Runtime>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::subtitle::{format_srt_time_to_ass, strip_srt_html};
+    use crate::subtitle::{convert_srt_to_ass, format_srt_time_to_ass, strip_srt_html};
+
+    #[test]
+    fn test_embedded_track_filenames_are_stable() {
+        let stream = SubtitleStream {
+            index: 3,
+            codec: "subrip".into(),
+            language: "eng".into(),
+            title: "English (SDH)".into(),
+            default_flag: 1,
+            forced_flag: 0,
+        };
+        assert_eq!(
+            embedded_track_filenames("Movie", &stream),
+            (
+                "Movie_track3_English__SDH__default1_forced0_extracted.srt".to_string(),
+                "Movie_track3_English__SDH__default1_forced0.eng.ass".to_string()
+            )
+        );
+        let untitled = SubtitleStream {
+            title: "  ".into(),
+            ..stream
+        };
+        assert!(
+            embedded_track_filenames("M", &untitled)
+                .1
+                .starts_with("M_track3_unnamed_")
+        );
+    }
 
     #[test]
     fn test_history_skip_policy_matrix() {
