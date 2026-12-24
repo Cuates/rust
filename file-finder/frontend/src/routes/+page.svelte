@@ -209,13 +209,14 @@
             : ''}"
         />
         {#if rootPath && !isSearching}
-          <button class="clear-btn" onclick={clearRootPath} style={btnStyle} title="Clear">✕</button
-          >
+          <button class="clear-btn" onclick={clearRootPath} style={btnStyle} title="Clear">
+            ✕
+          </button>
         {/if}
       </div>
-      <button class="btn" onclick={pickFolder} disabled={isSearching} style={btnStyle}
-        >Browse</button
-      >
+      <button class="btn" onclick={pickFolder} disabled={isSearching} style={btnStyle}>
+        Browse
+      </button>
     </div>
     {#if validationError}
       <span class="error-subtext">✕ {validationError}</span>
