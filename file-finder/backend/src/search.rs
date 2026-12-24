@@ -215,14 +215,7 @@ pub fn save(path: &Path, output: &OutputData) -> Result<(), String> {
         Some(parent) if !parent.as_os_str().is_empty() => parent,
         _ => Path::new("."),
     };
-    let mut builder = tempfile::Builder::new();
-    // tempfile defaults to owner-only access; use the normal umask-based mode instead.
-    #[cfg(unix)]
-    builder.permissions(std::os::unix::fs::PermissionsExt::from_mode(0o666));
-
-    let mut file = builder
-        .tempfile_in(folder)
-        .map_err(|e| format!("File creation failed: {e}"))?;
+    let mut file = temp_file_in(folder).map_err(|e| format!("File creation failed: {e}"))?;
     write_json(&mut file, output).map_err(|e| format!("Writing the JSON failed: {e}"))?;
     file.as_file()
         .sync_all()
@@ -230,6 +223,16 @@ pub fn save(path: &Path, output: &OutputData) -> Result<(), String> {
     file.persist(path)
         .map_err(|e| format!("Saving the JSON failed: {}", e.error))?;
     Ok(())
+}
+
+fn temp_file_in(folder: &Path) -> io::Result<tempfile::NamedTempFile> {
+    // tempfile defaults to owner-only access; use the normal umask-based mode instead.
+    #[cfg(unix)]
+    return tempfile::Builder::new()
+        .permissions(std::os::unix::fs::PermissionsExt::from_mode(0o666))
+        .tempfile_in(folder);
+    #[cfg(not(unix))]
+    tempfile::NamedTempFile::new_in(folder)
 }
 
 fn write_json(writer: impl Write, output: &OutputData) -> io::Result<()> {
