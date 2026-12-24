@@ -1117,15 +1117,13 @@ pub async fn get_sidecar_version<R: tauri::Runtime>(
     app: AppHandle<R>,
     binary_name: String,
 ) -> Result<String, AppError> {
-    let shell = app.shell();
     let args = if binary_name == crate::constants::BINARY_MKVMERGE {
         vec!["--version".to_string()]
     } else {
         vec!["-version".to_string()]
     };
 
-    let cmd = shell
-        .sidecar(&binary_name)
+    let cmd = crate::process::sidecar_command(&app, &binary_name)
         .map_err(|e| AppError::Sidecar(format!("Failed to initialize sidecar configuration: {e}")))?
         .args(args);
 

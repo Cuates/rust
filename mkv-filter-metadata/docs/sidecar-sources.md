@@ -18,11 +18,21 @@ Release: <https://github.com/Cuates/rust/releases/tag/mkv-filter-metadata-sideca
 | mkvmerge (macOS arm64, from the universal binary) | 104.0-1 | <https://mkvtoolnix.download/macos/releases/104.0/MKVToolNix-104.0-1-universal.dmg> | `8d01d6a69f70de357687de35e20245cdfcba1c122c88c3aaec4b34fd0bfc7b08` |
 | mkvmerge (Linux x64) | 104.0 | `usr/bin/mkvmerge` from <https://mkvtoolnix.download/appimage/MKVToolNix_GUI-104.0-x86_64.AppImage> | `17bb380878322e33fa4a80a8f7129c7ddbdc51769ac5e856f22a7c8fb4229a6a` (AppImage, computed locally) |
 
+## mkvmerge runtime libraries
+
+The upstream Linux and macOS mkvmerge binaries are not static, so the release carries their libraries as archives:
+
+| Archive | Contents | Source |
+| --- | --- | --- |
+| `mkvmerge-libs-x86_64-unknown-linux-gnu.tar.gz` | 22 shared libraries (Qt6 Core, ICU 56, Boost, FLAC, GnuTLS and others) | `usr/lib` inside the 104.0 AppImage |
+| `mkvmerge-libs-aarch64-apple-darwin.tar.gz` | `libQt6Core.6.dylib` | `MKVToolNix.app/Contents/MacOS/libs/libQt6Core.6.11.2.dylib` in the 104.0 dmg |
+
+On Linux the app sets `LD_LIBRARY_PATH` to the bundled `mkvmerge-libs` resource directory when it starts mkvmerge. On macOS the binary loads `@executable_path/libs/libQt6Core.6.dylib`, so the libraries are bundled into `Contents/MacOS/libs`. Linux still needs system `libz`, `libgmp` and `libstdc++`.
+
 ## Approved exceptions
 
 - **Linux FFmpeg** is a BtbN branch snapshot (9.1 branch), not a tagged 9.1 release.
 - **Linux mkvmerge** has no upstream-published checksum. The hash above was computed from the downloaded AppImage.
-- **Linux mkvmerge** is dynamically linked (Boost, Qt6, FLAC and others) because it was extracted from the AppImage. It runs only where those libraries are installed. The previous release's binary has the same limitation.
 
 ## Licensing
 

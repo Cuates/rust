@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { Readable } from 'node:stream';
 import { finished } from 'node:stream/promises';
 
@@ -27,6 +28,15 @@ const sidecars = {
     "mkvmerge-x86_64-unknown-linux-gnu": "ee2d258cb43bf19b52101f429091a38217e542cee29a9722523a1c88e8fccb99"
 };
 
+// Runtime libraries that mkvmerge needs on Linux and macOS, as tar.gz archives.
+// Each is extracted into backend/sidecars/mkvmerge-libs/ on a matching device and
+// bundled with the app (see tauri.linux.conf.json and tauri.macos.conf.json).
+const libArchives = {
+    "mkvmerge-libs-aarch64-apple-darwin.tar.gz": "1d736a772c68fec60d12bfc54e615d92b12ee23098a20825a3d7efaeda6c91ea",
+    "mkvmerge-libs-x86_64-unknown-linux-gnu.tar.gz": "bd9c90084707d34fc824f1548f59478ead9717bb960a67e460553150c8dbf773"
+};
+const LIBS_DIR = path.join(TARGET_DIR, 'mkvmerge-libs');
+
 // Rust target triple of the machine running this script.
 function currentTriple() {
     const arch = { x64: 'x86_64', arm64: 'aarch64' }[process.arch];
@@ -43,7 +53,7 @@ function currentTriple() {
 
 // Selects the sidecars to fetch: only this device's by default, every file with --all.
 function selectSidecars(all) {
-    const entries = Object.entries(sidecars);
+    const entries = [...Object.entries(sidecars), ...Object.entries(libArchives)];
     if (all) return entries;
     const triple = currentTriple();
     const selected = entries.filter(([filename]) => filename.includes(`-${triple}`));
@@ -101,11 +111,21 @@ async function downloadFile(filename, expectedHash) {
     }
 
     // Ensure the binary is executable on macOS/Linux
-    if (!filename.endsWith('.exe')) {
+    if (!filename.endsWith('.exe') && !filename.endsWith('.tar.gz')) {
         fs.chmodSync(destination, 0o755);
     }
 
     console.log(`✅ Successfully downloaded and verified ${filename}`);
+}
+
+// Unpacks this device's mkvmerge library archive into LIBS_DIR (replacing any old copy).
+function extractLibs() {
+    const archive = Object.keys(libArchives).find((name) => name.includes(`-${currentTriple()}.`));
+    if (!archive) return;
+    fs.rmSync(LIBS_DIR, { recursive: true, force: true });
+    fs.mkdirSync(LIBS_DIR, { recursive: true });
+    execFileSync('tar', ['-xzf', path.join(TARGET_DIR, archive), '-C', LIBS_DIR]);
+    console.log(`📦 Extracted ${archive} into ${path.relative(process.cwd(), LIBS_DIR)}`);
 }
 
 async function main() {
@@ -118,6 +138,7 @@ async function main() {
             downloadFile(filename, hash)
         );
         await Promise.all(downloads);
+        extractLibs();
         console.log("🎉 All sidecars are ready and verified!");
     } catch (error) {
         console.error("❌ Error downloading sidecars:", error);

@@ -162,3 +162,58 @@ jobs:
 
       - name: cargo audit
         run: cargo audit --file backend/Cargo.lock
+
+  sidecar-smoke:
+    name: Sidecar Smoke Test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+        working-directory: mkv-filter-metadata
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+
+      - name: Download sidecars (hash-verified)
+        run: node scripts/download-sidecars.mjs
+
+      - name: Run sidecars on their own
+        run: |
+          set -euo pipefail
+          cd backend/sidecars
+          case "$RUNNER_OS" in
+            Linux)
+              T=x86_64-unknown-linux-gnu
+              # The app sets LD_LIBRARY_PATH to the bundled mkvmerge-libs directory the same way.
+              LD_LIBRARY_PATH="$PWD/mkvmerge-libs" ./mkvmerge-$T --version
+              ./ffmpeg-$T -version | head -1
+              ./ffprobe-$T -version | head -1
+              ;;
+            macOS)
+              T=aarch64-apple-darwin
+              # Mirror the app bundle: mkvmerge in Contents/MacOS with its libraries in Contents/MacOS/libs.
+              mkdir -p "$RUNNER_TEMP/bundle/MacOS"
+              cp mkvmerge-$T "$RUNNER_TEMP/bundle/MacOS/mkvmerge"
+              cp -R mkvmerge-libs "$RUNNER_TEMP/bundle/MacOS/libs"
+              otool -L "$RUNNER_TEMP/bundle/MacOS/mkvmerge"
+              "$RUNNER_TEMP/bundle/MacOS/mkvmerge" --version
+              ./ffmpeg-$T -version | head -1
+              ./ffprobe-$T -version | head -1
+              ;;
+            Windows)
+              T=x86_64-pc-windows-msvc
+              ./mkvmerge-$T.exe --version
+              ./ffmpeg-$T.exe -version | head -1
+              ./ffprobe-$T.exe -version | head -1
+              ;;
+          esac

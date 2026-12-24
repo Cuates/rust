@@ -10,6 +10,7 @@ The sidecar binaries are fetched from GitHub Releases. If you release new versio
 2. Open `download-sidecars.mjs`.
 3. Update `REPO_URL` if you created a new release tag, and record the new sources in `docs/sidecar-sources.md`.
 4. Replace the old hashes in the `sidecars` map with the newly generated ones.
+5. For Linux and macOS, also update the `mkvmerge-libs-*.tar.gz` archive hashes. The app bundles them (Linux: `resources`, macOS: `Contents/MacOS/libs`) and CI checks that mkvmerge runs with them.
 
 ## Running the Download Script
 
