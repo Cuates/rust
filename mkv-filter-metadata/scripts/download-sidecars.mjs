@@ -10,8 +10,11 @@ import { finished } from 'node:stream/promises';
 const REPO_URL = "https://github.com/Cuates/rust/releases/download/v2.0.0-binaries";
 const TARGET_DIR = path.resolve(process.cwd(), 'backend/sidecars');
 
-// Map of filename to expected SHA-256 hash.
-// Replace null with actual hashes for production security.
+// Map of filename to expected SHA-256 hash. Every entry must have a hash;
+// a missing hash is an error, never a skipped check.
+// Usage: node scripts/download-sidecars.mjs [--all]
+//   (default) fetch only the files for this device's OS and CPU
+//   --all     fetch every platform (for releases or cross-platform packaging)
 const sidecars = {
     "ffmpeg-aarch64-apple-darwin": "591260c945d0eef150e3bf82b0ef988bd36a9cecc18ff05d6679617159f0a95e",
     "ffmpeg-x86_64-apple-darwin": "f6db556b9e00083dbb22fc28c2370e07f1373a5402a20bfd3b22dd33cc6eeb8f",
@@ -27,8 +30,36 @@ const sidecars = {
     "mkvmerge-x86_64-unknown-linux-gnu": "5e7f71b43fdbee42af9429563fe271599a6a9e45c55ceff6cabe997c786cbd75"
 };
 
+// Rust target triple of the machine running this script.
+function currentTriple() {
+    const arch = { x64: 'x86_64', arm64: 'aarch64' }[process.arch];
+    const os = {
+        win32: 'pc-windows-msvc',
+        darwin: 'apple-darwin',
+        linux: 'unknown-linux-gnu'
+    }[process.platform];
+    if (!arch || !os) {
+        throw new Error(`Unsupported platform: ${process.platform}/${process.arch}`);
+    }
+    return `${arch}-${os}`;
+}
+
+// Selects the sidecars to fetch: only this device's by default, every file with --all.
+function selectSidecars(all) {
+    const entries = Object.entries(sidecars);
+    if (all) return entries;
+    const triple = currentTriple();
+    const selected = entries.filter(([filename]) => filename.includes(`-${triple}`));
+    if (selected.length === 0) {
+        throw new Error(`No sidecars are defined for ${triple}`);
+    }
+    return selected;
+}
+
 async function verifyChecksum(filePath, expectedHash) {
-    if (!expectedHash) return true; // Skip if no hash provided
+    if (!expectedHash) {
+        throw new Error(`No SHA-256 hash is pinned for ${path.basename(filePath)}`);
+    }
 
     return new Promise((resolve, reject) => {
         const hash = crypto.createHash('sha256');
@@ -86,7 +117,7 @@ async function main() {
     }
 
     try {
-        const downloads = Object.entries(sidecars).map(([filename, hash]) =>
+        const downloads = selectSidecars(process.argv.includes('--all')).map(([filename, hash]) =>
             downloadFile(filename, hash)
         );
         await Promise.all(downloads);

@@ -10,3 +10,12 @@ The sidecar binaries are fetched from GitHub Releases. If you release new versio
 2. Open `download-sidecars.mjs`.
 3. Update `REPO_URL` if you created a new release tag.
 4. Replace the old hashes in the `sidecars` map with the newly generated ones.
+
+## Running the Download Script
+
+```bash
+node scripts/download-sidecars.mjs          # only this device's OS and CPU
+node scripts/download-sidecars.mjs --all    # every platform (releases, cross-packaging)
+```
+
+Every entry in the `sidecars` map must have a pinned SHA-256 hash. A missing hash is an error, not a skipped check.
