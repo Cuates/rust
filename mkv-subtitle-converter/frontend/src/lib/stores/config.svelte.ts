@@ -53,6 +53,9 @@ export function initConfigWatcher(): void {
         save_queue_list: config.save_queue_list,
         notifications: config.notifications,
         concurrency: config.concurrency,
+        conversion_mode: config.conversion_mode,
+        collision_policy: config.collision_policy,
+        delete_source_srt: config.delete_source_srt,
         shortcuts: $state.snapshot(config.shortcuts),
         theme: config.theme
       };

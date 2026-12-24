@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import type { FinishedData } from '$lib/types';
+import type { RunSummary } from '$lib/types/ipc';
 import {
   pipeline,
   resetPipeline,
@@ -84,12 +84,12 @@ describe('Pipeline Store Timer', () => {
     handleFinished({
       seconds: 1,
       milliseconds: 0,
-      folder_statuses: {},
-      succeeded_files: 1,
-      failed_files: 0,
-      skipped_files: 0,
-      success_file: '',
-      failure_file: ''
+      folderStatuses: {},
+      succeededFiles: 1,
+      failedFiles: 0,
+      skippedFiles: 0,
+      successFile: '',
+      failureFile: ''
     });
 
     vi.advanceTimersByTime(1000);
@@ -98,7 +98,7 @@ describe('Pipeline Store Timer', () => {
 
   it('handles finished with missing fallback data', () => {
     // Pass empty object to trigger `?? 0` or `?? ''` fallbacks
-    handleFinished({} as unknown as FinishedData);
+    handleFinished({} as unknown as RunSummary);
 
     expect(pipeline.elapsedSeconds).toBe(0);
     expect(pipeline.elapsedMs).toBe(0);

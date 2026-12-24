@@ -198,7 +198,7 @@ describe('+page.svelte', () => {
     // Trigger IPC events
     capturedChannel?.onmessage?.({
       type: 'startedScanned',
-      payload: { totalCount: 1, folderCounts: {} }
+      payload: { totalCount: 1, folderCounts: {}, mkvCount: 1, srtCount: 0 }
     });
     capturedChannel?.onmessage?.({
       type: 'fileProcessed',

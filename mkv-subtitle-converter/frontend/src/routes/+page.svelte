@@ -27,8 +27,7 @@
   } from '$lib/stores/pipeline.svelte';
   import { registerShortcut } from '$lib/stores/shortcuts.svelte';
 
-  import { FinishedDataSchema } from '$lib/types';
-  import type { IpcPayloadData } from '$lib/types/ipc';
+  import { RunSummarySchema, type IpcPayloadData, type RunSummary } from '$lib/types/ipc';
   import {
     CMD_PROCESS_MKV_DIRECTORY,
     CMD_ABORT_PROCESSING,
@@ -227,7 +226,12 @@
 
     channel.onmessage = (payload) => {
       if (payload.type === 'startedScanned') {
-        handleStartedScanned(payload.payload.totalCount, payload.payload.folderCounts);
+        handleStartedScanned(
+          payload.payload.totalCount,
+          payload.payload.folderCounts,
+          payload.payload.mkvCount,
+          payload.payload.srtCount
+        );
       } else if (payload.type === 'fileProcessed') {
         handleFileProcessed(
           payload.payload.processed,
@@ -247,17 +251,20 @@
         paths: selectedFolders,
         recursive: config.recursive,
         concurrency: config.concurrency,
+        mode: config.conversion_mode,
+        collision: config.collision_policy,
+        deleteSourceSrt: config.delete_source_srt,
         onProgress: channel
       });
 
       if (rawSummary) {
-        const parsed = FinishedDataSchema.safeParse(rawSummary);
+        const parsed = RunSummarySchema.safeParse(rawSummary);
         if (parsed.success) {
           handleFinished(parsed.data);
           onFinished();
         } else {
           toast.error('Finished payload failed validation! ' + String(parsed.error));
-          handleFinished(rawSummary as import('$lib/types').FinishedData);
+          handleFinished(rawSummary as Partial<RunSummary>);
           onFinished();
         }
       } else {

@@ -138,11 +138,11 @@ Phase A results: held back SvelteKit 3 (open advisories: 1 high, 1 moderate, 2 l
 
 ## Domain 7: Frontend state and types
 
-- [ ] `frontend/src/lib/types.ts`: add `conversion_mode`, `collision_policy`, `delete_source_srt` to `AppConfig` and `DEFAULT_CONFIG`; replace `FinishedDataSchema` with the generated `RunSummary` schema.
-- [ ] `frontend/src/lib/stores/config.svelte.ts`: add the three keys to the persisted list in `initConfigWatcher`.
-- [ ] `frontend/src/lib/stores/pipeline.svelte.ts`: add `mkvFound`, `srtFound`, `filesSkippedExisting`, per-source counts; fix `handleFileProcessed` to count a folder file once; update reset and finish handlers.
-- [ ] `frontend/src/lib/constants.ts`: add `UI_STRINGS` for mode labels and descriptions.
-- [ ] Extract `getLogClass` into `frontend/src/lib/utils/logClassifier.ts` with tests.
+- [x] `frontend/src/lib/types.ts`: add `conversion_mode`, `collision_policy`, `delete_source_srt` to `AppConfig` and `DEFAULT_CONFIG`; replace `FinishedDataSchema` with the generated `RunSummary` schema.
+- [x] `frontend/src/lib/stores/config.svelte.ts`: add the three keys to the persisted list in `initConfigWatcher`.
+- [x] `frontend/src/lib/stores/pipeline.svelte.ts`: add `mkvFound`, `srtFound`, `filesSkippedExisting`, per-source counts; fix `handleFileProcessed` to count a folder file once; update reset and finish handlers.
+- [x] `frontend/src/lib/constants.ts`: add `UI_STRINGS` for mode labels and descriptions.
+- [x] Extract `getLogClass` into `frontend/src/lib/utils/logClassifier.ts` with tests.
 
 ## Domain 8: Frontend components and layout
 

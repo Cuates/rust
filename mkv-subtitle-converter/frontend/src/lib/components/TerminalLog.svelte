@@ -4,6 +4,7 @@
   import { save } from '@tauri-apps/plugin-dialog';
   import { toast } from '$lib/stores/toast.svelte';
   import { CMD_READ_SESSION_LOG, CMD_CHECK_SESSION_LOG, CMD_SAVE_LOG_FILE } from '$lib/constants';
+  import { getLogClass } from '$lib/utils/logClassifier';
 
   interface Props {
     logs: string[];
@@ -117,25 +118,6 @@
       toast.error(`Failed to save log: ${err}`);
     }
   }
-
-  function getLineClass(line: string): string {
-    if (line.includes('[ERROR]') || line.includes('[FATAL]') || line.includes('❌')) {
-      return 'log-error';
-    }
-    if (line.includes('[WARN]') || line.includes('⚠')) {
-      return 'log-warn';
-    }
-    if (line.includes('✓') || line.includes('✅') || line.includes('Converted')) {
-      return 'log-success';
-    }
-    if (line.startsWith('---') || line.startsWith('🚀') || line.startsWith('📦')) {
-      return 'log-header';
-    }
-    if (line.includes('ℹ') || line.includes('Skipping')) {
-      return 'log-info';
-    }
-    return '';
-  }
 </script>
 
 <div class="terminal-container" style:height={maxHeight}>
@@ -233,7 +215,7 @@
       <span class="log-placeholder">Output will appear here once processing starts…</span>
     {:else}
       {#each logs as line, i (i)}
-        <div class="log-line {getLineClass(line)}">{line}</div>
+        <div class="log-line {getLogClass(line)}">{line}</div>
       {/each}
     {/if}
   </div>

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { CollisionPolicy, ConversionMode } from '$lib/types/ipc';
 
 // -----------------------------------------------------------------------------
 // Progress Channel Payloads
@@ -10,19 +11,6 @@ export const FileProcessedDataSchema = z.object({
   file_completed: z.string().optional(),
   root_directory: z.string().optional()
 });
-
-export const FinishedDataSchema = z.object({
-  success_file: z.string().optional().catch(''),
-  failure_file: z.string().optional().catch(''),
-  seconds: z.number().optional().catch(0),
-  milliseconds: z.number().optional().catch(0),
-  folder_statuses: z.record(z.string(), z.string()).optional().catch({}),
-  succeeded_files: z.number().optional().catch(0),
-  failed_files: z.number().optional().catch(0),
-  skipped_files: z.number().optional().catch(0),
-  no_tracks_files: z.number().optional().catch(0)
-});
-export type FinishedData = z.infer<typeof FinishedDataSchema>;
 
 // -----------------------------------------------------------------------------
 // Subtitle Metadata (conversion success record)
@@ -46,6 +34,10 @@ export interface AppConfig {
   save_queue_list: boolean;
   notifications: boolean;
   concurrency: number;
+  conversion_mode: ConversionMode;
+  collision_policy: CollisionPolicy;
+  /** Permanently delete a loose .srt after a verified conversion. Ignored in Embedded mode. */
+  delete_source_srt: boolean;
   shortcuts: Record<string, string>;
   theme: 'system' | 'light' | 'dark';
 }
@@ -56,6 +48,9 @@ export const DEFAULT_CONFIG: AppConfig = {
   save_queue_list: false,
   notifications: false,
   concurrency: 2,
+  conversion_mode: 'embedded',
+  collision_policy: 'skip',
+  delete_source_srt: true,
   shortcuts: {
     addFolder: 'Ctrl+o',
     startConversion: 'Ctrl+Enter',
