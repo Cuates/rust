@@ -131,6 +131,9 @@ pub async fn process_mkv_directory<R: tauri::Runtime>(
     .unwrap_or_default();
 
     let history_cache = Arc::new(history_cache);
+    let resolver = Arc::new(crate::work::CollisionResolver::new(
+        crate::models::CollisionPolicy::Skip,
+    ));
     let new_history_records = Arc::new(tokio::sync::Mutex::new(HashSet::new()));
 
     // --- Shared counters ---
@@ -190,6 +193,7 @@ pub async fn process_mkv_directory<R: tauri::Runtime>(
             let fsk_clone = files_skipped.clone();
             let fnt_clone = files_no_tracks.clone();
             let history_cache_clone = history_cache.clone();
+            let resolver_clone = resolver.clone();
             let new_history_records_clone = new_history_records.clone();
             let folder_owned = folder_path.clone();
             let file_owned = file_path.clone();
@@ -210,6 +214,7 @@ pub async fn process_mkv_directory<R: tauri::Runtime>(
                     files_processed: &fp_clone,
                     tracks_converted: &tc_clone,
                     history_cache: &history_cache_clone,
+                    resolver: &resolver_clone,
                     new_history_records: &new_history_records_clone,
                 })
                 .await
@@ -217,6 +222,9 @@ pub async fn process_mkv_directory<R: tauri::Runtime>(
                     Ok((convs, fails, outcome)) => {
                         match classify_result(&convs, &fails, outcome) {
                             FileCategory::HistorySkipped => {
+                                fsk_clone.fetch_add(1, Ordering::Relaxed);
+                            }
+                            FileCategory::ExistingSkipped => {
                                 fsk_clone.fetch_add(1, Ordering::Relaxed);
                             }
                             FileCategory::NoTracks => {
@@ -825,6 +833,7 @@ pub fn open_folder<R: tauri::Runtime>(app: AppHandle<R>, path: String) -> Result
 #[derive(Debug, PartialEq, Eq)]
 pub enum FileCategory {
     HistorySkipped,
+    ExistingSkipped,
     NoTracks,
     Failed,
     Success,
@@ -838,6 +847,7 @@ pub fn classify_result(
 ) -> FileCategory {
     match outcome {
         FileOutcome::HistorySkipped => FileCategory::HistorySkipped,
+        FileOutcome::ExistingSkipped => FileCategory::ExistingSkipped,
         FileOutcome::NoTracks => FileCategory::NoTracks,
         FileOutcome::Processed => {
             if convs.is_empty() && !fails.is_empty() {
@@ -952,6 +962,14 @@ mod tests {
                 FileOutcome::Processed
             ),
             FileCategory::Failed
+        );
+    }
+
+    #[test]
+    fn test_classify_existing_skipped() {
+        assert_eq!(
+            classify_result(&[], &[], FileOutcome::ExistingSkipped),
+            FileCategory::ExistingSkipped
         );
     }
 

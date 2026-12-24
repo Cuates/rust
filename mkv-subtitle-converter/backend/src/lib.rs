@@ -4,6 +4,7 @@ pub mod history;
 pub mod models;
 pub mod process;
 pub mod subtitle;
+pub mod work;
 
 use crate::models::AppState;
 use tauri::{Emitter, Manager};

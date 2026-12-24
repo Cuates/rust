@@ -16,6 +16,8 @@ use crate::subtitle::convert_srt_to_ass;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FileOutcome {
     HistorySkipped,
+    /// Every output already existed and the Skip policy left it alone.
+    ExistingSkipped,
     NoTracks,
     Processed,
 }
@@ -102,26 +104,11 @@ pub fn flush_log_writer<R: tauri::Runtime>(app: &AppHandle<R>) {
 
 pub fn discover_mkv_files(paths: &[String], recursive: bool) -> Vec<(PathBuf, String)> {
     let mut results = Vec::new();
-
-    for path_str in paths {
-        let mut walker = walkdir::WalkDir::new(path_str).follow_links(false);
-        if !recursive {
-            walker = walker.max_depth(1);
-        }
-
-        for entry in walker.into_iter().flatten() {
-            let p = entry.path();
-            if p.is_file()
-                && p.extension()
-                    .and_then(|e| e.to_str())
-                    .map(|e| e.eq_ignore_ascii_case("mkv"))
-                    .unwrap_or(false)
-            {
-                results.push((p.to_path_buf(), path_str.clone()));
-            }
+    for root in paths {
+        for p in crate::work::walk_by_extension(root, recursive, "mkv") {
+            results.push((p, root.clone()));
         }
     }
-
     results
 }
 
@@ -319,7 +306,14 @@ pub struct ProcessContext<'a, R: tauri::Runtime> {
     pub files_processed: &'a Arc<AtomicUsize>,
     pub tracks_converted: &'a Arc<AtomicUsize>,
     pub history_cache: &'a Arc<HistorySet>,
+    pub resolver: &'a Arc<crate::work::CollisionResolver>,
     pub new_history_records: &'a Arc<tokio::sync::Mutex<HistorySet>>,
+}
+
+/// Overwrite means "convert again", so the history of earlier runs must not skip a file.
+/// Skip and KeepBoth keep using the history.
+pub fn should_skip_for_history(policy: crate::models::CollisionPolicy, in_history: bool) -> bool {
+    in_history && policy != crate::models::CollisionPolicy::Overwrite
 }
 
 pub async fn process_one_mkv_file<R: tauri::Runtime>(
@@ -341,6 +335,7 @@ pub async fn process_one_mkv_file<R: tauri::Runtime>(
         files_processed,
         tracks_converted,
         history_cache,
+        resolver,
         new_history_records,
     } = ctx;
 
@@ -375,7 +370,8 @@ pub async fn process_one_mkv_file<R: tauri::Runtime>(
         Err(_) => (0, 0),
     };
 
-    if history_cache.contains(&(path_str.clone(), original_size, modified_ts)) {
+    let in_history = history_cache.contains(&(path_str.clone(), original_size, modified_ts));
+    if should_skip_for_history(resolver.policy(), in_history) {
         append_log(
             app,
             format!("⏭️  Skipping previously converted file: {}", file_name),
@@ -648,6 +644,16 @@ pub async fn process_one_mkv_file<R: tauri::Runtime>(
 mod tests {
     use super::*;
     use crate::subtitle::{format_srt_time_to_ass, strip_srt_html};
+
+    #[test]
+    fn test_history_skip_policy_matrix() {
+        use crate::models::CollisionPolicy::*;
+        assert!(should_skip_for_history(Skip, true));
+        assert!(should_skip_for_history(KeepBoth, true));
+        assert!(!should_skip_for_history(Overwrite, true));
+        assert!(!should_skip_for_history(Skip, false));
+        assert!(!should_skip_for_history(Overwrite, false));
+    }
 
     #[test]
     fn test_format_srt_time_to_ass() {

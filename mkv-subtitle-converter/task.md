@@ -104,12 +104,12 @@ Phase A results: held back SvelteKit 3 (open advisories: 1 high, 1 moderate, 2 l
 
 ## Domain 3: Discovery and collisions
 
-- [ ] In `backend/src/process.rs`, extract `walk_by_extension`; keep `discover_mkv_files`; add `discover_srt_files` and `discover_work(paths, recursive, mode) -> Vec<WorkItem>`.
-- [ ] Ignore `.processing_tmp` directories and `*_extracted.srt`; match `.srt` case-insensitively; de-duplicate by canonical path.
-- [ ] Add run-scoped collision resolver (`Mutex<HashSet<PathBuf>>` reservation) implementing Skip, Overwrite, KeepBoth at execution time.
-- [ ] Add `FileOutcome::ExistingSkipped` and `FileCategory::ExistingSkipped`; update `classify_result` and its tests.
-- [ ] Make Overwrite bypass the MKV history check in `process_one_mkv_file`, so converted MKVs are processed again. Skip and KeepBoth keep using the history. Add a test for each policy.
-- [ ] Tests: discovery rules, concurrent KeepBoth never picks the same name, policy matrix.
+- [x] In `backend/src/process.rs`, extract `walk_by_extension`; keep `discover_mkv_files`; add `discover_srt_files` and `discover_work(paths, recursive, mode) -> Vec<WorkItem>`.
+- [x] Ignore `.processing_tmp` directories and `*_extracted.srt`; match `.srt` case-insensitively; de-duplicate by canonical path.
+- [x] Add run-scoped collision resolver (`Mutex<HashSet<PathBuf>>` reservation) implementing Skip, Overwrite, KeepBoth at execution time.
+- [x] Add `FileOutcome::ExistingSkipped` and `FileCategory::ExistingSkipped`; update `classify_result` and its tests.
+- [x] Make Overwrite bypass the MKV history check in `process_one_mkv_file`, so converted MKVs are processed again. Skip and KeepBoth keep using the history. Add a test for each policy.
+- [x] Tests: discovery rules, concurrent KeepBoth never picks the same name, policy matrix.
 
 ## Domain 4: Loose SRT processing and source deletion
 
