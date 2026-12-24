@@ -113,12 +113,12 @@ Phase A results: held back SvelteKit 3 (open advisories: 1 high, 1 moderate, 2 l
 
 ## Domain 4: Loose SRT processing and source deletion
 
-- [ ] Add `process_one_loose_srt(ctx, policy, delete_source)` returning the same tuple as `process_one_mkv_file`.
-- [ ] Derive output as same-stem `.ass`; parse a trailing 2 to 3 letter language tag, otherwise `und`.
-- [ ] Track the `.part` path in `session_output_files` before writing and untrack after rename.
-- [ ] Delete the source `.srt` only after successful rename, a non-zero `.ass`, no cancellation, no guessed encoding and no dropped cues; log a warning on delete failure and keep the result as success.
-- [ ] Zero cues maps to `NoTracks` (source kept, `.part` removed).
-- [ ] Tests: success deletes source; skip, empty, failure, cancel, guessed encoding and dropped cues keep it; locked source file; language tag parsing.
+- [x] Add `process_one_loose_srt(ctx, policy, delete_source)` returning the same tuple as `process_one_mkv_file`.
+- [x] Derive output as same-stem `.ass`; parse a trailing 2 to 3 letter language tag, otherwise `und`.
+- [x] Track the `.part` path in `session_output_files` before writing and untrack after rename.
+- [x] Delete the source `.srt` only after successful rename, a non-zero `.ass`, no cancellation, no guessed encoding and no dropped cues; log a warning on delete failure and keep the result as success.
+- [x] Zero cues maps to `NoTracks` (source kept, `.part` removed).
+- [x] Tests: success deletes source; skip, empty, failure, cancel, guessed encoding and dropped cues keep it; locked source file; language tag parsing.
 
 ## Domain 5: Embedded path migration
 

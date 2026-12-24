@@ -139,6 +139,7 @@ pub async fn process_mkv_directory<R: tauri::Runtime>(
     // --- Shared counters ---
     let files_processed = Arc::new(AtomicUsize::new(0));
     let tracks_converted = Arc::new(AtomicUsize::new(0));
+    let sources_deleted = Arc::new(AtomicUsize::new(0));
     let files_success = Arc::new(AtomicUsize::new(0));
     let files_failed = Arc::new(AtomicUsize::new(0));
     let files_skipped = Arc::new(AtomicUsize::new(0));
@@ -188,6 +189,7 @@ pub async fn process_mkv_directory<R: tauri::Runtime>(
             let results_clone = results.clone();
             let fp_clone = files_processed.clone();
             let tc_clone = tracks_converted.clone();
+            let sd_clone = sources_deleted.clone();
             let fs_clone = files_success.clone();
             let ff_clone = files_failed.clone();
             let fsk_clone = files_skipped.clone();
@@ -213,6 +215,7 @@ pub async fn process_mkv_directory<R: tauri::Runtime>(
                     on_progress: &on_progress_clone,
                     files_processed: &fp_clone,
                     tracks_converted: &tc_clone,
+                    sources_deleted: &sd_clone,
                     history_cache: &history_cache_clone,
                     resolver: &resolver_clone,
                     new_history_records: &new_history_records_clone,

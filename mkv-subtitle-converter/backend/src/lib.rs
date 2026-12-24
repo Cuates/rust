@@ -1,6 +1,7 @@
 pub mod commands;
 pub mod error;
 pub mod history;
+pub mod loose;
 pub mod models;
 pub mod process;
 pub mod subtitle;

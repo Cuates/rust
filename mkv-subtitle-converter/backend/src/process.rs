@@ -305,9 +305,232 @@ pub struct ProcessContext<'a, R: tauri::Runtime> {
     pub on_progress: &'a tauri::ipc::Channel<IpcPayloadData>,
     pub files_processed: &'a Arc<AtomicUsize>,
     pub tracks_converted: &'a Arc<AtomicUsize>,
+    /// Loose `.srt` sources permanently deleted after a verified conversion.
+    pub sources_deleted: &'a Arc<AtomicUsize>,
     pub history_cache: &'a Arc<HistorySet>,
     pub resolver: &'a Arc<crate::work::CollisionResolver>,
     pub new_history_records: &'a Arc<tokio::sync::Mutex<HistorySet>>,
+}
+
+/// Converts one loose `.srt` file next to its video.
+///
+/// Returns the same shape as `process_one_mkv_file` so the command can treat both alike.
+/// The source is deleted only under the conditions documented on `convert_loose_srt`.
+pub async fn process_one_loose_srt<R: tauri::Runtime>(
+    ctx: ProcessContext<'_, R>,
+    delete_source: bool,
+) -> Result<
+    (
+        Vec<SubtitleMetadata>,
+        Vec<crate::models::FailedFile>,
+        FileOutcome,
+    ),
+    AppError,
+> {
+    use crate::loose::{LooseOutcome, SourceFate, convert_loose_srt};
+
+    let ProcessContext {
+        app,
+        file_path,
+        root_dir,
+        cancel_token,
+        on_progress,
+        files_processed,
+        tracks_converted,
+        sources_deleted,
+        resolver,
+        ..
+    } = ctx;
+
+    if cancel_token.is_cancelled() {
+        return Err(AppError::Aborted);
+    }
+
+    let file_name = file_path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    append_log(app, format!("📄 Loose SRT: {}", file_name));
+
+    let part_slot: Arc<std::sync::Mutex<Option<PathBuf>>> = Arc::new(std::sync::Mutex::new(None));
+    let result = {
+        let app = app.clone();
+        let src = file_path.to_path_buf();
+        let resolver = resolver.clone();
+        let cancel = cancel_token.clone();
+        let part_slot = part_slot.clone();
+        tokio::task::spawn_blocking(move || {
+            let on_part = |part: &Path| {
+                *part_slot.lock().unwrap_or_else(|e| e.into_inner()) = Some(part.to_path_buf());
+                let state = app.state::<AppState>();
+                state
+                    .process
+                    .blocking_lock()
+                    .session_output_files
+                    .push(part.to_path_buf());
+            };
+            convert_loose_srt(&src, &resolver, delete_source, &cancel, &on_part)
+        })
+        .await
+    };
+
+    // The temporary file is gone after every outcome, so stop tracking it.
+    let part = part_slot.lock().unwrap_or_else(|e| e.into_inner()).take();
+    if let Some(part) = part {
+        let state = app.state::<AppState>();
+        state
+            .process
+            .lock()
+            .await
+            .session_output_files
+            .retain(|p| p != &part);
+    }
+
+    let finish = |file_completed: Option<String>| {
+        let processed = files_processed.fetch_add(1, Ordering::Relaxed) + 1;
+        let converted = tracks_converted.load(Ordering::Relaxed);
+        let _ = on_progress.send(IpcPayloadData::FileProcessed {
+            processed,
+            converted,
+            file_completed,
+            root_directory: Some(root_dir.to_string()),
+        });
+    };
+    let failure = |reason: String| {
+        vec![crate::models::FailedFile {
+            path: file_path.to_string_lossy().into_owned(),
+            reason,
+        }]
+    };
+
+    let outcome = match result {
+        Ok(Ok(o)) => o,
+        Ok(Err(e)) if e.kind() == std::io::ErrorKind::Interrupted => {
+            return Err(AppError::Aborted);
+        }
+        Ok(Err(e)) => {
+            append_log(
+                app,
+                format!("  | [ERROR] Could not convert {}: {}", file_name, e),
+            );
+            finish(None);
+            return Ok((
+                Vec::new(),
+                failure(format!("SRT conversion failed: {e}")),
+                FileOutcome::Processed,
+            ));
+        }
+        Err(e) => {
+            append_log(
+                app,
+                format!("  | [ERROR] Task failed for {}: {}", file_name, e),
+            );
+            finish(None);
+            return Ok((
+                Vec::new(),
+                failure(format!("SRT conversion task failed: {e}")),
+                FileOutcome::Processed,
+            ));
+        }
+    };
+
+    match outcome {
+        LooseOutcome::ExistingSkipped => {
+            append_log(
+                app,
+                format!("  | ⏭️  Output already exists, skipped: {}", file_name),
+            );
+            finish(None);
+            Ok((Vec::new(), Vec::new(), FileOutcome::ExistingSkipped))
+        }
+        LooseOutcome::NoCues { report } => {
+            append_log(
+                app,
+                format!(
+                    "  | ⚠️  No usable subtitle cues in {} ({} unreadable block(s)); source kept",
+                    file_name, report.dropped_cues
+                ),
+            );
+            finish(None);
+            Ok((Vec::new(), Vec::new(), FileOutcome::NoTracks))
+        }
+        LooseOutcome::Converted {
+            output,
+            language,
+            report,
+            source,
+        } => {
+            let ass_name = output
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            tracks_converted.fetch_add(1, Ordering::Relaxed);
+
+            if report.encoding_guessed {
+                append_log(
+                    app,
+                    format!(
+                        "  | ⚠️  Encoding of {} was not valid UTF-8; read as Windows-1252",
+                        file_name
+                    ),
+                );
+            }
+            if report.dropped_cues > 0 {
+                append_log(
+                    app,
+                    format!(
+                        "  | ⚠️  {} block(s) in {} could not be converted",
+                        report.dropped_cues, file_name
+                    ),
+                );
+            }
+
+            // A cancelled run removes its outputs, but never one whose source is already gone.
+            if source != SourceFate::Deleted {
+                let state = app.state::<AppState>();
+                state
+                    .process
+                    .lock()
+                    .await
+                    .session_output_files
+                    .push(output.clone());
+            }
+
+            match &source {
+                SourceFate::Kept => {}
+                SourceFate::KeptUnsafe(reason) => append_log(
+                    app,
+                    format!("  | ⚠️  Source kept ({}): {}", reason, file_name),
+                ),
+                SourceFate::Deleted => {
+                    sources_deleted.fetch_add(1, Ordering::Relaxed);
+                    append_log(app, format!("  | 🗑️  Source deleted: {}", file_name));
+                }
+                SourceFate::DeleteFailed(e) => append_log(
+                    app,
+                    format!(
+                        "  | ⚠️  Converted, but could not delete source {}: {}",
+                        file_name, e
+                    ),
+                ),
+            }
+            append_log(app, format!("  | ✅ Converted: {}", ass_name));
+            finish(Some(file_name.clone()));
+
+            Ok((
+                vec![SubtitleMetadata {
+                    file: ass_name,
+                    language,
+                    track_name: "Loose SRT".to_string(),
+                    codec: "subrip".to_string(),
+                    source_file: file_name,
+                    source: SourceKind::Loose,
+                }],
+                Vec::new(),
+                FileOutcome::Processed,
+            ))
+        }
+    }
 }
 
 /// Overwrite means "convert again", so the history of earlier runs must not skip a file.
@@ -337,6 +560,7 @@ pub async fn process_one_mkv_file<R: tauri::Runtime>(
         history_cache,
         resolver,
         new_history_records,
+        ..
     } = ctx;
 
     if cancel_token.is_cancelled() {
