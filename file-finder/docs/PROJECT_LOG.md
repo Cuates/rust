@@ -82,7 +82,7 @@ allowBuilds:
 ## Current Status
 
 * **Backend**: Rust (Tauri 2.0) using `walkdir`, `serde_json`, and `BTreeMap` for ordered results.
-* **Frontend**: Svelte 5 with "Save-First" workflow. Fully responsive Dark/Light mode theme integration.
+* **Frontend**: Svelte 5 with "Save-First" workflow. Redesigned UI with Lucide icons and a Light/System/Dark theme switch (Dark by default).
 * **Release**: Production build successful (2026-05-09). Refactored library structure to resolve linker conflicts.
 
 ## Build Instructions
@@ -121,7 +121,7 @@ allowBuilds:
 * **Safe Export**: Rust writes the JSON to a temporary file, then renames it into place.
 * **Ordered JSON**: Migrated from `HashMap` to `BTreeMap` for alphanumeric subdirectory sorting.
 * **Exclusion Logic**: Supports wildcard glob patterns.
-* **OS-Level Theme Sync**: Title bar follows UI theme changes (Light/Dark).
+* **OS-Level Theme Sync**: Title bar follows the active theme (Light/Dark, or the OS setting when System is chosen).
 * **Live Activity Monitor**: Real-time feedback showing "Directories Scanned" and "Files Matched".
 
 ## Technical Maintenance

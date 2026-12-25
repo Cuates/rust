@@ -7,7 +7,8 @@ It provides a high-performance GUI for recursive file searching with structured 
 ## Tech Stack
 - **Backend:** Rust (Tauri 2.0) for high-performance file system traversal.
 - **Frontend:** Svelte 5 + TypeScript for a reactive, lightweight UI using Runes.
-- **Styling:** SCSS (External) for modular, maintainable CSS.
+- **Styling:** SCSS (External) with CSS variables for the light and dark themes.
+- **Icons:** [Lucide](https://lucide.dev) (`@lucide/svelte`, ISC license), imported per icon.
 - **Package Manager:** `pnpm`.
 
 ## Project Structure
@@ -25,12 +26,12 @@ file-finder/
 │   └── tauri.conf.json         # Tauri config: window, security policy, bundles
 ├── frontend/                   # SvelteKit frontend
 │   ├── src/
-│   │   ├── lib/                # Input parsing helpers, with tests
+│   │   ├── lib/                # Input parsing and theme helpers (with tests), theme switch
 │   │   ├── routes/
 │   │   │   ├── +layout.svelte  # App shell
 │   │   │   ├── +layout.ts      # Disables SSR for Tauri compatibility
 │   │   │   └── +page.svelte    # Main UI: search form, progress, and results
-│   │   ├── styles/app.scss     # Animations, themes, and layouts
+│   │   ├── styles/app.scss     # Design tokens (dark/light), layouts, and animations
 │   │   └── app.html            # HTML template
 │   ├── static/                 # Static assets
 │   └── vite.config.js          # Vite and SvelteKit configuration
@@ -73,7 +74,7 @@ The field is left out when nothing was skipped.
 * [x] **Live Monitor**: Visual indeterminate progress and real-time file counters.
 * [x] **Custom Filters**: Extension-based filtering and glob-pattern exclusions.
 * [x] **Deterministic Output**: JSON keys and files are sorted alphanumerically for consistent diffing.
-* [x] **Dynamic Theming**: Fully integrated Light/Dark mode including OS-level Title Bar synchronization and text visibility across all sections.
+* [x] **Dynamic Theming**: Light, System, or Dark mode from a switch in the header. Dark is the default, the choice is saved, and System follows the OS live. The OS title bar follows the active theme.
 
 ## Developer Commands
 
@@ -100,6 +101,8 @@ Requires Rust 1.95 or newer and Node.js 22.17 or newer (22, 24, or 26 series). R
 * **Save-First Workflow**: Finalized the architecture where the save location is determined before scanning begins, ensuring disk availability.
 
 ### UI & UX Refinement
+
+* **Redesign**: Fluent-style cards and controls, Lucide icons instead of emoji, a red-outline Stop button, and a Light/System/Dark switch (Dark by default, saved between launches).
 
 * **Theme Persistence**: Fixed a bug where live monitor text remained dark in Dark Mode.
 * **Title Bar Sync**: Integrated `set_window_theme` in the Rust backend to ensure the OS window frame switches along with the UI.
