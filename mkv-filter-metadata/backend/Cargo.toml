@@ -28,12 +28,12 @@ serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 tokio = { version = "1.37", features = ["rt-multi-thread", "macros", "sync", "time", "fs", "process", "io-util"] }
 tokio-util = { version = "0.7" }
-walkdir = "2.5"
+walkdir = "3.1.1"
 thiserror = "2.0"
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 tauri-plugin-notification = "2.3.3"
-strum = { version = "0.26", features = ["derive"] }
+strum = { version = "0.28", features = ["derive"] }
 regex = "1"
 rusqlite = { version = "0.44", features = ["bundled", "fallible_uint"] } # rusqlite = bundled: compiles SQLite from source for cross-platform consistency. Expected impact: +30-60s clean compile, +500KB binary. This is intentional.
 sysinfo = { version = "0.30", default-features = false }
@@ -43,7 +43,7 @@ specta-zod = "0.0.3"
 specta-serde = "0.0.12"
 
 [dev-dependencies]
-mockall = "0.13.1"
+mockall = "0.15.0"
 tempfile = "3.10"
 tauri = { version = "2.11.3", features = ["test"] }
 
