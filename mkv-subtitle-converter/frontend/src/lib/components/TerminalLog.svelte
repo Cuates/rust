@@ -2,11 +2,15 @@
   import { tick, untrack } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
   import { save } from '@tauri-apps/plugin-dialog';
-  import { toast } from '$lib/stores/toast.svelte';
-  import { CMD_READ_SESSION_LOG, CMD_CHECK_SESSION_LOG, CMD_SAVE_LOG_FILE } from '$lib/constants';
-  import { getLogClass } from '$lib/utils/logClassifier';
-  import { shortToolVersion } from '$lib/utils/version';
-  import { appState } from '$lib/stores/config.svelte';
+  import { toast } from '#lib/stores/toast.svelte.ts';
+  import {
+    CMD_READ_SESSION_LOG,
+    CMD_CHECK_SESSION_LOG,
+    CMD_SAVE_LOG_FILE
+  } from '#lib/constants.ts';
+  import { getLogClass } from '#lib/utils/logClassifier.ts';
+  import { shortToolVersion } from '#lib/utils/version.ts';
+  import { appState } from '#lib/stores/config.svelte.ts';
 
   interface Props {
     logs: string[];

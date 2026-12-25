@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { appState } from '$lib/stores/config.svelte';
+  import { appState } from '#lib/stores/config.svelte.ts';
   import { openUrl } from '@tauri-apps/plugin-opener';
 
   async function openExternal(url: string) {

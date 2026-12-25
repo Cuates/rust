@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatDuration, formatBytes, baseName } from '$lib/utils/formatters';
+import { formatDuration, formatBytes, baseName } from '#lib/utils/formatters.ts';
 
 describe('formatDuration', () => {
   it('returns 0ms for 0 seconds', () => {

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { fade, fly } from 'svelte/transition';
-  import { toastState, removeToast } from '$lib/stores/toast.svelte';
+  import { toastState, removeToast } from '#lib/stores/toast.svelte.ts';
 </script>
 
 <div class="toast-container" aria-live="polite" aria-atomic="false">

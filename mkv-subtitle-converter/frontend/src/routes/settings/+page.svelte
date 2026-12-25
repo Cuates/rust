@@ -1,9 +1,13 @@
 <script lang="ts">
-  import { config, resetConfigToDefaults, isConfigDefault } from '$lib/stores/config.svelte';
-  import { isConflict } from '$lib/stores/shortcuts.svelte';
-  import { toast } from '$lib/stores/toast.svelte';
-  import ConfirmationModal from '$lib/components/ConfirmationModal.svelte';
-  import { CMD_GET_HISTORY_COUNT, CMD_CLEAR_PROCESSING_HISTORY, UI_STRINGS } from '$lib/constants';
+  import { config, resetConfigToDefaults, isConfigDefault } from '#lib/stores/config.svelte.ts';
+  import { isConflict } from '#lib/stores/shortcuts.svelte.ts';
+  import { toast } from '#lib/stores/toast.svelte.ts';
+  import ConfirmationModal from '#lib/components/ConfirmationModal.svelte';
+  import {
+    CMD_GET_HISTORY_COUNT,
+    CMD_CLEAR_PROCESSING_HISTORY,
+    UI_STRINGS
+  } from '#lib/constants.ts';
   import { onMount } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
   import { isPermissionGranted, requestPermission } from '@tauri-apps/plugin-notification';

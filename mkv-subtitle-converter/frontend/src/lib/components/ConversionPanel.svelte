@@ -1,6 +1,6 @@
 <script lang="ts">
-  import type { CollisionPolicy, ConversionMode } from '$lib/types/ipc';
-  import { UI_STRINGS } from '$lib/constants';
+  import type { CollisionPolicy, ConversionMode } from '#lib/types/ipc.ts';
+  import { UI_STRINGS } from '#lib/constants.ts';
 
   interface Props {
     mode: ConversionMode;

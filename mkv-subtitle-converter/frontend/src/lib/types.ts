@@ -1,4 +1,4 @@
-import type { CollisionPolicy, ConversionMode } from '$lib/types/ipc';
+import type { CollisionPolicy, ConversionMode } from '#lib/types/ipc.ts';
 
 // -----------------------------------------------------------------------------
 // Subtitle Metadata (conversion success record)

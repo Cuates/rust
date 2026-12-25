@@ -11,17 +11,17 @@
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import { invoke } from '@tauri-apps/api/core';
   import { listen } from '@tauri-apps/api/event';
-  import { handleKeydown } from '$lib/stores/shortcuts.svelte';
-  import { appState, config, loadConfig, initConfigWatcher } from '$lib/stores/config.svelte';
-  import { toast } from '$lib/stores/toast.svelte';
-  import { appendLog } from '$lib/stores/pipeline.svelte';
-  import ToastContainer from '$lib/components/ToastContainer.svelte';
+  import { handleKeydown } from '#lib/stores/shortcuts.svelte.ts';
+  import { appState, config, loadConfig, initConfigWatcher } from '#lib/stores/config.svelte.ts';
+  import { toast } from '#lib/stores/toast.svelte.ts';
+  import { appendLog } from '#lib/stores/pipeline.svelte.ts';
+  import ToastContainer from '#lib/components/ToastContainer.svelte';
   import {
     CMD_INIT_SESSION_LOG,
     CMD_GET_SIDECAR_VERSION,
     EVENT_PROCESS_LOG,
     EVENT_DB_INIT_FAILED
-  } from '$lib/constants';
+  } from '#lib/constants.ts';
 
   let { children } = $props();
 

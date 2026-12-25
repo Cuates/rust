@@ -182,6 +182,12 @@ Phase A results: held back SvelteKit 3 (open advisories: 1 high, 1 moderate, 2 l
 
 - [x] Fix wrapping and clipping of the log heading, version chips and Save/Copy buttons; check at 800, 1000, 1400, 1500 and 1900 px; capture real-app screenshots
 
+## Domain 13: SvelteKit 3 upgrade (approved 2026-12-25)
+
+- [x] Upgrade `@sveltejs/kit` to 3 and migrate (`$lib` to `#lib`, `svelte.config.js` into the Vite plugin, `$app/env`, tsconfig)
+- [ ] Verify tests, coverage, build, audit, check, lint and the real app window
+- [ ] Merge and report
+
 ## Domain 12: Cleanup (required)
 
 - [x] Delete dummy MKV and SRT fixtures created for manual testing.

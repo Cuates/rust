@@ -1,3 +1,6 @@
+import adapter from '@sveltejs/adapter-static';
+import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
+
 /// <reference types="vitest" />
 import { defineConfig } from 'vitest/config';
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -19,12 +22,19 @@ const commitHash: string = (() => {
 
 // https://vite.dev/config/
 export default defineConfig(() => ({
-  plugins: [sveltekit()],
-
-  resolve: {
-    conditions: process.env.VITEST ? ['browser'] : undefined
-  },
-
+  plugins: [
+    sveltekit({
+      preprocess: vitePreprocess(),
+      adapter: adapter({
+        pages: 'build',
+        assets: 'build',
+        fallback: 'index.html',
+        precompress: false,
+        strict: true
+      })
+    })
+  ],
+  resolve: { conditions: process.env.VITEST ? ['browser'] : undefined },
   test: {
     globals: true,
     environment: 'jsdom',

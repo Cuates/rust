@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import type { RunSummary, SourceCounts } from '$lib/types/ipc';
+import type { RunSummary, SourceCounts } from '#lib/types/ipc.ts';
 import {
   pipeline,
   resetPipeline,

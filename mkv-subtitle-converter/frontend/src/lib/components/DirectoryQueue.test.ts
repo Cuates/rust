@@ -5,7 +5,7 @@ import { invoke } from '@tauri-apps/api/core';
 import DirectoryQueue from './DirectoryQueue.svelte';
 
 // Mock the formatters to avoid complex logic in the component test
-vi.mock('$lib/utils/formatters', () => ({
+vi.mock('#lib/utils/formatters.ts', () => ({
   baseName: (path: string) => path.split(/[/\\\\]/).pop() || path
 }));
 

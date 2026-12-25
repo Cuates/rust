@@ -1,6 +1,6 @@
 import { load, type Store } from '@tauri-apps/plugin-store';
-import type { AppConfig } from '$lib/types';
-import { DEFAULT_CONFIG } from '$lib/types';
+import type { AppConfig } from '#lib/types.ts';
+import { DEFAULT_CONFIG } from '#lib/types.ts';
 
 // Global config state (reactive via Svelte 5 runes)
 export const config = $state<AppConfig>({ ...DEFAULT_CONFIG });
