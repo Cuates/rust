@@ -265,7 +265,7 @@
     color: var(--text-primary);
     border: 1px solid var(--border-color);
     padding: 0.4rem 0.6rem;
-    border-radius: 6px;
+    border-radius: 10px;
     font-size: 0.85rem;
     outline: none;
     transition: border-color 0.15s;
@@ -293,7 +293,7 @@
     align-items: flex-start;
     gap: 0.2rem;
     padding: 0.6rem 0.85rem;
-    border-radius: 8px;
+    border-radius: 12px;
     border: 2px solid var(--border-color);
     background-color: var(--bg-canvas);
     color: var(--text-primary);
@@ -435,7 +435,7 @@
     color: var(--text-secondary);
     border: 1px solid var(--border-color);
     padding: 0.4rem 0.6rem;
-    border-radius: 6px;
+    border-radius: 10px;
     font-size: 0.85rem;
     cursor: pointer;
     transition:

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Search from '@lucide/svelte/icons/search';
   import { filterCommands, paletteState, type AppCommand } from '../stores/commands.svelte';
 
   let query = $state('');
@@ -113,22 +114,7 @@
 >
   <div class="palette-panel" bind:this={modalContainer}>
     <div class="palette-search-row">
-      <svg
-        class="palette-search-icon"
-        xmlns="http://www.w3.org/2000/svg"
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <circle cx="11" cy="11" r="8"></circle>
-        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-      </svg>
+      <Search size={16} class="palette-search-icon" />
       <!-- svelte-ignore a11y_autofocus -->
       <input
         id="command-palette-input"
@@ -208,7 +194,7 @@
     flex-shrink: 0;
   }
 
-  .palette-search-icon {
+  :global(.palette-search-icon) {
     color: var(--text-secondary);
     flex-shrink: 0;
   }
@@ -232,7 +218,7 @@
     color: var(--text-secondary);
     background: var(--bg-canvas);
     border: 1px solid var(--border-color);
-    border-radius: 4px;
+    border-radius: 8px;
     padding: 0.1rem 0.35rem;
     font-family: monospace;
     flex-shrink: 0;
@@ -261,7 +247,7 @@
     justify-content: space-between;
     gap: 0.5rem;
     padding: 0.55rem 0.75rem;
-    border-radius: 6px;
+    border-radius: 10px;
     cursor: pointer;
     font-size: 0.9rem;
     color: var(--text-primary);
@@ -289,7 +275,7 @@
     color: var(--text-secondary);
     background: var(--bg-canvas);
     border: 1px solid var(--border-color);
-    border-radius: 4px;
+    border-radius: 8px;
     padding: 0.1rem 0.35rem;
     font-family: monospace;
     flex-shrink: 0;

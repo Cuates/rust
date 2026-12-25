@@ -1,4 +1,7 @@
 <script lang="ts">
+  import Check from '@lucide/svelte/icons/check';
+  import Copy from '@lucide/svelte/icons/copy';
+  import Save from '@lucide/svelte/icons/save';
   import { invoke } from '@tauri-apps/api/core';
   import { save } from '@tauri-apps/plugin-dialog';
   import { pipeline } from '$lib/stores/pipeline.svelte';
@@ -119,29 +122,9 @@
           data-tooltip={savedStatus ? UI_STRINGS.SAVED : UI_STRINGS.EXPORT_LOGS}
         >
           {#if savedStatus}
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg
-            >
+            <Check />
           {:else}
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              ><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"
-              ></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline
-                points="7 3 7 8 15 8"
-              ></polyline></svg
-            >
+            <Save />
           {/if}
         </button>
         <button
@@ -151,28 +134,9 @@
           data-tooltip={copiedStatus ? UI_STRINGS.COPIED : UI_STRINGS.COPY_LOGS}
         >
           {#if copiedStatus}
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg
-            >
+            <Check />
           {:else}
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              ><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path
-                d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"
-              ></path></svg
-            >
+            <Copy />
           {/if}
         </button>
       </div>
@@ -253,7 +217,7 @@
     justify-content: center;
     background: transparent;
     border: 1px solid var(--border-color);
-    border-radius: 4px;
+    border-radius: 8px;
     width: 26px;
     height: 26px;
     color: var(--text-secondary);
@@ -272,7 +236,7 @@
       color: var(--text-primary);
       border-color: var(--text-secondary);
     }
-    svg {
+    :global(svg) {
       display: block;
       width: 14px;
       height: 14px;
@@ -290,7 +254,7 @@
       color: var(--text-primary);
       border: 1px solid var(--border-color);
       padding: 0.25rem 0.5rem;
-      border-radius: 4px;
+      border-radius: 8px;
       font-size: 0.75rem;
       font-weight: 500;
       font-family:
@@ -318,7 +282,7 @@
     color: var(--terminal-text);
     font-family: monospace;
     padding: 0.75rem;
-    border-radius: 6px;
+    border-radius: 10px;
     flex: 1;
     min-height: 0;
     overflow-y: auto;
