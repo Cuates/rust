@@ -43,7 +43,7 @@ specta-zod = "0.0.3"
 specta-serde = "0.0.12"
 
 [dev-dependencies]
-mockall = "0.13.1"
+mockall = "0.15.0"
 tempfile = "3.10"
 tauri = { version = "2.11.3", features = ["test"] }
 
