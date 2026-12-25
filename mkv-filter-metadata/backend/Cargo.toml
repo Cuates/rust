@@ -33,7 +33,7 @@ thiserror = "2.0"
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 tauri-plugin-notification = "2.3.3"
-strum = { version = "0.26", features = ["derive"] }
+strum = { version = "0.28", features = ["derive"] }
 regex = "1"
 rusqlite = { version = "0.44", features = ["bundled", "fallible_uint"] } # rusqlite = bundled: compiles SQLite from source for cross-platform consistency. Expected impact: +30-60s clean compile, +500KB binary. This is intentional.
 sysinfo = { version = "0.30", default-features = false }
