@@ -178,6 +178,10 @@ Phase A results: held back SvelteKit 3 (open advisories: 1 high, 1 moderate, 2 l
 - [x] Keep valid ASS override blocks such as `{\an8}`, escape only stray braces, decode HTML entities, strip invisible and control characters, test each case, and check a render with the bundled FFmpeg
 - [ ] Copy a60965a and bf18848 onto `worktree-phase-a-upgrades`, verify clippy and tests there, and verify this branch still sits on top of it
 
+## Domain 11c: Log heading layout (approved 2026-12-25)
+
+- [x] Fix wrapping and clipping of the log heading, version chips and Save/Copy buttons; check at 800, 1000, 1400, 1500 and 1900 px; capture real-app screenshots
+
 ## Domain 12: Cleanup (required)
 
 - [x] Delete dummy MKV and SRT fixtures created for manual testing.

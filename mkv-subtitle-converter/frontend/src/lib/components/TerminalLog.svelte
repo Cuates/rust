@@ -268,11 +268,14 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    height: 28px;
+    flex-wrap: wrap;
+    gap: 4px 0;
+    min-height: 28px;
     padding: 0 4px;
 
     h3 {
       margin: 0;
+      white-space: nowrap;
       font-size: 0.95rem;
       font-weight: 600;
       color: var(--text-primary);
@@ -299,6 +302,7 @@
 
   .terminal-actions {
     display: flex;
+    margin-left: auto;
     gap: 0.5rem;
     align-items: center;
 
