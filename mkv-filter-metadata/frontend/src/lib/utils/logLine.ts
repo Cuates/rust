@@ -23,7 +23,8 @@ export interface ParsedLogLine {
 
 /**
  * Splits a log line around its first marker so the UI can draw an icon in its place.
- * The raw line is never modified: saved and copied logs keep their original text.
+ * The raw line is never modified. Saved and copied logs are plain text: the backend writes
+ * these markers as labels such as `[SUCCESS]` (see `plain_log_line` in `backend/src/process.rs`).
  */
 export function parseLogLine(line: string): ParsedLogLine {
   let best: { index: number; marker: string; icon: LogIconKey } | null = null;
