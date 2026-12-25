@@ -21,7 +21,7 @@ jobs:
         working-directory: mkv-subtitle-converter
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Environment
         uses: ./.github/actions/mkv-subtitle-converter-setup
@@ -57,7 +57,7 @@ jobs:
         working-directory: mkv-subtitle-converter
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Environment
         uses: ./.github/actions/mkv-subtitle-converter-setup
@@ -76,7 +76,7 @@ jobs:
         working-directory: mkv-subtitle-converter
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Environment
         uses: ./.github/actions/mkv-subtitle-converter-setup
@@ -92,7 +92,7 @@ jobs:
         working-directory: mkv-subtitle-converter
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Environment
         uses: ./.github/actions/mkv-subtitle-converter-setup
@@ -117,7 +117,7 @@ jobs:
         working-directory: mkv-subtitle-converter
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Environment
         uses: ./.github/actions/mkv-subtitle-converter-setup
