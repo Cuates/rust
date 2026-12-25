@@ -158,14 +158,14 @@ Phase A results: held back SvelteKit 3 (open advisories: 1 high, 1 moderate, 2 l
 ## Domain 9: Styling
 
 - [x] `frontend/src/styles/_variables.scss`: add `--bg-canvas` alias, card radius and shadow, divider, success and warning tokens. Keep indigo `--accent-color`. Map the reference's card colour to `--bg-panel`, not `--bg-surface`.
-- [ ] `frontend/src/styles/app.scss`: workspace shell classes, breakpoints, themed scrollbars, shared transitions.
+- [x] `frontend/src/styles/app.scss`: workspace shell classes, breakpoints, themed scrollbars, shared transitions.
 - [x] Verify dark and light themes at 800px, 1400px and wider.
 
 ## Domain 10: Tests and verification
 
 - [x] Vitest: `ConversionPanel`, pipeline and config stores, `MetricsPanel` states, `logClassifier`, `page.test.ts` wiring.
 - [x] Run `cargo test`, `cargo clippy`, `pnpm lint`, `pnpm check`, `pnpm test:unit`, and confirm `generate:types` produces no diff.
-- [ ] Manual matrix from the plan (10 scenarios), with expected results updated for source deletion and for Overwrite ignoring the history, plus: loose run deletes sources only for successful files; skip, empty and cancelled files keep theirs.
+- [x] Manual matrix from the plan (10 scenarios), with expected results updated for source deletion and for Overwrite ignoring the history, plus: loose run deletes sources only for successful files; skip, empty and cancelled files keep theirs. **Result:** 10 scenarios run end to end with the real FFmpeg 9.1 and the real command (mock app, throwaway fixtures, since deleted): embedded, loose, both, skip, overwrite (ignores history), keep both, delete on/off, bad encoding and dropped cue keep the source, empty file keeps the source, cancel mid-run, plus a loose-only run with no sidecars present. Layout checked in dark and light at 700, 1000, 1500 and 1900 px using a mocked Tauri bridge. Not run: the packaged Tauri window itself.
 
 ## Domain 11: Documentation
 
