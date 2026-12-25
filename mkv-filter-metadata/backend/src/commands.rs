@@ -1117,15 +1117,13 @@ pub async fn get_sidecar_version<R: tauri::Runtime>(
     app: AppHandle<R>,
     binary_name: String,
 ) -> Result<String, AppError> {
-    let shell = app.shell();
     let args = if binary_name == crate::constants::BINARY_MKVMERGE {
         vec!["--version".to_string()]
     } else {
         vec!["-version".to_string()]
     };
 
-    let cmd = shell
-        .sidecar(&binary_name)
+    let cmd = crate::process::sidecar_command(&app, &binary_name)
         .map_err(|e| AppError::Sidecar(format!("Failed to initialize sidecar configuration: {e}")))?
         .args(args);
 
@@ -1430,10 +1428,23 @@ pub fn resolve_existing_parent_path(path: &std::path::Path) -> std::path::PathBu
     target_path
 }
 
+/// Rejects anything that is not a directory so `open_folder` never opens or runs a file.
+pub fn ensure_directory(path: &std::path::Path) -> Result<(), AppError> {
+    if path.is_dir() {
+        Ok(())
+    } else {
+        Err(AppError::Process(format!(
+            "Refusing to open a non-directory path: {}",
+            path.display()
+        )))
+    }
+}
+
 /// Executes the `open_folder` operation.
 #[tauri::command]
 pub fn open_folder<R: tauri::Runtime>(app: AppHandle<R>, path: String) -> Result<(), AppError> {
     let target_path = resolve_existing_parent_path(std::path::Path::new(&path));
+    ensure_directory(&target_path)?;
     let resolved_path = target_path.to_string_lossy().to_string();
 
     app.opener()
@@ -1560,6 +1571,17 @@ mod tests {
         payload.conversion_mode = ConversionMode::Remux;
         payload.remux_concurrency = 4;
         assert!(validate_payload(&payload).is_ok());
+    }
+
+    #[test]
+    fn test_ensure_directory() {
+        let temp = std::env::temp_dir();
+        assert!(super::ensure_directory(&temp).is_ok());
+
+        let file = temp.join("ensure_directory_test_file.txt");
+        std::fs::write(&file, b"x").unwrap();
+        assert!(super::ensure_directory(&file).is_err());
+        std::fs::remove_file(&file).unwrap();
     }
 
     #[test]

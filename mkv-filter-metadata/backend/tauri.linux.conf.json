@@ -1,0 +1,7 @@
+{
+  "bundle": {
+    "resources": {
+      "sidecars/mkvmerge-libs/": "mkvmerge-libs/"
+    }
+  }
+}

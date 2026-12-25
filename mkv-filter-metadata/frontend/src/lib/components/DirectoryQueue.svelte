@@ -609,7 +609,7 @@
                 {#if pipeline.processingActive && pipeline.directoryStatuses[dir] === 'processing'}
                   <div
                     class="queue-pill queue-pill-interactive"
-                    use:tooltipAction={() => {
+                    use:tooltipAction={/* v8 ignore next 3 */ () => {
                       /* v8 ignore start */ return cachedDirectoryStats[dir]; /* v8 ignore stop */
                     }}
                   >

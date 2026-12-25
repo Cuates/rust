@@ -27,3 +27,7 @@ We decided to bundle **FFmpeg**, **FFprobe**, and **MKVMerge** as Tauri **Sideca
 - **Positive:** Ensures we are always running a tested, known version of the binaries, preventing bugs caused by a user having an outdated global FFmpeg installation.
 - **Negative:** The application installer size is significantly larger because it contains multiple full executables.
 - **Negative:** Parsing text from `stderr` for progress tracking is slightly more fragile than interacting with a direct C-API.
+
+## Update (2026-12)
+
+Sidecars now come from the `mkv-filter-metadata-sidecars-2026-12` release (FFmpeg 9.1, MKVToolNix 104.0 on every platform), with sources, versions and GPL notes recorded in [sidecar-sources.md](../sidecar-sources.md).

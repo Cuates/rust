@@ -506,6 +506,43 @@ impl Drop for ChildGuard {
     }
 }
 
+/// Directory name, inside the app's resource directory, that holds mkvmerge's shared libraries.
+pub const MKVMERGE_LIBS_DIR: &str = "mkvmerge-libs";
+
+/// Builds the `LD_LIBRARY_PATH` value that puts `libs_dir` ahead of any existing entries.
+pub fn library_path_value(libs_dir: &Path, existing: Option<&str>) -> String {
+    match existing.filter(|value| !value.is_empty()) {
+        Some(value) => format!("{}:{}", libs_dir.display(), value),
+        None => libs_dir.display().to_string(),
+    }
+}
+
+/// Creates a sidecar command. On Linux, mkvmerge's bundled shared libraries are put on the
+/// library search path, because the upstream binary's built-in RPATH points at a build machine.
+/// (On macOS the libraries sit in `Contents/MacOS/libs`, which the binary already searches.)
+pub fn sidecar_command<R: tauri::Runtime>(
+    app: &AppHandle<R>,
+    binary_name: &str,
+) -> Result<tauri_plugin_shell::process::Command, tauri_plugin_shell::Error> {
+    let cmd = app.shell().sidecar(binary_name)?;
+    if cfg!(target_os = "linux") && binary_name == crate::constants::BINARY_MKVMERGE {
+        let libs_dir = app
+            .path()
+            .resource_dir()
+            .map(|dir| dir.join(MKVMERGE_LIBS_DIR));
+        if let Ok(libs_dir) = libs_dir
+            && libs_dir.is_dir()
+        {
+            let existing = std::env::var("LD_LIBRARY_PATH").ok();
+            return Ok(cmd.env(
+                "LD_LIBRARY_PATH",
+                library_path_value(&libs_dir, existing.as_deref()),
+            ));
+        }
+    }
+    Ok(cmd)
+}
+
 /// Helper function to execute a sidecar command and handle its events.
 pub async fn run_sidecar_command<R: tauri::Runtime>(
     app: &AppHandle<R>,
@@ -515,13 +552,11 @@ pub async fn run_sidecar_command<R: tauri::Runtime>(
     _task_id: std::sync::Arc<std::path::PathBuf>,
     file_name: &str,
 ) -> Result<(bool, Vec<String>), AppError> {
-    let shell = app.shell();
     let is_mkvmerge = binary_name == crate::constants::BINARY_MKVMERGE;
     static FPS_REGEX: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
     let fps_regex = FPS_REGEX.get_or_init(|| regex::Regex::new(r"(\d+(?:\.\d+)?)\s+fps").unwrap());
 
-    let cmd = shell
-        .sidecar(binary_name)
+    let cmd = sidecar_command(app, binary_name)
         .map_err(|e| AppError::Sidecar(format!("Failed generating sidecar configurations: {e}")))?
         .args(args);
 
@@ -724,6 +759,23 @@ pub async fn run_sidecar_command<R: tauri::Runtime>(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn test_library_path_value() {
+        let dir = std::path::Path::new("/opt/app/mkvmerge-libs");
+        assert_eq!(
+            super::library_path_value(dir, None),
+            "/opt/app/mkvmerge-libs"
+        );
+        assert_eq!(
+            super::library_path_value(dir, Some("")),
+            "/opt/app/mkvmerge-libs"
+        );
+        assert_eq!(
+            super::library_path_value(dir, Some("/usr/local/lib")),
+            "/opt/app/mkvmerge-libs:/usr/local/lib"
+        );
+    }
+
     use super::*;
 
     #[test]
