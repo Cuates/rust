@@ -15,11 +15,18 @@ vi.mock('@tauri-apps/api/core', () => {
       if (cmd === 'get_directory_stats') {
         if (args?.dirPath === '/test/folder_many') {
           return Promise.resolve({
-            file_count: 15,
+            fileCount: 15,
+            mkvCount: 15,
+            srtCount: 0,
             files: Array.from({ length: 15 }).map((_, i) => ({ name: `file${i}.mkv` }))
           });
         }
-        return Promise.resolve({ file_count: 5, files: [{ name: 'file1.mkv' }] });
+        return Promise.resolve({
+          fileCount: 5,
+          mkvCount: 5,
+          srtCount: 2,
+          files: [{ name: 'file1.mkv' }, { name: 'a.srt' }]
+        });
       }
       if (cmd === 'read_report_file') {
         if (args?.dirPath === '/test/folder_empty') {

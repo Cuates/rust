@@ -7,12 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Loose SRT conversion**: `.srt` files that sit next to your videos can now be converted to `.ass` with the same style as embedded tracks. A new **Conversion** panel offers three modes: Embedded (the previous behaviour, still the default), Loose and Both. Cards show live MKV and SRT counts for the queued folders.
+- **Existing-file policy**: choose what happens when the `.ass` already exists: Skip (default), Overwrite (also re-processes MKVs that were converted before) or Keep both (numbered name).
+- **Optional source deletion**: a loose `.srt` can be deleted after a verified conversion. It is permanent, so the Start button and the panel warn about it. The source is kept when the encoding had to be guessed, any cue could not be converted, the file had no cues, the output already existed, or the run was cancelled.
+- **Encoding handling**: subtitles are now read as UTF-8 (with or without BOM) or UTF-16, falling back to Windows-1252. This also applies to embedded tracks.
+- **Layout**: a two column workspace from 800 px and three columns from 1400 px, with sticky Start/Stop, "Already exists" and per-source metrics, and FFmpeg/FFprobe version chips on the log.
+- **ADR 0011** documents the design.
+
 ### Changed
+
+- **Safer writes**: subtitles are written to a hidden `.processing_tmp` folder and renamed into place, so a crash or cancel never leaves a half-written `.ass`. Empty temporary folders are removed after every run.
+- **Cue text safety**: valid ASS override blocks such as `{\an8}` are kept, stray `{` and `}` are escaped, HTML entities are decoded, `<br>` becomes a line break, a lone `<` is kept as text, and zero-width and control characters are removed. This applies to embedded tracks too.
+- **Run summary**: `process_mkv_directory` now returns a typed summary (`RunSummary`) with per-source counts.
+- **Log heading**: the log heading, FFmpeg/FFprobe chips and Save/Copy buttons now wrap cleanly instead of being clipped when the log column is narrow.
+- **Window close**: closing the window during a run waits briefly for workers to stop, then deletes the files the run created.
 
 - **Sidecars**: FFmpeg and FFprobe are now version 9.1, downloaded from the shared `mkv-filter-metadata-sidecars-2026-12` release with pinned SHA-256 hashes.
 - **Lint**: the Rust lint (`cargo clippy -D warnings`) passes again; `abort_mkv_directory_processing` now returns `Result<(), AppError>` and two test-only warnings were cleaned up.
 - **Licensing**: the bundled FFmpeg and FFprobe builds are GPL on every platform (Windows, Linux and macOS). The About modal and README now say so.
 - **Platforms**: Intel macOS (`x86_64-apple-darwin`) is no longer supported; macOS builds target Apple Silicon only.
+
+### Fixed
+
+- **Folder progress**: each file is now counted once per folder, even when an MKV has several subtitle tracks or was skipped. Files that were skipped, had no tracks or failed probing previously never advanced the folder counter.
+- **Folder file counts**: the folder badge read the wrong field names from the backend, so the pre-run file count never appeared. It now shows MKV and SRT counts and refreshes when "Include subfolders" changes.
 
 ## [1.11.0] - 2026-08-09
 

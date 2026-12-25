@@ -7,6 +7,7 @@
   import { sendNotification } from '@tauri-apps/plugin-notification';
 
   import DirectoryQueue from '$lib/components/DirectoryQueue.svelte';
+  import ConversionPanel from '$lib/components/ConversionPanel.svelte';
   import MetricsPanel from '$lib/components/MetricsPanel.svelte';
   import TerminalLog from '$lib/components/TerminalLog.svelte';
   import AboutModal from '$lib/components/AboutModal.svelte';
@@ -27,22 +28,36 @@
   } from '$lib/stores/pipeline.svelte';
   import { registerShortcut } from '$lib/stores/shortcuts.svelte';
 
-  import { FinishedDataSchema } from '$lib/types';
-  import type { IpcPayloadData } from '$lib/types/ipc';
+  import { RunSummarySchema, type IpcPayloadData, type RunSummary } from '$lib/types/ipc';
   import {
     CMD_PROCESS_MKV_DIRECTORY,
     CMD_ABORT_PROCESSING,
     CMD_CLEAR_PROCESSING_HISTORY,
-    EVENT_LARGE_BATCH_WARNING
+    EVENT_LARGE_BATCH_WARNING,
+    UI_STRINGS
   } from '$lib/constants';
 
   // UI state
   let showAbout = $state(false);
   let showClearHistoryConfirm = $state(false);
   let isDragging = $state(false);
+  let queueCounts = $state({ mkv: 0, srt: 0 });
 
   // Derived from config
   const selectedFolders = $derived(config.input_directories);
+
+  // True when this run will permanently delete source .srt files.
+  const willDeleteSources = $derived(
+    config.conversion_mode !== 'embedded' && config.delete_source_srt
+  );
+  const startTitle = $derived.by(() => {
+    let t = 'Start Conversion (Ctrl+Enter)';
+    if (pipeline.filesFailed > 0) {
+      t += '\nPreviously successful files will be automatically skipped.';
+    }
+    if (willDeleteSources) t += `\n${UI_STRINGS.deleteSource.startWarning}`;
+    return t;
+  });
 
   // Derived from pipeline
   const isProcessing = $derived(pipeline.status === 'processing' || pipeline.status === 'scanning');
@@ -227,7 +242,12 @@
 
     channel.onmessage = (payload) => {
       if (payload.type === 'startedScanned') {
-        handleStartedScanned(payload.payload.totalCount, payload.payload.folderCounts);
+        handleStartedScanned(
+          payload.payload.totalCount,
+          payload.payload.folderCounts,
+          payload.payload.mkvCount,
+          payload.payload.srtCount
+        );
       } else if (payload.type === 'fileProcessed') {
         handleFileProcessed(
           payload.payload.processed,
@@ -247,17 +267,20 @@
         paths: selectedFolders,
         recursive: config.recursive,
         concurrency: config.concurrency,
+        mode: config.conversion_mode,
+        collision: config.collision_policy,
+        deleteSourceSrt: config.delete_source_srt,
         onProgress: channel
       });
 
       if (rawSummary) {
-        const parsed = FinishedDataSchema.safeParse(rawSummary);
+        const parsed = RunSummarySchema.safeParse(rawSummary);
         if (parsed.success) {
           handleFinished(parsed.data);
           onFinished();
         } else {
           toast.error('Finished payload failed validation! ' + String(parsed.error));
-          handleFinished(rawSummary as import('$lib/types').FinishedData);
+          handleFinished(rawSummary as Partial<RunSummary>);
           onFinished();
         }
       } else {
@@ -282,8 +305,8 @@
   async function onFinished() {
     const msg =
       pipeline.tracksConverted > 0
-        ? `✅ Done! Converted ${pipeline.tracksConverted} track(s).`
-        : `✅ Done. No subtitle tracks were converted.`;
+        ? `✅ Done! Converted ${pipeline.tracksConverted} subtitle(s).`
+        : `✅ Done. No subtitles were converted.`;
 
     toast.success(msg);
 
@@ -313,7 +336,10 @@
 
 <svelte:head>
   <title>MKV Subtitle Extractor Converter</title>
-  <meta name="description" content="Batch-convert embedded MKV subtitle tracks to ASS format" />
+  <meta
+    name="description"
+    content="Batch-convert embedded MKV subtitle tracks and loose SRT files to ASS format"
+  />
 </svelte:head>
 
 <main class="page">
@@ -323,7 +349,7 @@
       <span class="header-icon" aria-hidden="true">🎬</span>
       <div>
         <h1 class="header-title">MKV Subtitle Extractor</h1>
-        <p class="header-subtitle">Batch-convert embedded subtitle tracks to ASS format</p>
+        <p class="header-subtitle">Batch-convert embedded and loose subtitles to ASS format</p>
       </div>
     </div>
 
@@ -408,85 +434,110 @@
     </div>
   </header>
 
-  <!-- ===== FOLDER QUEUE ===== -->
   <div class="scrollable-content">
-    <section class="section">
-      <DirectoryQueue
-        folders={selectedFolders}
-        disabled={isProcessing}
-        directoryStatuses={pipeline.directoryStatuses}
-        folderCounts={pipeline.folderCounts}
-        completedFilesPerDir={pipeline.completedFilesPerDir}
-        {isDragging}
-        onAdd={addFolder}
-        onRemove={removeFolder}
-        onClearAll={clearAllFolders}
-        onReorder={reorderFolders}
-      />
-    </section>
+    <div class="workspace">
+      <!-- ===== OPTIONS + ACTION (left rail) ===== -->
+      <aside class="rail" aria-label="Conversion options">
+        <ConversionPanel
+          bind:mode={config.conversion_mode}
+          bind:collision={config.collision_policy}
+          bind:deleteSource={config.delete_source_srt}
+          bind:recursive={config.recursive}
+          disabled={isProcessing}
+          mkvCount={queueCounts.mkv}
+          srtCount={queueCounts.srt}
+        />
 
-    <!-- ===== ACTION BAR ===== -->
-    <div class="action-bar">
-      {#if isProcessing}
-        <button
-          class="btn btn-danger"
-          onclick={(e) => {
-            stopProcessing();
-            e.currentTarget.blur();
-          }}
-          id="btn-stop"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
-            <rect x="6" y="6" width="12" height="12" rx="2" />
-          </svg>
-          Stop (Esc)
-        </button>
-      {:else}
-        <button
-          class="btn btn-primary"
-          onclick={(e) => {
-            startProcessing();
-            e.currentTarget.blur();
-          }}
-          disabled={selectedFolders.length === 0}
-          id="btn-start"
-          title={pipeline.filesFailed > 0
-            ? 'Start Conversion (Ctrl+Enter)\nPreviously successful files will be automatically skipped.'
-            : 'Start Conversion (Ctrl+Enter)'}
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
-            <polygon points="5 3 19 12 5 21 5 3" />
-          </svg>
-          {pipeline.status === 'idle' ||
-          pipeline.status === 'done' ||
-          pipeline.status === 'cancelled'
-            ? 'Start Conversion'
-            : 'Processing…'}
-        </button>
-      {/if}
+        <!-- ===== ACTION BAR ===== -->
+        <div class="action-bar">
+          {#if isProcessing}
+            <button
+              class="btn btn-danger"
+              onclick={(e) => {
+                stopProcessing();
+                e.currentTarget.blur();
+              }}
+              id="btn-stop"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+                <rect x="6" y="6" width="12" height="12" rx="2" />
+              </svg>
+              Stop (Esc)
+            </button>
+          {:else}
+            <button
+              class="btn btn-primary"
+              onclick={(e) => {
+                startProcessing();
+                e.currentTarget.blur();
+              }}
+              disabled={selectedFolders.length === 0}
+              id="btn-start"
+              title={startTitle}
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+                <polygon points="5 3 19 12 5 21 5 3" />
+              </svg>
+              {pipeline.status === 'idle' ||
+              pipeline.status === 'done' ||
+              pipeline.status === 'cancelled'
+                ? 'Start Conversion'
+                : 'Processing…'}
+            </button>
+          {/if}
+          {#if willDeleteSources && !isProcessing}
+            <p class="delete-note" role="note">
+              Source .srt files will be permanently deleted after a verified conversion.
+            </p>
+          {/if}
+        </div>
+      </aside>
+
+      <!-- ===== FOLDER QUEUE + METRICS (main column) ===== -->
+      <div class="main-col">
+        <section class="section">
+          <DirectoryQueue
+            folders={selectedFolders}
+            disabled={isProcessing}
+            directoryStatuses={pipeline.directoryStatuses}
+            folderCounts={pipeline.folderCounts}
+            completedFilesPerDir={pipeline.completedFilesPerDir}
+            {isDragging}
+            onAdd={addFolder}
+            onRemove={removeFolder}
+            onClearAll={clearAllFolders}
+            onReorder={reorderFolders}
+            onStats={(totals) => (queueCounts = totals)}
+          />
+        </section>
+
+        <!-- ===== METRICS ===== -->
+        <section class="section">
+          <MetricsPanel
+            totalFiles={pipeline.totalFiles}
+            filesProcessed={pipeline.filesProcessed}
+            filesSucceeded={pipeline.filesSucceeded}
+            filesFailed={pipeline.filesFailed}
+            filesSkipped={pipeline.filesSkipped}
+            filesNoTracks={pipeline.filesNoTracks}
+            filesSkippedExisting={pipeline.filesSkippedExisting}
+            sourcesDeleted={pipeline.sourcesDeleted}
+            mkvFound={pipeline.mkvFound}
+            srtFound={pipeline.srtFound}
+            tracksConverted={pipeline.tracksConverted}
+            progress={pipelineProgress}
+            elapsedSeconds={pipeline.elapsedSeconds}
+            elapsedMs={pipeline.elapsedMs}
+            status={pipeline.status}
+          />
+        </section>
+      </div>
+
+      <!-- ===== TERMINAL LOG ===== -->
+      <section class="section log-col">
+        <TerminalLog logs={pipeline.logs} maxHeight="var(--log-height)" />
+      </section>
     </div>
-
-    <!-- ===== METRICS ===== -->
-    <section class="section">
-      <MetricsPanel
-        totalFiles={pipeline.totalFiles}
-        filesProcessed={pipeline.filesProcessed}
-        filesSucceeded={pipeline.filesSucceeded}
-        filesFailed={pipeline.filesFailed}
-        filesSkipped={pipeline.filesSkipped}
-        filesNoTracks={pipeline.filesNoTracks}
-        tracksConverted={pipeline.tracksConverted}
-        progress={pipelineProgress}
-        elapsedSeconds={pipeline.elapsedSeconds}
-        elapsedMs={pipeline.elapsedMs}
-        status={pipeline.status}
-      />
-    </section>
-
-    <!-- ===== TERMINAL LOG ===== -->
-    <section class="section terminal-section">
-      <TerminalLog logs={pipeline.logs} maxHeight="280px" />
-    </section>
   </div>
 </main>
 
@@ -509,7 +560,7 @@
 <style lang="scss">
   .page {
     width: 100%;
-    max-width: 860px;
+    max-width: 1680px;
     margin: 0 auto;
     padding: 24px 20px 0;
     display: flex;
@@ -578,8 +629,66 @@
 
   // ── Sections ─────────────────────────────────────────────────────────
 
-  .terminal-section {
-    flex: 1;
+  // ── Workspace shell ───────────────────────────────────────────────────
+  // One column below 800px, two from 800px (options rail | queue, metrics, log),
+  // three from 1400px (options rail | queue and metrics | log).
+  .workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'rail'
+      'main'
+      'log';
+    gap: 16px;
+    align-items: start;
+  }
+
+  .rail {
+    grid-area: rail;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .main-col {
+    grid-area: main;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+  }
+
+  .log-col {
+    grid-area: log;
+    --log-height: 300px;
+    min-width: 0;
+  }
+
+  @media (min-width: 800px) {
+    .workspace {
+      grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
+      grid-template-areas:
+        'rail main'
+        'rail log';
+    }
+
+    .rail {
+      position: sticky;
+      top: 0;
+    }
+  }
+
+  @media (min-width: 1400px) {
+    .workspace {
+      grid-template-columns: minmax(300px, 360px) minmax(0, 1.4fr) minmax(360px, 1fr);
+      grid-template-areas: 'rail main log';
+    }
+
+    .log-col {
+      position: sticky;
+      top: 0;
+      --log-height: calc(100vh - 150px);
+    }
   }
 
   // ── Settings strip removed ───────────────────────────────────────────────────
@@ -589,9 +698,20 @@
   // ── Action bar ────────────────────────────────────────────────────────
   .action-bar {
     display: flex;
-    justify-content: flex-end;
-    gap: 10px;
-    padding-top: 4px;
+    flex-direction: column;
+    gap: 8px;
+
+    .btn {
+      width: 100%;
+      justify-content: center;
+    }
+  }
+
+  .delete-note {
+    margin: 0;
+    font-size: 0.74rem;
+    line-height: 1.4;
+    color: var(--warning-color, #d97706);
   }
 
   .btn {

@@ -27,7 +27,7 @@ describe('MetricsPanel Component', () => {
     expect(screen.getByText('Files Processed')).toBeInTheDocument();
     expect(screen.getByText('5')).toBeInTheDocument();
 
-    expect(screen.getByText('Tracks Converted')).toBeInTheDocument();
+    expect(screen.getByText('Subtitles Converted')).toBeInTheDocument();
     expect(screen.getByText('12')).toBeInTheDocument();
 
     expect(screen.getByText('Elapsed Time')).toBeInTheDocument();
@@ -259,5 +259,46 @@ describe('MetricsPanel Component', () => {
     const metricCard = screen.getByTestId('no-tracks-metric');
     const valueEl = metricCard.querySelector('.metric-value');
     expect(valueEl).toHaveTextContent('1');
+  });
+});
+
+describe('MetricsPanel loose and existing-file metrics', () => {
+  const base = {
+    totalFiles: 5,
+    filesProcessed: 5,
+    tracksConverted: 4,
+    progress: 100,
+    elapsedSeconds: 1,
+    elapsedMs: 0
+  };
+
+  it('shows the MKV and SRT breakdown under Files Found', () => {
+    render(MetricsPanel, { props: { ...base, status: 'processing', mkvFound: 3, srtFound: 2 } });
+    expect(screen.getByTestId('found-breakdown')).toHaveTextContent('3 MKV · 2 SRT');
+  });
+
+  it('lists only the sources that were found', () => {
+    render(MetricsPanel, { props: { ...base, status: 'processing', srtFound: 2 } });
+    expect(screen.getByTestId('found-breakdown')).toHaveTextContent('2 SRT');
+    expect(screen.getByTestId('found-breakdown')).not.toHaveTextContent('MKV');
+  });
+
+  it('shows Already Exists and Sources Deleted once the run is done', () => {
+    render(MetricsPanel, {
+      props: { ...base, status: 'done', filesSkippedExisting: 2, sourcesDeleted: 3 }
+    });
+    expect(screen.getByTestId('existing-metric')).toHaveTextContent('2');
+    expect(screen.getByTestId('deleted-metric')).toHaveTextContent('3');
+  });
+
+  it('hides Sources Deleted when nothing was deleted', () => {
+    render(MetricsPanel, { props: { ...base, status: 'done' } });
+    expect(screen.queryByTestId('deleted-metric')).not.toBeInTheDocument();
+  });
+
+  it('renders while idle', () => {
+    render(MetricsPanel, { props: { ...base, totalFiles: 0, filesProcessed: 0, status: 'idle' } });
+    expect(screen.getByText('Files Found')).toBeInTheDocument();
+    expect(screen.queryByTestId('found-breakdown')).not.toBeInTheDocument();
   });
 });

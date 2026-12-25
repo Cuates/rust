@@ -95,7 +95,10 @@ rust-monorepo-root/
             ├── main.rs                # Application execution root entryway
             ├── lib.rs                 # Application lib and main tauri builder
             ├── commands.rs            # IPC definitions and backend actions
-            ├── process.rs             # Transcoding and streaming thread logic
+            ├── process.rs             # Per-file pipelines (embedded MKV and loose SRT), FFmpeg/FFprobe calls, logging
+            ├── subtitle.rs            # Shared SRT to ASS engine: decoding, cue parsing, atomic writes
+            ├── work.rs                # Work discovery and output-name collision resolver
+            ├── loose.rs               # Loose SRT conversion and guarded source deletion
             ├── models.rs              # Data models, structs, and Specta-typed payloads
             ├── history.rs             # Processing history report generator
             ├── error.rs               # Application error structures

@@ -4,6 +4,9 @@
   import { save } from '@tauri-apps/plugin-dialog';
   import { toast } from '$lib/stores/toast.svelte';
   import { CMD_READ_SESSION_LOG, CMD_CHECK_SESSION_LOG, CMD_SAVE_LOG_FILE } from '$lib/constants';
+  import { getLogClass } from '$lib/utils/logClassifier';
+  import { shortToolVersion } from '$lib/utils/version';
+  import { appState } from '$lib/stores/config.svelte';
 
   interface Props {
     logs: string[];
@@ -11,6 +14,9 @@
   }
 
   let { logs, maxHeight = '300px' }: Props = $props();
+
+  const ffmpegShort = $derived(shortToolVersion(appState.ffmpegVersion));
+  const ffprobeShort = $derived(shortToolVersion(appState.ffprobeVersion));
 
   let containerEl: HTMLDivElement;
   let autoScroll = $state(true);
@@ -117,30 +123,17 @@
       toast.error(`Failed to save log: ${err}`);
     }
   }
-
-  function getLineClass(line: string): string {
-    if (line.includes('[ERROR]') || line.includes('[FATAL]') || line.includes('❌')) {
-      return 'log-error';
-    }
-    if (line.includes('[WARN]') || line.includes('⚠')) {
-      return 'log-warn';
-    }
-    if (line.includes('✓') || line.includes('✅') || line.includes('Converted')) {
-      return 'log-success';
-    }
-    if (line.startsWith('---') || line.startsWith('🚀') || line.startsWith('📦')) {
-      return 'log-header';
-    }
-    if (line.includes('ℹ') || line.includes('Skipping')) {
-      return 'log-info';
-    }
-    return '';
-  }
 </script>
 
 <div class="terminal-container" style:height={maxHeight}>
   <div class="terminal-header-row">
     <h3>Real-time Output Pipeline Log</h3>
+    <div class="version-chips">
+      {#if ffmpegShort}<span class="chip" data-testid="chip-ffmpeg">FFmpeg {ffmpegShort}</span>{/if}
+      {#if ffprobeShort}<span class="chip" data-testid="chip-ffprobe">
+          FFprobe {ffprobeShort}
+        </span>{/if}
+    </div>
     {#if logs.length > 0}
       <div class="terminal-actions">
         <button
@@ -233,7 +226,7 @@
       <span class="log-placeholder">Output will appear here once processing starts…</span>
     {:else}
       {#each logs as line, i (i)}
-        <div class="log-line {getLineClass(line)}">{line}</div>
+        <div class="log-line {getLogClass(line)}">{line}</div>
       {/each}
     {/if}
   </div>
@@ -275,19 +268,41 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    height: 28px;
+    flex-wrap: wrap;
+    gap: 4px 0;
+    min-height: 28px;
     padding: 0 4px;
 
     h3 {
       margin: 0;
+      white-space: nowrap;
       font-size: 0.95rem;
       font-weight: 600;
       color: var(--text-primary);
     }
   }
 
+  .version-chips {
+    display: flex;
+    gap: 6px;
+    margin-right: auto;
+    margin-left: 10px;
+    flex-wrap: wrap;
+  }
+
+  .chip {
+    font-size: 0.68rem;
+    color: var(--text-secondary);
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    padding: 2px 8px;
+    white-space: nowrap;
+  }
+
   .terminal-actions {
     display: flex;
+    margin-left: auto;
     gap: 0.5rem;
     align-items: center;
 

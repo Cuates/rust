@@ -15,3 +15,38 @@ export const CMD_CLEAR_PROCESSING_HISTORY = 'clear_processing_history';
 export const EVENT_PROCESS_LOG = 'process-log';
 export const EVENT_LARGE_BATCH_WARNING = 'large-batch-warning';
 export const EVENT_DB_INIT_FAILED = 'db-init-failed';
+
+// User-facing copy for the conversion options. Kept in one place so the cards, tooltips and
+// settings page always say the same thing.
+export const UI_STRINGS = {
+  mode: {
+    embedded: {
+      label: 'Embedded',
+      description: 'Extract subtitle tracks from inside .mkv files'
+    },
+    loose: {
+      label: 'Loose',
+      description: 'Convert .srt files that sit next to your videos'
+    },
+    both: {
+      label: 'Both',
+      description: 'Do both in one run'
+    }
+  },
+  collision: {
+    skip: { label: 'Skip', description: 'Keep the existing .ass file and skip the conversion' },
+    overwrite: {
+      label: 'Overwrite',
+      description: 'Replace existing .ass files (previously converted MKVs run again)'
+    },
+    keepBoth: { label: 'Keep both', description: 'Write a new file with a numbered name' }
+  },
+  deleteSource: {
+    label: 'Delete the .srt after a verified conversion',
+    description:
+      'Permanent: the .srt is removed (not sent to the recycle bin) only after its .ass was written and checked. It is kept when the encoding was guessed or any cue could not be converted.',
+    startWarning:
+      'Starting will permanently delete each .srt file once its .ass file is written and verified.'
+  },
+  styleChip: 'Trebuchet MS · 20 pt · white'
+} as const;

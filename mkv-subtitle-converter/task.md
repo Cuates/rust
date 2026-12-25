@@ -17,7 +17,7 @@ Status legend: `- [ ]` Pending, `- [>]` In Progress, `- [x]` Completed.
 
 - Repository: `mkv-subtitle-converter` is one project inside the shared `rust` monorepo. MKV Filter Metadata publishes one shared release with all binaries; each app downloads only the files it needs. Workflows and root config may also be shared.
 - FFmpeg version: 9.1 on every supported platform. Linux uses the BtbN build (9.1 plus later fixes from the same branch).
-- FFmpeg licence: LGPL on Windows and Linux. macOS is treated as GPL, with its own notice.
+- FFmpeg licence: **GPL on every platform** (decided 2026-12-24: the shared release ships GPL builds; no LGPL builds will be published).
 - Intel Mac: dropped (no Intel sidecars, no Intel builds). Code signing: out of scope.
 - Dependencies: security fixes, compatible updates and major upgrades are all in scope, including `rusqlite`.
 - GitHub Actions: update, pin to commit SHAs, and use Dependabot for later updates.
@@ -46,7 +46,7 @@ A1 findings: `v2.0.0-binaries` is used only by `mkv-subtitle-converter/scripts/d
 - [x] Confirm each build has the Matroska demuxer and the SubRip decoder, encoder and muxer. Extract a real SubRip track with every build that can be run; report any platform that could not be tested. Windows and Linux (via WSL) verified and a real SubRip track extracted; macOS Apple Silicon could not be run here.
 - [x] Update `scripts/download-sidecars.mjs` (URL, file list and hashes) and `scripts/generate-hashes.mjs` to fetch only the FFmpeg and FFprobe files this app uses, not mkvmerge.
 - [x] Remove the Intel Mac target from this app's sidecar scripts, build workflow, configuration and docs.
-- [>] Update the About modal, README, CHANGELOG and licence notices: LGPL for Windows and Linux, GPL for macOS. CHANGELOG and README done for the Intel removal; **licence wording on hold**: the decision (LGPL for Windows and Linux) does not match the published GPL builds. Needs a decision.
+- [>] Update the About modal, README, CHANGELOG and licence notices to say GPL for FFmpeg on every platform. CHANGELOG and README done for the Intel removal; GPL wording is now decided and tracked in Domain 11 ("GPL licence wording").
 - [>] Replace the unreadable local `ffmpeg-aarch64-apple-darwin` file on CUATESWC and verify its hash. Not touched: that file lives in the main checkout, outside this worktree. `node scripts/download-sidecars.mjs` replaces it after the old hash fails.
 
 ## Domain A3: Dependencies
@@ -86,98 +86,108 @@ Phase A results: held back SvelteKit 3 (open advisories: 1 high, 1 moderate, 2 l
 
 ## Domain 1: Backend models and IPC types
 
-- [ ] Add `ConversionMode { Embedded, Loose, Both }`, `CollisionPolicy { Skip, Overwrite, KeepBoth }`, `SourceKind { Embedded, Loose }` to `backend/src/models.rs` (serde camelCase, `specta::Type`).
-- [ ] Add `source: SourceKind` to `SubtitleMetadata`.
-- [ ] Extend `IpcPayloadData::StartedScanned` with `mkv_count` and `srt_count`; update the serialization test.
-- [ ] Add typed `RunSummary` and `SourceCounts` (replaces the `json!` summary), including `skipped_existing` and `source_deleted` counts.
-- [ ] Extend `DirectoryStats` with `mkv_count`, `srt_count`.
-- [ ] Register new types in `backend/src/bin/export_zod.rs` (add `z.lazy` workarounds if needed) and run `pnpm run generate:types`.
+- [x] Add `ConversionMode { Embedded, Loose, Both }`, `CollisionPolicy { Skip, Overwrite, KeepBoth }`, `SourceKind { Embedded, Loose }` to `backend/src/models.rs` (serde camelCase, `specta::Type`).
+- [x] Add `source: SourceKind` to `SubtitleMetadata`.
+- [x] Extend `IpcPayloadData::StartedScanned` with `mkv_count` and `srt_count`; update the serialization test.
+- [x] Add typed `RunSummary` and `SourceCounts` (replaces the `json!` summary), including `skipped_existing` and `source_deleted` counts.
+- [x] Extend `DirectoryStats` with `mkv_count`, `srt_count`.
+- [x] Register new types in `backend/src/bin/export_zod.rs` (add `z.lazy` workarounds if needed) and run `pnpm run generate:types`.
 
 ## Domain 2: Shared conversion engine
 
-- [ ] Make `convert_srt_to_ass` decode input robustly: strip UTF-8 BOM, UTF-16 by BOM, UTF-8 first, `encoding_rs` fallback (Windows-1252); output stays UTF-8. Add `encoding_rs` to `backend/Cargo.toml`.
-- [ ] Escape `{` and `}` in cue text.
-- [ ] Add a cancellation check every N cues (returns `io::ErrorKind::Interrupted`).
-- [ ] Add `write_ass_atomic(input, final_path, tmp_dir, cancel)`: writes `<folder>/.processing_tmp/<stem>.<id>.part`, renames onto the final path, never leaves a final file on failure.
-- [ ] Return a conversion report from the shared engine: cue count, dropped-cue count, and whether the encoding was guessed (the Windows-1252 fallback). Log a warning for a guessed encoding or dropped cues.
-- [ ] Unit tests: encodings, BOM, CRLF, escaping, empty and malformed SRT, cancel mid-write, atomicity.
+- [x] Make `convert_srt_to_ass` decode input robustly: strip UTF-8 BOM, UTF-16 by BOM, UTF-8 first, `encoding_rs` fallback (Windows-1252); output stays UTF-8. Add `encoding_rs` to `backend/Cargo.toml`.
+- [x] Escape `{` and `}` in cue text.
+- [x] Add a cancellation check every N cues (returns `io::ErrorKind::Interrupted`).
+- [x] Add `write_ass_atomic(input, final_path, tmp_dir, cancel)`: writes `<folder>/.processing_tmp/<stem>.<id>.part`, renames onto the final path, never leaves a final file on failure.
+- [x] Return a conversion report from the shared engine: cue count, dropped-cue count, and whether the encoding was guessed (the Windows-1252 fallback). Log a warning for a guessed encoding or dropped cues.
+- [x] Unit tests: encodings, BOM, CRLF, escaping, empty and malformed SRT, cancel mid-write, atomicity.
 
 ## Domain 3: Discovery and collisions
 
-- [ ] In `backend/src/process.rs`, extract `walk_by_extension`; keep `discover_mkv_files`; add `discover_srt_files` and `discover_work(paths, recursive, mode) -> Vec<WorkItem>`.
-- [ ] Ignore `.processing_tmp` directories and `*_extracted.srt`; match `.srt` case-insensitively; de-duplicate by canonical path.
-- [ ] Add run-scoped collision resolver (`Mutex<HashSet<PathBuf>>` reservation) implementing Skip, Overwrite, KeepBoth at execution time.
-- [ ] Add `FileOutcome::ExistingSkipped` and `FileCategory::ExistingSkipped`; update `classify_result` and its tests.
-- [ ] Make Overwrite bypass the MKV history check in `process_one_mkv_file`, so converted MKVs are processed again. Skip and KeepBoth keep using the history. Add a test for each policy.
-- [ ] Tests: discovery rules, concurrent KeepBoth never picks the same name, policy matrix.
+- [x] In `backend/src/process.rs`, extract `walk_by_extension`; keep `discover_mkv_files`; add `discover_srt_files` and `discover_work(paths, recursive, mode) -> Vec<WorkItem>`.
+- [x] Ignore `.processing_tmp` directories and `*_extracted.srt`; match `.srt` case-insensitively; de-duplicate by canonical path.
+- [x] Add run-scoped collision resolver (`Mutex<HashSet<PathBuf>>` reservation) implementing Skip, Overwrite, KeepBoth at execution time.
+- [x] Add `FileOutcome::ExistingSkipped` and `FileCategory::ExistingSkipped`; update `classify_result` and its tests.
+- [x] Make Overwrite bypass the MKV history check in `process_one_mkv_file`, so converted MKVs are processed again. Skip and KeepBoth keep using the history. Add a test for each policy.
+- [x] Tests: discovery rules, concurrent KeepBoth never picks the same name, policy matrix.
 
 ## Domain 4: Loose SRT processing and source deletion
 
-- [ ] Add `process_one_loose_srt(ctx, policy, delete_source)` returning the same tuple as `process_one_mkv_file`.
-- [ ] Derive output as same-stem `.ass`; parse a trailing 2 to 3 letter language tag, otherwise `und`.
-- [ ] Track the `.part` path in `session_output_files` before writing and untrack after rename.
-- [ ] Delete the source `.srt` only after successful rename, a non-zero `.ass`, no cancellation, no guessed encoding and no dropped cues; log a warning on delete failure and keep the result as success.
-- [ ] Zero cues maps to `NoTracks` (source kept, `.part` removed).
-- [ ] Tests: success deletes source; skip, empty, failure, cancel, guessed encoding and dropped cues keep it; locked source file; language tag parsing.
+- [x] Add `process_one_loose_srt(ctx, policy, delete_source)` returning the same tuple as `process_one_mkv_file`.
+- [x] Derive output as same-stem `.ass`; parse a trailing 2 to 3 letter language tag, otherwise `und`.
+- [x] Track the `.part` path in `session_output_files` before writing and untrack after rename.
+- [x] Delete the source `.srt` only after successful rename, a non-zero `.ass`, no cancellation, no guessed encoding and no dropped cues; log a warning on delete failure and keep the result as success.
+- [x] Zero cues maps to `NoTracks` (source kept, `.part` removed).
+- [x] Tests: success deletes source; skip, empty, failure, cancel, guessed encoding and dropped cues keep it; locked source file; language tag parsing.
 
 ## Domain 5: Embedded path migration
 
-- [ ] Switch `process_one_mkv_file` to `write_ass_atomic` with the same collision policy (embedded names unchanged).
-- [ ] Fix the per-folder counter: send `root_directory: None` on per-track `FileProcessed` events and `Some` only on the final per-file event.
-- [ ] Regression tests: embedded output names unchanged, completed tracks survive an abort, 2-track MKV counts once.
+- [x] Switch `process_one_mkv_file` to `write_ass_atomic` with the same collision policy (embedded names unchanged).
+- [x] Fix the per-folder counter: send `root_directory: None` on per-track `FileProcessed` events and `Some` only on the final per-file event.
+- [x] Regression tests: embedded output names unchanged, completed tracks survive an abort, 2-track MKV counts once.
 
 ## Domain 6: Command, counters and cancellation
 
-- [ ] Update `process_mkv_directory` signature: add `mode`, `collision`, `delete_source_srt`; return `RunSummary`; dispatch on `WorkItem.kind`.
-- [ ] Update `get_directory_stats(dir_path, recursive, mode)`.
-- [ ] Maintain counters so found = succeeded + failed + skipped + already-exists + empty (+ not-started on cancel); test the invariant.
-- [ ] Loose-only runs must not depend on sidecars; sidecar lookup failures never fail the run.
-- [ ] Cancellation: signal-only abort (ADR 0004) unchanged; remove empty `.processing_tmp` at the end of every run, normal or cancelled, only when empty (never a wildcard sweep).
-- [ ] `backend/src/lib.rs` `CloseRequested`: bounded wait for in-flight work, then delete tracked files, retry once; no wildcard sweep.
-- [ ] Test: after a normal run and after a cancelled run, no empty `.processing_tmp` directory is left in any queued folder.
+- [x] Update `process_mkv_directory` signature: add `mode`, `collision`, `delete_source_srt`; return `RunSummary`; dispatch on `WorkItem.kind`.
+- [x] Update `get_directory_stats(dir_path, recursive, mode)`.
+- [x] Maintain counters so found = succeeded + failed + skipped + already-exists + empty (+ not-started on cancel); test the invariant.
+- [x] Loose-only runs must not depend on sidecars; sidecar lookup failures never fail the run.
+- [x] Cancellation: signal-only abort (ADR 0004) unchanged; remove empty `.processing_tmp` at the end of every run, normal or cancelled, only when empty (never a wildcard sweep).
+- [x] `backend/src/lib.rs` `CloseRequested`: bounded wait for in-flight work, then delete tracked files, retry once; no wildcard sweep.
+- [x] Test: after a normal run and after a cancelled run, no empty `.processing_tmp` directory is left in any queued folder.
 
 ## Domain 7: Frontend state and types
 
-- [ ] `frontend/src/lib/types.ts`: add `conversion_mode`, `collision_policy`, `delete_source_srt` to `AppConfig` and `DEFAULT_CONFIG`; replace `FinishedDataSchema` with the generated `RunSummary` schema.
-- [ ] `frontend/src/lib/stores/config.svelte.ts`: add the three keys to the persisted list in `initConfigWatcher`.
-- [ ] `frontend/src/lib/stores/pipeline.svelte.ts`: add `mkvFound`, `srtFound`, `filesSkippedExisting`, per-source counts; fix `handleFileProcessed` to count a folder file once; update reset and finish handlers.
-- [ ] `frontend/src/lib/constants.ts`: add `UI_STRINGS` for mode labels and descriptions.
-- [ ] Extract `getLogClass` into `frontend/src/lib/utils/logClassifier.ts` with tests.
+- [x] `frontend/src/lib/types.ts`: add `conversion_mode`, `collision_policy`, `delete_source_srt` to `AppConfig` and `DEFAULT_CONFIG`; replace `FinishedDataSchema` with the generated `RunSummary` schema.
+- [x] `frontend/src/lib/stores/config.svelte.ts`: add the three keys to the persisted list in `initConfigWatcher`.
+- [x] `frontend/src/lib/stores/pipeline.svelte.ts`: add `mkvFound`, `srtFound`, `filesSkippedExisting`, per-source counts; fix `handleFileProcessed` to count a folder file once; update reset and finish handlers.
+- [x] `frontend/src/lib/constants.ts`: add `UI_STRINGS` for mode labels and descriptions.
+- [x] Extract `getLogClass` into `frontend/src/lib/utils/logClassifier.ts` with tests.
 
 ## Domain 8: Frontend components and layout
 
-- [ ] New `ConversionPanel.svelte`: Embedded / Loose / Both selection cards with live counts, shared "Include subfolders" toggle, collision segmented control, delete-source toggle (disabled or hidden when Embedded is selected, since it only applies to loose .srt files), read-only ASS style chip.
-- [ ] `routes/+page.svelte`: two-column (800px) and three-column (1400px) workspace shell; sticky Start / Stop in the left column; pass the new options to `invoke`; update Start label and success toast.
-- [ ] `DirectoryQueue.svelte`: key stats cache by folder, recursive flag and mode; show `N MKV · M SRT` badge.
-- [ ] `MetricsPanel.svelte`: always mounted (idle, active, last run); add "Already exists" and per-source counts; relabel "Subtitles converted".
-- [ ] `TerminalLog.svelte`: use `logClassifier`; add FFmpeg / FFprobe version chips.
-- [ ] `routes/settings/+page.svelte`: default mode, default collision policy, delete-source default.
-- [ ] Start button tooltip: say when source `.srt` files will be permanently deleted. Show it only in Loose or Both mode with the toggle on.
-- [ ] Accessibility: radiogroup keyboard support, `aria-live` on metrics, reduced-motion guard.
+- [x] New `ConversionPanel.svelte`: Embedded / Loose / Both selection cards with live counts, shared "Include subfolders" toggle, collision segmented control, delete-source toggle (disabled or hidden when Embedded is selected, since it only applies to loose .srt files), read-only ASS style chip.
+- [x] `routes/+page.svelte`: two-column (800px) and three-column (1400px) workspace shell; sticky Start / Stop in the left column; pass the new options to `invoke`; update Start label and success toast.
+- [x] `DirectoryQueue.svelte`: key stats cache by folder, recursive flag and mode; show `N MKV · M SRT` badge.
+- [x] `MetricsPanel.svelte`: always mounted (idle, active, last run); add "Already exists" and per-source counts; relabel "Subtitles converted".
+- [x] `TerminalLog.svelte`: use `logClassifier`; add FFmpeg / FFprobe version chips.
+- [x] `routes/settings/+page.svelte`: default mode, default collision policy, delete-source default.
+- [x] Start button tooltip: say when source `.srt` files will be permanently deleted. Show it only in Loose or Both mode with the toggle on.
+- [x] Accessibility: radiogroup keyboard support, `aria-live` on metrics, reduced-motion guard.
 
 ## Domain 9: Styling
 
-- [ ] `frontend/src/styles/_variables.scss`: add `--bg-canvas` alias, card radius and shadow, divider, success and warning tokens. Keep indigo `--accent-color`. Map the reference's card colour to `--bg-panel`, not `--bg-surface`.
-- [ ] `frontend/src/styles/app.scss`: workspace shell classes, breakpoints, themed scrollbars, shared transitions.
-- [ ] Verify dark and light themes at 800px, 1400px and wider.
+- [x] `frontend/src/styles/_variables.scss`: add `--bg-canvas` alias, card radius and shadow, divider, success and warning tokens. Keep indigo `--accent-color`. Map the reference's card colour to `--bg-panel`, not `--bg-surface`.
+- [x] `frontend/src/styles/app.scss`: workspace shell classes, breakpoints, themed scrollbars, shared transitions.
+- [x] Verify dark and light themes at 800px, 1400px and wider.
 
 ## Domain 10: Tests and verification
 
-- [ ] Vitest: `ConversionPanel`, pipeline and config stores, `MetricsPanel` states, `logClassifier`, `page.test.ts` wiring.
-- [ ] Run `cargo test`, `cargo clippy`, `pnpm lint`, `pnpm check`, `pnpm test:unit`, and confirm `generate:types` produces no diff.
-- [ ] Manual matrix from the plan (10 scenarios), with expected results updated for source deletion and for Overwrite ignoring the history, plus: loose run deletes sources only for successful files; skip, empty and cancelled files keep theirs.
+- [x] Vitest: `ConversionPanel`, pipeline and config stores, `MetricsPanel` states, `logClassifier`, `page.test.ts` wiring.
+- [x] Run `cargo test`, `cargo clippy`, `pnpm lint`, `pnpm check`, `pnpm test:unit`, and confirm `generate:types` produces no diff.
+- [x] Manual matrix from the plan (10 scenarios), with expected results updated for source deletion and for Overwrite ignoring the history, plus: loose run deletes sources only for successful files; skip, empty and cancelled files keep theirs. **Result:** 10 scenarios run end to end with the real FFmpeg 9.1 and the real command (mock app, throwaway fixtures, since deleted): embedded, loose, both, skip, overwrite (ignores history), keep both, delete on/off, bad encoding and dropped cue keep the source, empty file keeps the source, cancel mid-run, plus a loose-only run with no sidecars present. Layout checked in dark and light at 700, 1000, 1500 and 1900 px using a mocked Tauri bridge. Not run: the packaged Tauri window itself.
 
 ## Domain 11: Documentation
 
-- [ ] Update `frontend/src/routes/guide/+page.svelte`, `README.md`, `CHANGELOG.md`, `TESTING.md`, `docs/architecture.md`, `docs/KNOWLEDGE_GRAPH.md`.
-- [ ] Add `docs/adr/0011-loose-srt-conversion.md` covering mode design, collision policy, atomic writes and source deletion.
+- [x] Update `frontend/src/routes/guide/+page.svelte`, `README.md`, `CHANGELOG.md`, `TESTING.md`, `docs/architecture.md`, `docs/KNOWLEDGE_GRAPH.md`.
+- [x] Add `docs/adr/0011-loose-srt-conversion.md` covering mode design, collision policy, atomic writes and source deletion.
+- [x] GPL licence wording (Phase A follow-up): About modal, README, CHANGELOG and any licence notice say FFmpeg is GPL on Windows, Linux and macOS. Keep this in its own commit so it can move to the Phase A branch.
+
+## Domain 11b: Cue text safety and Phase A copy (approved 2026-12-25)
+
+- [x] Keep valid ASS override blocks such as `{\an8}`, escape only stray braces, decode HTML entities, strip invisible and control characters, test each case, and check a render with the bundled FFmpeg
+- [ ] Copy a60965a and bf18848 onto `worktree-phase-a-upgrades`, verify clippy and tests there, and verify this branch still sits on top of it
+
+## Domain 11c: Log heading layout (approved 2026-12-25)
+
+- [x] Fix wrapping and clipping of the log heading, version chips and Save/Copy buttons; check at 800, 1000, 1400, 1500 and 1900 px; capture real-app screenshots
 
 ## Domain 12: Cleanup (required)
 
-- [ ] Delete dummy MKV and SRT fixtures created for manual testing.
-- [ ] Delete any temporary scripts, piped output logs and scratch files created during the work.
-- [ ] Confirm no `.processing_tmp` directories or `.part` files remain in any test folder.
-- [ ] Confirm `git status` shows only intended changes.
+- [x] Delete dummy MKV and SRT fixtures created for manual testing.
+- [x] Delete any temporary scripts, piped output logs and scratch files created during the work.
+- [x] Confirm no `.processing_tmp` directories or `.part` files remain in any test folder.
+- [x] Confirm `git status` shows only intended changes.
 
 ## Execution notes
 

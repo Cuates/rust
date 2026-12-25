@@ -1,8 +1,11 @@
 pub mod commands;
 pub mod error;
 pub mod history;
+pub mod loose;
 pub mod models;
 pub mod process;
+pub mod subtitle;
+pub mod work;
 
 use crate::models::AppState;
 use tauri::{Emitter, Manager};
@@ -53,24 +56,34 @@ pub fn app_builder<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Buil
 
                 let window_clone = window.clone();
                 tauri::async_runtime::spawn(async move {
-                    // Signal cancellation.
+                    // Signal cancellation and stop any running children.
                     if let Some(state) = window_clone.try_state::<AppState>() {
                         let mut session = state.process.lock().await;
                         session.cancel.cancel();
-                        // Kill any running children.
                         for (_, child) in session.children.drain() {
                             let _ = child.kill();
                         }
-                        // Clean up session files.
-                        for path in session.session_output_files.drain(..) {
-                            if path.exists() {
-                                let _ = std::fs::remove_file(&path);
-                            }
-                        }
                     }
 
-                    // Short async sleep — does NOT block the event thread.
-                    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+                    // Bounded wait (does NOT block the event thread): in-flight workers see the
+                    // cancellation and drop their own temporary files.
+                    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+
+                    // Delete what the session still tracks, then once more for anything a
+                    // late worker registered in the meantime. Only tracked paths are touched.
+                    for _ in 0..2 {
+                        if let Some(state) = window_clone.try_state::<AppState>() {
+                            let mut session = state.process.lock().await;
+                            for path in session.session_output_files.drain(..) {
+                                if path.exists() {
+                                    let _ = std::fs::remove_file(&path);
+                                }
+                            }
+                            commands::remove_empty_tmp_dirs(&session.tmp_dirs);
+                        }
+                        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+                    }
+
                     let _ = window_clone.destroy();
                 });
             }

@@ -19,7 +19,7 @@ sequenceDiagram
     participant FFmpeg as FFmpeg Sidecar
 
     User->>Frontend: Select Directory & Start
-    Frontend->>Backend: invoke("process_mkv_directory")
+    Frontend->>Backend: invoke("process_mkv_directory")<br/>(mode, collision policy, delete-source flag)
     
     %% Idempotent Checks
     Backend->>SQLite: Query previously converted files
@@ -31,7 +31,8 @@ sequenceDiagram
     FFprobe-->>Backend: Return Track Maps (default_flag, forced_flag)
     Backend->>FFmpeg: Spawn Async Subprocesses<br/>(Tokio JoinSet - Max 3 Concurrent)
     FFmpeg-->>Backend: Extract raw SRT streams
-    Backend->>Backend: Transcode SRT to styled ASS
+    Backend->>Backend: Transcode SRT to styled ASS<br/>(temp file in .processing_tmp, then rename)
+    Note over Backend: Loose .srt files skip FFprobe/FFmpeg and use<br/>the same engine; the source is deleted only after<br/>a verified, lossless conversion
     
     %% Completion
     Backend->>SQLite: Log successful conversions
