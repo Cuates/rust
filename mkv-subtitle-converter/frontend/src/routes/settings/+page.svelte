@@ -1,4 +1,8 @@
 <script lang="ts">
+  import Monitor from '@lucide/svelte/icons/monitor';
+  import Sun from '@lucide/svelte/icons/sun';
+  import Moon from '@lucide/svelte/icons/moon';
+  import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import { config, resetConfigToDefaults, isConfigDefault } from '#lib/stores/config.svelte.ts';
   import { isConflict } from '#lib/stores/shortcuts.svelte.ts';
   import { toast } from '#lib/stores/toast.svelte.ts';
@@ -118,18 +122,7 @@
   <div class="header">
     <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
     <a href="/" class="back-link">
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      >
-        <line x1="19" y1="12" x2="5" y2="12"></line>
-        <polyline points="12 19 5 12 12 5"></polyline>
-      </svg>
+      <ArrowLeft />
       Back to Home
     </a>
     <h1>Settings</h1>
@@ -141,17 +134,17 @@
       <div class="theme-selector">
         <label class="theme-option" class:active={config.theme === 'system'}>
           <input type="radio" name="theme" value="system" bind:group={config.theme} />
-          <span class="icon">💻</span>
+          <span class="icon"><Monitor size={24} /></span>
           <span class="label">System</span>
         </label>
         <label class="theme-option" class:active={config.theme === 'light'}>
           <input type="radio" name="theme" value="light" bind:group={config.theme} />
-          <span class="icon">☀️</span>
+          <span class="icon"><Sun size={24} /></span>
           <span class="label">Light</span>
         </label>
         <label class="theme-option" class:active={config.theme === 'dark'}>
           <input type="radio" name="theme" value="dark" bind:group={config.theme} />
-          <span class="icon">🌙</span>
+          <span class="icon"><Moon size={24} /></span>
           <span class="label">Dark</span>
         </label>
       </div>
@@ -411,7 +404,7 @@
     transition: color 0.15s;
     width: fit-content;
 
-    svg {
+    :global(svg) {
       width: 16px;
       height: 16px;
     }
@@ -474,6 +467,7 @@
     }
 
     .icon {
+      display: inline-flex;
       font-size: 1.5rem;
       line-height: 1;
     }

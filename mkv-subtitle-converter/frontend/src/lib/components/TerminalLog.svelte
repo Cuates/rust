@@ -1,4 +1,7 @@
 <script lang="ts">
+  import Check from '@lucide/svelte/icons/check';
+  import Copy from '@lucide/svelte/icons/copy';
+  import Save from '@lucide/svelte/icons/save';
   import { tick, untrack } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
   import { save } from '@tauri-apps/plugin-dialog';
@@ -8,6 +11,7 @@
     CMD_CHECK_SESSION_LOG,
     CMD_SAVE_LOG_FILE
   } from '#lib/constants.ts';
+  import LogLineView from './LogLineView.svelte';
   import { getLogClass } from '#lib/utils/logClassifier.ts';
   import { shortToolVersion } from '#lib/utils/version.ts';
   import { appState } from '#lib/stores/config.svelte.ts';
@@ -148,34 +152,9 @@
           data-tooltip={savedStatus ? 'Saved!' : 'Export logs'}
         >
           {#if savedStatus}
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              class="icon"
-            >
-              <polyline points="20 6 9 17 4 12"></polyline>
-            </svg>
+            <Check class="icon" strokeWidth={2.5} />
           {:else}
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              class="icon"
-            >
-              <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"
-              ></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline
-                points="7 3 7 8 15 8"
-              ></polyline>
-            </svg>
+            <Save class="icon" />
           {/if}
         </button>
         <button
@@ -186,33 +165,9 @@
           data-tooltip={copiedStatus ? 'Copied!' : 'Copy logs'}
         >
           {#if copiedStatus}
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              class="icon"
-            >
-              <polyline points="20 6 9 17 4 12"></polyline>
-            </svg>
+            <Check class="icon" strokeWidth={2.5} />
           {:else}
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              class="icon"
-            >
-              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path
-                d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"
-              ></path>
-            </svg>
+            <Copy class="icon" />
           {/if}
         </button>
       </div>
@@ -230,7 +185,7 @@
       <span class="log-placeholder">Output will appear here once processing starts…</span>
     {:else}
       {#each logs as line, i (i)}
-        <div class="log-line {getLogClass(line)}">{line}</div>
+        <div class="log-line {getLogClass(line)}"><LogLineView {line} /></div>
       {/each}
     {/if}
   </div>
@@ -322,7 +277,7 @@
       justify-content: center;
       transition: all 0.15s;
 
-      .icon {
+      :global(.icon) {
         width: 16px;
         height: 16px;
       }
@@ -382,17 +337,17 @@
     color: var(--danger-color, #f87171);
   }
   .log-warn {
-    color: #eab308;
+    color: var(--warning-color, #eab308);
   }
   .log-success {
-    color: #4ade80;
+    color: var(--success-color, #4ade80);
   }
   .log-header {
     color: var(--text-primary);
     font-weight: 500;
   }
   .log-info {
-    color: #60a5fa;
+    color: var(--info-color, #60a5fa);
   }
 
   .scroll-buttons {
