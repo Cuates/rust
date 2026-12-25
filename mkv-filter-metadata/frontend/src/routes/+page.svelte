@@ -1,4 +1,9 @@
 <script lang="ts">
+  import CircleQuestionMark from '@lucide/svelte/icons/circle-question-mark';
+  import CircleX from '@lucide/svelte/icons/circle-x';
+  import Info from '@lucide/svelte/icons/info';
+  import Settings from '@lucide/svelte/icons/settings';
+  import Terminal from '@lucide/svelte/icons/terminal';
   import { invoke } from '@tauri-apps/api/core';
   import { listen } from '@tauri-apps/api/event';
   import { getCurrentWindow } from '@tauri-apps/api/window';
@@ -613,20 +618,7 @@
         title="Command palette (Ctrl+K)"
         onclick={() => (paletteState.isOpen = true)}
       >
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-          width="16"
-          height="16"
-          stroke="currentColor"
-          stroke-width="2"
-          fill="none"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <polyline points="4 17 10 11 4 5"></polyline>
-          <line x1="12" y1="19" x2="20" y2="19"></line>
-        </svg>
+        <Terminal size={16} />
       </button>
       <a
         class="theme-toggle-icon-btn"
@@ -635,50 +627,24 @@
         title="How To Use Guide"
         style="text-decoration: none; display: flex;"
       >
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-          width="18"
-          height="18"
-          stroke="currentColor"
-          stroke-width="2"
-          fill="none"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <circle cx="12" cy="12" r="10"></circle>
-          <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
-          <line x1="12" y1="17" x2="12.01" y2="17"></line>
-        </svg>
+        <CircleQuestionMark size={18} />
       </a>
       <a
         class="theme-toggle-icon-btn"
         href="/settings"
         aria-label="Settings"
         title="Settings"
-        style="text-decoration: none;">⚙️</a
+        style="text-decoration: none;"
       >
+        <Settings size={18} />
+      </a>
       <button
         class="theme-toggle-icon-btn"
         onclick={() => (showAboutModal = true)}
         aria-label="About Application"
         title="About Application"
       >
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-          width="18"
-          height="18"
-          stroke="currentColor"
-          stroke-width="2"
-          fill="none"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <circle cx="12" cy="12" r="10"></circle>
-          <line x1="12" y1="16" x2="12" y2="12"></line>
-          <line x1="12" y1="8" x2="12.01" y2="8"></line>
-        </svg>
+        <Info size={18} />
       </button>
     </div>
   </header>
@@ -705,21 +671,7 @@
                 {#if pipeline.isAborting}
                   <span>Aborting...</span>
                 {:else}
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="16"
-                    height="16"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
-                    <circle cx="12" cy="12" r="10"></circle>
-                    <line x1="15" y1="9" x2="9" y2="15"></line>
-                    <line x1="9" y1="9" x2="15" y2="15"></line>
-                  </svg>
+                  <CircleX size={16} />
                   <span>Stop Execution ({shortcuts.abortPipeline})</span>
                 {/if}
               </button>
@@ -829,11 +781,13 @@
     display: flex;
     justify-content: center;
     align-items: center;
+    gap: 0.4rem;
     background-color: var(--accent-color);
     color: white;
     border: none;
     padding: 0.5rem 1.5rem;
-    border-radius: 6px;
+    border-radius: 12px;
+    padding-block: 0.65rem;
     font-size: 0.85rem;
     font-weight: 700;
     cursor: pointer;
@@ -853,11 +807,13 @@
     display: flex;
     justify-content: center;
     align-items: center;
+    gap: 0.4rem;
     background-color: var(--danger-color);
     color: white;
     border: none;
     padding: 0.5rem 1.25rem;
-    border-radius: 6px;
+    border-radius: 12px;
+    padding-block: 0.65rem;
     font-size: 0.85rem;
     font-weight: 700;
     cursor: pointer;

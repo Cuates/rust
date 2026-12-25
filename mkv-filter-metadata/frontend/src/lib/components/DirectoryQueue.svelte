@@ -1,4 +1,10 @@
 <script lang="ts">
+  import Check from '@lucide/svelte/icons/check';
+  import Folder from '@lucide/svelte/icons/folder';
+  import SkipForward from '@lucide/svelte/icons/skip-forward';
+  import Trash from '@lucide/svelte/icons/trash';
+  import TriangleExclamationPoint from '@lucide/svelte/icons/triangle-exclamation-point';
+  import X from '@lucide/svelte/icons/x';
   import { open as openDialog } from '@tauri-apps/plugin-dialog';
   import { invoke } from '@tauri-apps/api/core';
   import { join } from '@tauri-apps/api/path';
@@ -379,11 +385,11 @@
 
 <div class="row queue-header-row">
   <div class="queue-header">
-    <label for="queue-box" title="Target Processing Queue ({config.input_directories.length})"
-      >Target Processing Queue <span class="queue-count-pill"
-        >{config.input_directories.length}</span
-      ></label
-    >
+    <label for="queue-box" title="Target Processing Queue ({config.input_directories.length})">
+      Target Processing Queue <span class="queue-count-pill">
+        {config.input_directories.length}
+      </span>
+    </label>
     <div class="queue-header-actions">
       {#if config.input_directories.length > 0}
         <button
@@ -393,25 +399,7 @@
           title="Clear entire queue"
           aria-label="Clear entire processing queue"
         >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.5"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            ><polyline points="3 6 5 6 21 6"></polyline><path
-              d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"
-            ></path><line x1="10" y1="11" x2="10" y2="17"></line><line
-              x1="14"
-              y1="11"
-              x2="14"
-              y2="17"
-            ></line></svg
-          >
+          <Trash size={14} />
         </button>
       {/if}
       <button
@@ -465,91 +453,29 @@
             <div class="queue-path-wrapper">
               {#if pipeline.directoryStatuses[dir] === 'processing'}
                 <div class="status-indicator processing" title="Processing...">
-                  <svg class="spinner" viewBox="0 0 50 50"
-                    ><circle class="path" cx="25" cy="25" r="20" fill="none" stroke-width="5"
-                    ></circle></svg
-                  >
+                  <svg class="spinner" viewBox="0 0 50 50">
+                    <circle class="path" cx="25" cy="25" r="20" fill="none" stroke-width="5"
+                    ></circle>
+                  </svg>
                 </div>
               {:else if pipeline.directoryStatuses[dir] === 'done'}
                 {#if pipeline.directoryErrors[dir]}
                   <div class="status-indicator warning" title="Finished with warnings or errors">
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="20"
-                      height="20"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2.5"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      ><path
-                        d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"
-                      ></path><line x1="12" y1="9" x2="12" y2="13"></line><line
-                        x1="12"
-                        y1="17"
-                        x2="12.01"
-                        y2="17"
-                      ></line></svg
-                    >
+                    <TriangleExclamationPoint size={20} />
                   </div>
                 {:else}
                   <div class="status-indicator done" title="Finished successfully">
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="20"
-                      height="20"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="3"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg
-                    >
+                    <Check size={20} />
                   </div>
                 {/if}
               {:else if pipeline.directoryStatuses[dir] === 'skipped'}
                 {#if pipeline.directoryStats[dir] && !pipeline.directoryStats[dir].exists}
                   <div class="status-indicator skipped" title="Skipped (Directory does not exist)">
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="20"
-                      height="20"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      ><path
-                        d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"
-                      ></path><line x1="12" y1="9" x2="12" y2="13"></line><line
-                        x1="12"
-                        y1="17"
-                        x2="12.01"
-                        y2="17"
-                      ></line></svg
-                    >
+                    <TriangleExclamationPoint size={20} />
                   </div>
                 {:else}
                   <div class="status-indicator skipped" title="Skipped (Directory is empty)">
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="20"
-                      height="20"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      ><polygon points="5 4 15 12 5 20 5 4"></polygon><line
-                        x1="19"
-                        y1="5"
-                        x2="19"
-                        y2="19"
-                      ></line></svg
-                    >
+                    <SkipForward size={20} />
                   </div>
                 {/if}
               {/if}
@@ -563,21 +489,7 @@
                   aria-label="Open processed files folder"
                   title="Open processed files folder"
                 >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
-                    <path
-                      d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"
-                    ></path>
-                  </svg>
+                  <Folder size={14} />
                 </button>
               {/if}
               <button
@@ -587,19 +499,7 @@
                 aria-label="Remove item from path processing queue"
                 title="Remove directory from processing queue"
               >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2.5"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  ><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"
-                  ></line></svg
-                >
+                <X size={14} />
               </button>
             </div>
           </div>
@@ -613,10 +513,10 @@
                       /* v8 ignore start */ return cachedDirectoryStats[dir]; /* v8 ignore stop */
                     }}
                   >
-                    <span class="pill-text"
-                      >{pipeline.completedFilesPerDir[dir] || 0} / {cachedDirectoryStats[dir]
-                        .file_count}{UI_STRINGS.PILL_FILES_SUFFIX}</span
-                    >
+                    <span class="pill-text">
+                      {pipeline.completedFilesPerDir[dir] || 0} / {cachedDirectoryStats[dir]
+                        .file_count}{UI_STRINGS.PILL_FILES_SUFFIX}
+                    </span>
                   </div>
                 {:else}
                   <div
@@ -625,15 +525,15 @@
                       /* v8 ignore start */ return cachedDirectoryStats[dir]; /* v8 ignore stop */
                     }}
                   >
-                    <span class="pill-text"
-                      >{cachedDirectoryStats[dir].file_count}{UI_STRINGS.PILL_FILES_SUFFIX}</span
-                    >
+                    <span class="pill-text">
+                      {cachedDirectoryStats[dir].file_count}{UI_STRINGS.PILL_FILES_SUFFIX}
+                    </span>
                   </div>
                 {/if}
                 <div class="queue-pill">
-                  <span class="pill-text"
-                    >{formatBytes(cachedDirectoryStats[dir].total_size_bytes)}</span
-                  >
+                  <span class="pill-text">
+                    {formatBytes(cachedDirectoryStats[dir].total_size_bytes)}
+                  </span>
                 </div>
                 {#if cachedDirectoryStats[dir].history_skipped_count > 0 && !['processing', 'done', 'error', 'warning'].includes(pipeline.directoryStatuses[dir] || 'pending')}
                   <div class="queue-pill queue-pill-skipped">
@@ -704,7 +604,7 @@
     color: var(--accent-color);
     border: 1px solid var(--accent-color);
     padding: 0.25rem 0.4rem;
-    border-radius: 4px;
+    border-radius: 8px;
     font-size: 0.8rem;
     font-weight: 600;
     cursor: pointer;
@@ -734,7 +634,7 @@
     color: var(--text-secondary);
     border: 1px solid var(--border-color);
     padding: 0.25rem 0.4rem;
-    border-radius: 4px;
+    border-radius: 8px;
     cursor: pointer;
     transition:
       background-color 0.15s ease,
@@ -759,7 +659,7 @@
   .queue-container {
     background-color: var(--bg-canvas);
     border: 1px solid var(--border-color);
-    border-radius: 6px;
+    border-radius: 10px;
     flex: 1;
     min-height: 164px;
     max-height: 35vh; /* Tier 1 constraint */
@@ -804,7 +704,7 @@
     gap: 0.35rem;
     background-color: var(--bg-surface);
     padding: 0.35rem 0.6rem;
-    border-radius: 4px;
+    border-radius: 8px;
     border: 1px solid var(--border-color);
     transition:
       background-color 0.2s ease,
@@ -925,7 +825,7 @@
       z-index: 9999;
       background-color: #1a1a1a;
       border: 1px solid #333;
-      border-radius: 6px;
+      border-radius: 10px;
       padding: 0.5rem;
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
       opacity: 0;
@@ -1067,7 +967,7 @@
     align-items: center;
     justify-content: center;
     padding: 0.2rem;
-    border-radius: 4px;
+    border-radius: 8px;
     transition:
       background-color 0.2s ease,
       border-color 0.2s ease,

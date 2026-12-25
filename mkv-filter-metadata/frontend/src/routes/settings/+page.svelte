@@ -258,9 +258,9 @@
       <div class="shortcut-row">
         <div style="width: 200px; display: flex; flex-direction: column;">
           <span>Target Drive Type:</span>
-          <span style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 2px;"
-            >(Clamps max concurrency on HDDs)</span
-          >
+          <span style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 2px;">
+            (Clamps max concurrency on HDDs)
+          </span>
         </div>
         <div style="display: flex; align-items: center; justify-content: flex-end; flex: 1;">
           <div class="segmented-control" style="width: 100%; max-width: 300px;">
@@ -298,9 +298,9 @@
       <div class="shortcut-row">
         <div style="width: 200px; display: flex; flex-direction: column;">
           <span>Re-encode Concurrency:</span>
-          <span style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 2px;"
-            >(Recommended: 1-2 CPU, 2-4 GPU)</span
-          >
+          <span style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 2px;">
+            (Recommended: 1-2 CPU, 2-4 GPU)
+          </span>
         </div>
         <div style="display: flex; align-items: center; gap: 1rem; flex: 1;">
           <input
@@ -326,9 +326,9 @@
       <div class="shortcut-row" style="border-bottom: none; padding-bottom: 0;">
         <div style="width: 200px; display: flex; flex-direction: column;">
           <span>Remux Concurrency:</span>
-          <span style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 2px;"
-            >(Recommended: 1-2 HDD/SSD)</span
-          >
+          <span style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 2px;">
+            (Recommended: 1-2 HDD/SSD)
+          </span>
         </div>
         <div style="display: flex; align-items: center; gap: 1rem; flex: 1;">
           <input
@@ -617,7 +617,7 @@
     border: 1px solid var(--border-color);
     color: var(--text-primary);
     padding: 0.5rem 1rem;
-    border-radius: 4px;
+    border-radius: 8px;
     font-size: 0.9rem;
     font-family: monospace;
     cursor: pointer;
@@ -634,7 +634,7 @@
     border: 1px solid var(--accent-color);
     color: var(--text-primary);
     padding: 0.5rem 1rem;
-    border-radius: 4px;
+    border-radius: 8px;
     font-size: 0.9rem;
     min-width: 120px;
     text-align: center;
@@ -663,7 +663,7 @@
     color: white;
     border: none;
     padding: 0.5rem 1.5rem;
-    border-radius: 4px;
+    border-radius: 8px;
     font-size: 0.95rem;
     font-weight: 500;
     cursor: pointer;
@@ -683,7 +683,7 @@
     display: flex;
     background-color: var(--bg-body);
     border: 1px solid var(--border-color);
-    border-radius: 8px;
+    border-radius: 12px;
     padding: 0.25rem;
     gap: 0.25rem;
 
@@ -701,7 +701,7 @@
       span {
         display: block;
         padding: 0.5rem;
-        border-radius: 6px;
+        border-radius: 10px;
         font-size: 0.9rem;
         font-weight: 500;
         color: var(--text-secondary);
@@ -730,7 +730,7 @@
     border: 1px solid var(--border-color);
     color: var(--text-primary);
     padding: 0.5rem 0.75rem;
-    border-radius: 4px;
+    border-radius: 8px;
     font-size: 0.9rem;
     outline: none;
     transition: border-color 0.15s;
@@ -745,7 +745,7 @@
     color: white;
     border: none;
     padding: 0.5rem 1rem;
-    border-radius: 4px;
+    border-radius: 8px;
     font-size: 0.9rem;
     font-weight: 600;
     cursor: pointer;
@@ -784,7 +784,7 @@
     gap: 0.5rem;
     padding: 0.45rem 0.75rem;
     border: 1px solid var(--border-color);
-    border-radius: 6px;
+    border-radius: 10px;
     background-color: var(--bg-body);
   }
 
@@ -809,7 +809,7 @@
     color: var(--accent-color);
     border: 1px solid var(--accent-color);
     padding: 0.25rem 0.6rem;
-    border-radius: 4px;
+    border-radius: 8px;
     font-size: 0.82rem;
     font-weight: 600;
     cursor: pointer;
@@ -830,7 +830,7 @@
     color: var(--danger-color);
     border: 1px solid transparent;
     padding: 0.25rem 0.6rem;
-    border-radius: 4px;
+    border-radius: 8px;
     font-size: 0.82rem;
     cursor: pointer;
     transition: all 0.15s;

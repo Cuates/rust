@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Trash from '@lucide/svelte/icons/trash';
+  import X from '@lucide/svelte/icons/x';
 </script>
 
 <svelte:head>
@@ -41,44 +43,16 @@
           by clicking the red
           <span
             style="display: inline-flex; align-items: center; vertical-align: middle; padding: 0 0.15rem;"
-            ><svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="var(--error-color, red)"
-              stroke-width="2.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              ><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"
-              ></line></svg
-            ></span
           >
+            <X size={14} />
+          </span>
           icon next to them. Or, you can clear the entire queue at once by clicking the
           <span
             style="display: inline-flex; align-items: center; vertical-align: middle; padding: 0 0.15rem;"
-            ><svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              ><polyline points="3 6 5 6 21 6"></polyline><path
-                d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"
-              ></path><line x1="10" y1="11" x2="10" y2="17"></line><line
-                x1="14"
-                y1="11"
-                x2="14"
-                y2="17"
-              ></line></svg
-            ></span
-          > <span class="highlight">"Clear Entire Queue"</span> icon at the top of the queue list. When
-          files are skipped due to existing history, the interactive state pills will visually update
+          >
+            <Trash size={14} />
+          </span> <span class="highlight">"Clear Entire Queue"</span> icon at the top of the queue list.
+          When files are skipped due to existing history, the interactive state pills will visually update
           to reflect this. Triggering a "Clear History" resets these interactive pills, making them active
           for re-processing. Additionally, if you intentionally abort or stop the processing queue mid-way
           through, any un-processed interactive pills will immediately halt and visually reflect their
@@ -97,8 +71,8 @@
           <span class="highlight">System</span>, <span class="highlight">Light</span>, or
           <span class="highlight">Dark</span>
           mode in the
-          <a href="/settings" class="guide-link">Settings (⚙️)</a> page. By default, it actively follows
-          your operating system's theme.
+          <a href="/settings" class="guide-link">Settings (⚙️)</a> page. By default, the app opens in
+          Dark mode; choose System to follow your operating system's theme.
         </li>
       </ul>
     </div>
@@ -121,9 +95,9 @@
           <strong>Command Palette</strong>.
         </li>
         <li>
-          Type a command (like "Settings", "Guide", or "Clear History") and hit <strong
-            >Enter</strong
-          > to instantly execute it.
+          Type a command (like "Settings", "Guide", or "Clear History") and hit <strong>
+            Enter
+          </strong> to instantly execute it.
         </li>
         <li>
           You can configure custom keyboard shortcuts for starting or aborting the processing queue.
@@ -203,9 +177,9 @@
 
       <h3 style="margin-top: 1.5rem;">Target Drive Type (SSD vs HDD)</h3>
       <p style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.5;">
-        You can configure the physical drive type where your files are being saved using the <strong
-          >SSD / NVMe ⚡</strong
-        >
+        You can configure the physical drive type where your files are being saved using the <strong>
+          SSD / NVMe ⚡
+        </strong>
         or <strong>HDD 💽</strong> toggle in the
         <a href="/settings" class="guide-link">Settings (⚙️)</a>. To prevent physical hardware
         thrashing and IO bottlenecks, the application will automatically snap and clamp
@@ -235,22 +209,24 @@
         a <span
           class="log-warning"
           style="display:inline; margin:0; font-weight:600; color:var(--warning-color);"
-          >Yellow Toast</span
         >
+          Yellow Toast
+        </span>
         indicating that the system is congested. During this state, the visual queue and terminal will
         appear paused, holding new items in a waiting state until it is safe to proceed. Once system resources
         have recovered to acceptable levels, you will receive a
         <span
           class="log-success"
           style="display:inline; margin:0; font-weight:600; color:var(--success-color);"
-          >Green Toast</span
         >
+          Green Toast
+        </span>
         confirming that the pipeline has resumed.
-        <em
-          >Note: When a batch begins, the System Guard employs a brief 1.5-second grace period to
+        <em>
+          Note: When a batch begins, the System Guard employs a brief 1.5-second grace period to
           allow the application's underlying async workers to initialize. This eliminates
-          false-positive congestion warnings caused by normal application spin-up spikes.</em
-        >
+          false-positive congestion warnings caused by normal application spin-up spikes.
+        </em>
       </p>
     </div>
 
@@ -300,9 +276,9 @@
         style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.5; margin-bottom: 1.5rem;"
       >
         During a batch run, the global metrics panel tracks your overall progress. It displays the
-        active files being processed, the number of files completed, and explicitly shows the <strong
-          >total size</strong
-        >
+        active files being processed, the number of files completed, and explicitly shows the <strong>
+          total size
+        </strong>
         directly under the <strong>total scanned</strong> files count. Once the batch finishes, the
         final <strong>storage delta</strong> is presented with dynamic <strong>color-coding</strong> (e.g.,
         green for space saved, red for space lost) so you can instantly evaluate your storage efficiency
@@ -343,8 +319,9 @@
           <span
             class="log-info"
             style="color: var(--accent-color); font-weight: 600; display: block; margin-bottom: 0.25rem;"
-            >🛡️ [SYSTEM GUARD]:</span
           >
+            🛡️ [SYSTEM GUARD]:
+          </span>
           These entries appear when the application detects system resource congestion (high CPU/low Memory).
           It will log when it pauses the pipeline to protect your OS, and when it successfully resumes
           operations.
@@ -363,9 +340,9 @@
       <h3 style="margin-top: 1.5rem;">System Notifications</h3>
       <p style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.5;">
         By default, the application will show a desktop system notification when your processing
-        queue finishes. You can opt out of these by disabling the <span class="highlight"
-          >"System Notifications"</span
-        >
+        queue finishes. You can opt out of these by disabling the <span class="highlight">
+          "System Notifications"
+        </span>
         toggle in the <a href="/settings" class="guide-link">Settings (⚙️)</a> page.
       </p>
 
@@ -550,7 +527,7 @@
     background-color: var(--bg-canvas);
     border: 1px solid var(--border-color);
     padding: 0.1rem 0.3rem;
-    border-radius: 4px;
+    border-radius: 8px;
     font-family: monospace;
     font-size: 0.85rem;
   }
@@ -575,7 +552,7 @@
   .mode-card {
     background-color: var(--bg-canvas);
     border: 1px solid var(--border-color);
-    border-radius: 6px;
+    border-radius: 10px;
     padding: 1rem;
 
     h3 {
@@ -611,7 +588,7 @@
         background-color: var(--bg-canvas);
         border: 1px solid var(--border-color);
         padding: 0.1rem 0.3rem;
-        border-radius: 4px;
+        border-radius: 8px;
       }
     }
 

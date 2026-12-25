@@ -56,9 +56,11 @@ describe('MetricsPanel.svelte', () => {
 
     render(MetricsPanel);
 
-    // Overall progress label should be visible
+    // Overall progress is shown as a ring with an accessible progressbar role
     expect(screen.getByText(/Overall Progress:/i)).toBeInTheDocument();
-    expect(screen.getByText(/30%/i)).toBeInTheDocument();
+    const ring = screen.getByRole('progressbar', { name: /overall progress/i });
+    expect(ring).toHaveAttribute('aria-valuenow', '30');
+    expect(screen.getByText('30%')).toBeInTheDocument();
   });
 
   it('shows intra-file progress bars for active tasks', async () => {
@@ -123,7 +125,7 @@ describe('MetricsPanel.svelte', () => {
     expect(screen.getByText(/2m 5s/)).toBeInTheDocument();
   });
 
-  it('shows positive storage delta in green-coloured span', async () => {
+  it('shows shrinking files as a negative storage delta in green', async () => {
     pipeline.processingActive = false;
     pipeline.hasProcessClicked = true;
     pipeline.lastRunSummary = {
@@ -135,8 +137,10 @@ describe('MetricsPanel.svelte', () => {
     };
 
     render(MetricsPanel);
-    // Should show a positive percentage
-    expect(screen.getByText(/\+50\.00%/)).toBeInTheDocument();
+    // 50% saved means the output is 50% smaller, so the delta is -50%
+    const delta = screen.getByText(/-50\.00%/);
+    expect(delta).toBeInTheDocument();
+    expect(delta.getAttribute('style')).toContain('--success-color');
   });
 
   it('shows neutral storage delta when output equals original', () => {
@@ -153,7 +157,7 @@ describe('MetricsPanel.svelte', () => {
     expect(screen.getByText(/0\.00%/)).toBeInTheDocument();
   });
 
-  it('shows negative storage delta when output is larger', async () => {
+  it('shows growing files as a positive storage delta in red', async () => {
     pipeline.processingActive = false;
     pipeline.hasProcessClicked = true;
     pipeline.lastRunSummary = {
@@ -165,7 +169,14 @@ describe('MetricsPanel.svelte', () => {
     };
 
     render(MetricsPanel);
-    expect(screen.getByText(/-100\.00%/)).toBeInTheDocument();
+    const delta = screen.getByText(/\+100\.00%/);
+    expect(delta).toBeInTheDocument();
+    expect(delta.getAttribute('style')).toContain('--danger-color');
+  });
+
+  it('does not render the progress ring when nothing is running', () => {
+    render(MetricsPanel);
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
   });
 
   it('shows idle placeholder (not last run) when hasProcessClicked is false even if lastRunSummary is set', () => {
@@ -214,7 +225,7 @@ describe('MetricsPanel.svelte', () => {
     expect(screen.getByText('80.2%')).toBeInTheDocument();
   });
 
-  it('shows positive storage delta', async () => {
+  it('shows shrinking output (15.5% saved) as a negative delta', async () => {
     pipeline.processingActive = false;
     pipeline.hasProcessClicked = true;
     pipeline.lastRunSummary = {
@@ -226,10 +237,10 @@ describe('MetricsPanel.svelte', () => {
     };
 
     render(MetricsPanel);
-    expect(screen.getByText('+15.50% (1000 B \u2192 845 B)')).toBeInTheDocument();
+    expect(screen.getByText('-15.50% (1000 B \u2192 845 B)')).toBeInTheDocument();
   });
 
-  it('shows negative storage delta', async () => {
+  it('shows growing output (5.2% larger) as a positive delta', async () => {
     pipeline.processingActive = false;
     pipeline.hasProcessClicked = true;
     pipeline.lastRunSummary = {
@@ -241,6 +252,6 @@ describe('MetricsPanel.svelte', () => {
     };
 
     render(MetricsPanel);
-    expect(screen.getByText('-5.20% (1000 B \u2192 1.03 KB)')).toBeInTheDocument();
+    expect(screen.getByText('+5.20% (1000 B \u2192 1.03 KB)')).toBeInTheDocument();
   });
 });
