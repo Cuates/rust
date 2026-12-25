@@ -57,6 +57,7 @@ async fn mark_file_processed_async<R: tauri::Runtime>(
     path_str: String,
     original_size: u64,
     modified_timestamp: u64,
+    output_path: String,
 ) {
     let app_clone = app.clone();
     let _ = tokio::task::spawn_blocking(move || {
@@ -68,6 +69,7 @@ async fn mark_file_processed_async<R: tauri::Runtime>(
                 &path_str,
                 original_size,
                 modified_timestamp,
+                Some(&output_path),
             );
         }
     })
@@ -202,7 +204,11 @@ pub(crate) fn scan_directory(
         walker = walker.max_depth(1);
     }
 
-    for entry in walker.into_iter().flatten() {
+    for entry in walker
+        .into_iter()
+        .filter_entry(|e| !crate::output::is_internal_dir(e))
+        .flatten()
+    {
         let p = entry.path();
         if p.is_file()
             && let Some(ext) = p.extension().and_then(|e| e.to_str())
@@ -533,27 +539,42 @@ async fn process_one_file<R: tauri::Runtime>(
         format!(".{}", payload.output_extension)
     };
 
-    let output_file_path;
-    {
+    let output_file_path = {
+        let db_guard = state.db.lock().await;
         let mut session = state.process.lock().await;
         if !session.output_dirs.contains(&processed_dir_path) {
             session.output_dirs.push(processed_dir_path.clone());
         }
 
-        let base_candidate = processed_dir_path.join(format!("{}{}", file_stub, formatted_ext));
-        let mut candidate = base_candidate.clone();
-        let mut dedup_counter = 1u32;
-        while session.output_set.contains(&candidate) {
-            candidate = processed_dir_path
-                .join(format!("{}_{}{}", file_stub, dedup_counter, formatted_ext));
-            dedup_counter += 1;
-        }
-        output_file_path = candidate;
+        let candidate = crate::output::choose_output_name(
+            &processed_dir_path,
+            file_stub,
+            &formatted_ext,
+            &session.output_set,
+            &path_str,
+            |existing| {
+                db_guard.as_ref().and_then(|db| {
+                    crate::history::find_source_for_output(db, &existing.to_string_lossy())
+                        .ok()
+                        .flatten()
+                })
+            },
+        );
+        session
+            .output_set
+            .insert(std::sync::Arc::new(candidate.clone()));
+        candidate
+    };
 
-        let arc_output_file_path: std::sync::Arc<std::path::PathBuf> =
-            output_file_path.clone().into();
-        session.output_set.insert(arc_output_file_path);
+    let mut temp_output = crate::output::TempOutput::create(parent_dir, &formatted_ext)?;
+    {
+        let tmp_dir = crate::output::tmp_dir_path(parent_dir);
+        let mut session = state.process.lock().await;
+        if !session.tmp_dirs.contains(&tmp_dir) {
+            session.tmp_dirs.push(tmp_dir);
+        }
     }
+    let source_probe = crate::output::probe_file(&app, &file_path).await.ok();
 
     let sub_langs = parse_comma_list(&payload.subtitle_tracks);
     let subtitle_maps = get_matching_subtitle_maps(&app, &file_path, &sub_langs)
@@ -569,140 +590,173 @@ async fn process_one_file<R: tauri::Runtime>(
             Vec::new()
         });
 
-    let mut file_success;
+    let run_result: Result<bool, AppError> = async {
+        let mut file_success;
 
-    if payload.conversion_mode == ConversionMode::Reencode {
-        let ffmpeg_args = build_ffmpeg_args(&FfmpegJobConfig {
-            input: &file_path,
-            output: &output_file_path,
-            subtitle_maps: &subtitle_maps,
-            mode: ConversionMode::Reencode,
-            subtitle_codec: SubtitleCodec::Copy,
-            reencode: Some(ReencodeConfig {
-                video_codec: &payload.video_codec,
-                preset: &payload.preset,
-                crf: &payload.crf,
-            }),
-        });
+        if payload.conversion_mode == ConversionMode::Reencode {
+            let ffmpeg_args = build_ffmpeg_args(&FfmpegJobConfig {
+                input: &file_path,
+                output: temp_output.path(),
+                subtitle_maps: &subtitle_maps,
+                mode: ConversionMode::Reencode,
+                subtitle_codec: SubtitleCodec::Copy,
+                reencode: Some(ReencodeConfig {
+                    video_codec: &payload.video_codec,
+                    preset: &payload.preset,
+                    crf: &payload.crf,
+                }),
+            });
 
-        let (success, stderr_lines) = run_sidecar_command(
-            &app,
-            &state,
-            crate::constants::BINARY_FFMPEG,
-            ffmpeg_args,
-            output_file_path.clone().into(),
-            &file_name,
-        )
-        .await?;
-        file_success = success;
-
-        if !file_success && stderr_indicates_subtitle_incompatibility(&stderr_lines) {
-            res.reencode_subtitle_retry_attempts += 1;
-
-            let (retry_success, _) = retry_with_ass_conversion(
+            let (success, stderr_lines) = run_sidecar_command(
                 &app,
                 &state,
-                RetryAssContext {
-                    file_path: &file_path,
-                    output_file_path: &output_file_path,
-                    subtitle_maps: &subtitle_maps,
-                    file_name: &file_name,
-                    mode: ConversionMode::Reencode,
-                    reencode_config: Some(ReencodeConfig {
-                        video_codec: &payload.video_codec,
-                        preset: &payload.preset,
-                        crf: &payload.crf,
-                    }),
-                },
-            )
-            .await?;
-            file_success = retry_success;
-
-            if file_success {
-                res.reencode_subtitle_retry_successes += 1;
-            } else {
-                append_log(&app, crate::constants::LOG_MSG_ASS_CONVERSION_FAILED);
-            }
-        }
-    } else {
-        append_log(&app, crate::constants::LOG_MSG_INIT_STREAM_COPY);
-
-        let ffmpeg_copy_args = build_ffmpeg_args(&FfmpegJobConfig {
-            input: &file_path,
-            output: &output_file_path,
-            subtitle_maps: &subtitle_maps,
-            mode: ConversionMode::Remux,
-            subtitle_codec: SubtitleCodec::Copy,
-            reencode: None,
-        });
-
-        let (success, stderr_lines) = run_sidecar_command(
-            &app,
-            &state,
-            crate::constants::BINARY_FFMPEG,
-            ffmpeg_copy_args,
-            output_file_path.clone().into(),
-            &file_name,
-        )
-        .await?;
-        file_success = success;
-
-        if !file_success && stderr_indicates_subtitle_incompatibility(&stderr_lines) {
-            let (retry_success, retry_stderr) = retry_with_ass_conversion(
-                &app,
-                &state,
-                RetryAssContext {
-                    file_path: &file_path,
-                    output_file_path: &output_file_path,
-                    subtitle_maps: &subtitle_maps,
-                    file_name: &file_name,
-                    mode: ConversionMode::Remux,
-                    reencode_config: None,
-                },
-            )
-            .await?;
-            file_success = retry_success;
-
-            if !file_success && stderr_indicates_subtitle_incompatibility(&retry_stderr) {
-                file_success = false;
-            }
-        }
-
-        if !file_success {
-            res.ffmpeg_fallback_failures += 1;
-            file_success = run_mkvmerge_fallback(
-                &app,
-                &state,
-                &file_path,
-                &output_file_path,
-                &subtitle_maps,
+                crate::constants::BINARY_FFMPEG,
+                ffmpeg_args,
+                temp_output.path().to_path_buf().into(),
                 &file_name,
             )
             .await?;
+            file_success = success;
+
+            if !file_success && stderr_indicates_subtitle_incompatibility(&stderr_lines) {
+                res.reencode_subtitle_retry_attempts += 1;
+
+                let (retry_success, _) = retry_with_ass_conversion(
+                    &app,
+                    &state,
+                    RetryAssContext {
+                        file_path: &file_path,
+                        output_file_path: temp_output.path(),
+                        subtitle_maps: &subtitle_maps,
+                        file_name: &file_name,
+                        mode: ConversionMode::Reencode,
+                        reencode_config: Some(ReencodeConfig {
+                            video_codec: &payload.video_codec,
+                            preset: &payload.preset,
+                            crf: &payload.crf,
+                        }),
+                    },
+                )
+                .await?;
+                file_success = retry_success;
+
+                if file_success {
+                    res.reencode_subtitle_retry_successes += 1;
+                } else {
+                    append_log(&app, crate::constants::LOG_MSG_ASS_CONVERSION_FAILED);
+                }
+            }
+        } else {
+            append_log(&app, crate::constants::LOG_MSG_INIT_STREAM_COPY);
+
+            let ffmpeg_copy_args = build_ffmpeg_args(&FfmpegJobConfig {
+                input: &file_path,
+                output: temp_output.path(),
+                subtitle_maps: &subtitle_maps,
+                mode: ConversionMode::Remux,
+                subtitle_codec: SubtitleCodec::Copy,
+                reencode: None,
+            });
+
+            let (success, stderr_lines) = run_sidecar_command(
+                &app,
+                &state,
+                crate::constants::BINARY_FFMPEG,
+                ffmpeg_copy_args,
+                temp_output.path().to_path_buf().into(),
+                &file_name,
+            )
+            .await?;
+            file_success = success;
+
+            if !file_success && stderr_indicates_subtitle_incompatibility(&stderr_lines) {
+                let (retry_success, retry_stderr) = retry_with_ass_conversion(
+                    &app,
+                    &state,
+                    RetryAssContext {
+                        file_path: &file_path,
+                        output_file_path: temp_output.path(),
+                        subtitle_maps: &subtitle_maps,
+                        file_name: &file_name,
+                        mode: ConversionMode::Remux,
+                        reencode_config: None,
+                    },
+                )
+                .await?;
+                file_success = retry_success;
+
+                if !file_success && stderr_indicates_subtitle_incompatibility(&retry_stderr) {
+                    file_success = false;
+                }
+            }
+
+            if !file_success {
+                res.ffmpeg_fallback_failures += 1;
+                file_success = run_mkvmerge_fallback(
+                    &app,
+                    &state,
+                    &file_path,
+                    temp_output.path(),
+                    &subtitle_maps,
+                    &file_name,
+                )
+                .await?;
+            }
+        }
+        Ok(file_success)
+    }
+    .await;
+
+    let mut file_success = match run_result {
+        Ok(success) => success,
+        Err(e) => {
+            temp_output.discard().await;
+            return Err(e);
+        }
+    };
+
+    if file_success {
+        let verified =
+            crate::output::verify_output(&app, temp_output.path(), source_probe.as_ref()).await;
+        let published = match verified {
+            Ok(()) => temp_output.finalize(&output_file_path).await,
+            Err(e) => Err(e),
+        };
+        match published {
+            Ok(replaced) => {
+                if replaced {
+                    append_log(&app, crate::constants::LOG_MSG_OUTPUT_REPLACED);
+                }
+                if let Ok(metadata) = std::fs::metadata(&output_file_path) {
+                    res.output_size = metadata.len();
+                }
+                res.success = true;
+                mark_file_processed_async(
+                    &app,
+                    path_str.clone(),
+                    original_size,
+                    modified_timestamp,
+                    output_file_path.to_string_lossy().into_owned(),
+                )
+                .await;
+            }
+            Err(e) => {
+                append_log(
+                    &app,
+                    format!("{}: {}", crate::constants::LOG_MSG_OUTPUT_VERIFY_FAILED, e),
+                );
+                file_success = false;
+            }
         }
     }
 
-    if file_success {
-        res.success = true;
-        if let Ok(metadata) = std::fs::metadata(&output_file_path) {
-            res.output_size = metadata.len();
-        }
-        {
-            mark_file_processed_async(&app, path_str.clone(), original_size, modified_timestamp)
-                .await;
-        }
-    } else {
+    if !file_success {
         res.failed_path = Some(file_name.clone());
-        if output_file_path.exists() {
-            let _ = retry_remove_file(&output_file_path).await;
-            append_log(
-                &app,
-                format!(
-                    "  | [INFO] Cleaned up partial file: {}",
-                    output_file_path.to_string_lossy()
-                ),
-            );
-        }
+        temp_output.discard().await;
+        append_log(
+            &app,
+            "  | [INFO] Discarded unfinished temporary file; any earlier output was kept",
+        );
     }
 
     let root_dir = payload
@@ -859,6 +913,7 @@ pub async fn process_video_pipeline<R: tauri::Runtime>(
             cancel: tokio_util::sync::CancellationToken::new(),
             output_set: std::collections::HashSet::new(),
             output_dirs: Vec::new(),
+            tmp_dirs: Vec::new(),
         };
         cancel_token = session.cancel.clone();
     }
@@ -870,7 +925,7 @@ pub async fn process_video_pipeline<R: tauri::Runtime>(
     let recursive = payload.recursive;
 
     let cancel_token_clone = cancel_token.clone();
-    let target_files = tokio::task::spawn_blocking(move || {
+    let mut target_files = tokio::task::spawn_blocking(move || {
         let mut target_files = Vec::new();
 
         for dir_path in &input_directories {
@@ -883,7 +938,11 @@ pub async fn process_video_pipeline<R: tauri::Runtime>(
                 walker = walker.max_depth(1);
             }
 
-            for entry in walker.into_iter().flatten() {
+            for entry in walker
+                .into_iter()
+                .filter_entry(|e| !crate::output::is_internal_dir(e))
+                .flatten()
+            {
                 let path = entry.path();
                 if path.is_file()
                     && let Some(ext) = path.extension().and_then(|e| e.to_str())
@@ -897,6 +956,30 @@ pub async fn process_video_pipeline<R: tauri::Runtime>(
     })
     .await
     .map_err(|e| AppError::Process(format!("Task join error: {}", e)))??;
+
+    // A stable order keeps the `_1`, `_2` suffixes for same-named outputs identical on every run.
+    target_files.sort_by(|a, b| a.1.cmp(&b.1));
+
+    let sweep_roots = payload.input_directories.clone();
+    let sweep_recursive = payload.recursive;
+    let removed_stale = tokio::task::spawn_blocking(move || {
+        let mut removed = Vec::new();
+        for root in &sweep_roots {
+            for tmp_dir in crate::output::find_tmp_dirs(std::path::Path::new(root), sweep_recursive)
+            {
+                removed.extend(crate::output::sweep_stale(&tmp_dir));
+            }
+        }
+        removed
+    })
+    .await
+    .unwrap_or_default();
+    for name in removed_stale {
+        append_log(
+            &app,
+            format!("{}: {}", crate::constants::LOG_MSG_STALE_TMP_REMOVED, name),
+        );
+    }
 
     let total_files = target_files.len();
     let total_bytes: u64 = target_files
@@ -1043,6 +1126,8 @@ pub async fn process_video_pipeline<R: tauri::Runtime>(
             }
         }
     }
+
+    remove_empty_tmp_dirs(&state).await;
 
     if cancel_token.is_cancelled() {
         return Err(AppError::Aborted);
@@ -1238,22 +1323,18 @@ pub async fn get_encoder_capabilities<R: tauri::Runtime>(
     caps
 }
 
-/// Retries file deletion with backoff to handle Windows process exit delays
-/// where killed child processes may still hold file locks briefly.
-async fn retry_remove_file(path: &std::path::Path) -> std::io::Result<()> {
-    let mut last_err = std::io::Error::other("no attempts made");
-    for attempt in 0..8u32 {
-        match std::fs::remove_file(path) {
-            Ok(_) => return Ok(()),
-            Err(e) => {
-                last_err = e;
-                if attempt < 7 {
-                    tokio::time::sleep(tokio::time::Duration::from_millis(200)).await;
-                }
-            }
+/// Removes the session's `.processing_tmp` folders once nothing is left in them.
+async fn remove_empty_tmp_dirs(state: &tauri::State<'_, AppState>) {
+    let dirs = {
+        let mut session = state.process.lock().await;
+        std::mem::take(&mut session.tmp_dirs)
+    };
+    let _ = tokio::task::spawn_blocking(move || {
+        for dir in dirs {
+            crate::output::remove_dir_if_empty(&dir);
         }
-    }
-    Err(last_err)
+    })
+    .await;
 }
 
 /// Executes the `abort_video_pipeline` operation.
@@ -1274,6 +1355,8 @@ pub async fn abort_video_pipeline<R: tauri::Runtime>(
 
         dirs
     };
+
+    remove_empty_tmp_dirs(&state).await;
 
     for dir in dirs_to_check {
         if dir.exists()

@@ -391,6 +391,18 @@
         </li>
       </ol>
 
+      <h3 style="margin-top: 1.5rem;">How Output Files Are Written</h3>
+      <p
+        style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.5; margin-bottom: 0.75rem;"
+      >
+        While a file is being processed, it is written to a hidden <code>.processing_tmp</code> folder
+        next to <code>processed_files</code>. The finished file is checked and then moved into
+        <code>processed_files</code> in one step, so that folder only ever contains complete files. If you
+        process the same source again, the earlier output is replaced only after the new file has finished
+        and passed the check. If the run fails or is stopped, the earlier output is kept. Leftover temporary
+        files from a crash are removed the next time you start a run.
+      </p>
+
       <h3 style="margin-top: 1.5rem;">Clear Processing History</h3>
       <p style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.5;">
         The application keeps track of which files have already been processed to prevent redundant

@@ -17,6 +17,20 @@ pub const LOG_MSG_GRACEFUL_SHUTDOWN: &str =
     "Graceful shutdown initiated. Waiting for sidecars to terminate...";
 
 pub const DIR_PROCESSED_FILES: &str = "processed_files";
+/// Hidden folder, beside `processed_files`, that holds in-progress outputs until they are verified.
+pub const DIR_PROCESSING_TMP: &str = ".processing_tmp";
+/// Prefix of every temp output name; the stale sweep only ever touches files with this prefix.
+pub const TMP_FILE_PREFIX: &str = "mkvfm_";
+/// A temp file untouched for this long is treated as a crash leftover and removed.
+pub const STALE_TMP_AGE_SECS: u64 = 600;
+pub const RENAME_RETRY_ATTEMPTS: u32 = 8;
+pub const RENAME_RETRY_DELAY_MS: u64 = 200;
+/// Allowed duration difference between source and output: the larger of the two limits applies.
+pub const VERIFY_DURATION_TOLERANCE_SECS: f64 = 2.0;
+pub const VERIFY_DURATION_TOLERANCE_RATIO: f64 = 0.01;
+pub const LOG_MSG_OUTPUT_VERIFY_FAILED: &str = "  | [ERROR] Output verification failed";
+pub const LOG_MSG_OUTPUT_REPLACED: &str = "  | [INFO] Replaced earlier output";
+pub const LOG_MSG_STALE_TMP_REMOVED: &str = "[INFO] Removed stale temporary file";
 
 pub const FFMPEG_ARG_ANALYZEDURATION: &str = "-analyzeduration";
 pub const FFMPEG_ARG_PROBESIZE: &str = "-probesize";
