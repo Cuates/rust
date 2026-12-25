@@ -184,7 +184,7 @@ Phase A results: held back SvelteKit 3 (open advisories: 1 high, 1 moderate, 2 l
 
 ## Domain 13: SvelteKit 3 upgrade (approved 2026-12-25)
 
-- [>] Upgrade `@sveltejs/kit` to 3 and migrate (`$lib` to `#lib`, `svelte.config.js` into the Vite plugin, `$app/env`, tsconfig)
+- [x] Upgrade `@sveltejs/kit` to 3 and migrate (`$lib` to `#lib`, `svelte.config.js` into the Vite plugin, `$app/env`, tsconfig)
 - [ ] Verify tests, coverage, build, audit, check, lint and the real app window
 - [ ] Merge and report
 

@@ -54,9 +54,8 @@ rust-monorepo-root/
     │   ├── .prettierignore            # Formatter exclusion rules
     │   ├── .prettierrc                # Prettier formatting config
     │   ├── eslint.config.js           # Strict ESLint 9+ flat configuration
-    │   ├── svelte.config.js           # Outfitted with Adapter-Static constraints (outputs to build/)
     │   ├── tsconfig.json              # TypeScript compiler configuration
-    │   ├── vite.config.ts             # Vite bundler configurations
+    │   ├── vite.config.ts             # Vite bundler, SvelteKit plugin and adapter-static configuration (outputs to build/)
     │   ├── vitest-setup.js            # Vitest DOM and global mocking environment
     │   ├── static/                    # Uncompiled raw static assets
     │   │   ├── favicon.png

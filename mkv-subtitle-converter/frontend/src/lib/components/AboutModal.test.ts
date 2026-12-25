@@ -2,14 +2,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import '@testing-library/jest-dom';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import AboutModal from './AboutModal.svelte';
-import { appState } from '$lib/stores/config.svelte';
+import { appState } from '#lib/stores/config.svelte.ts';
 import * as opener from '@tauri-apps/plugin-opener';
 
 vi.mock('@tauri-apps/plugin-opener', () => ({
   openUrl: vi.fn()
 }));
 
-vi.mock('$lib/stores/config.svelte', () => {
+vi.mock('#lib/stores/config.svelte.ts', () => {
   const state = {
     ffmpegVersion: '6.0.0',
     ffprobeVersion: '6.0.0'

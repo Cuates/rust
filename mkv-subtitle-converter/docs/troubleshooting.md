@@ -7,13 +7,13 @@
 
 ## ❌ Issue: Build warns "Overwriting dist\index.html with fallback page"
 
-- **Cause:** SvelteKit successfully generated a static homepage from your root route, but then overwrote it with the Single Page Application (SPA) `fallback: 'index.html'` file we configured in `svelte.config.js`.
+- **Cause:** SvelteKit successfully generated a static homepage from your root route, but then overwrote it with the Single Page Application (SPA) `fallback: 'index.html'` file we configured in `vite.config.ts` (the `sveltekit()` plugin options).
 - **Resolution:** **Ignore this warning.** For a Tauri application, this overwrite is intended behavior and ensures the WebView can handle internal SPA routing correctly.
 
 ## ❌ Issue: App opens to a white screen / "asset not found: index.html"
 
-- **Cause:** The `tauri.conf.json` is looking for `index.html` as its entry point, but `svelte.config.js` generated a different fallback file name, or `frontendDist` is misconfigured.
-- **Resolution:** Ensure `fallback: 'index.html'` is explicitly set in `svelte.config.js`. Ensure `frontendDist` in `tauri.conf.json` points to the `build` folder (`"../frontend/build"`), not a specific file.
+- **Cause:** The `tauri.conf.json` is looking for `index.html` as its entry point, but `vite.config.ts` (the `sveltekit()` plugin options) generated a different fallback file name, or `frontendDist` is misconfigured.
+- **Resolution:** Ensure `fallback: 'index.html'` is explicitly set in `vite.config.ts` (the `sveltekit()` plugin options). Ensure `frontendDist` in `tauri.conf.json` points to the `build` folder (`"../frontend/build"`), not a specific file.
 
 ## ❌ Issue: System terminal output UI reports old engine versions after file upgrades
 

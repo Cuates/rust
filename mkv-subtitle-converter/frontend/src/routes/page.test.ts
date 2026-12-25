@@ -5,9 +5,9 @@ import { invoke, Channel } from '@tauri-apps/api/core';
 import { open } from '@tauri-apps/plugin-dialog';
 
 import Page from './+page.svelte';
-import { config } from '$lib/stores/config.svelte';
-import { resetPipeline, pipeline } from '$lib/stores/pipeline.svelte';
-import type { IpcPayloadData } from '$lib/types/ipc';
+import { config } from '#lib/stores/config.svelte.ts';
+import { resetPipeline, pipeline } from '#lib/stores/pipeline.svelte.ts';
+import type { IpcPayloadData } from '#lib/types/ipc.ts';
 
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: vi.fn().mockImplementation((cmd) => {

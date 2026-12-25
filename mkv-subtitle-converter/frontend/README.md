@@ -19,7 +19,7 @@ Communication with the system layer uses asynchronous multi-channel IPC framewor
 
 ```typescript
 import { invoke, Channel } from '@tauri-apps/api/core';
-import type { IpcPayloadData } from '$lib/types/ipc';
+import type { IpcPayloadData } from '#lib/types/ipc.ts';
 
 const progressChannel = new Channel<IpcPayloadData>();
 
@@ -84,7 +84,7 @@ Tauri's `invoke`, `Channel`, `listen`, and plugin APIs must be mocked in `vi.moc
 
 ```typescript
 import { invoke, Channel } from '@tauri-apps/api/core';
-import type { IpcPayloadData } from '$lib/types/ipc';
+import type { IpcPayloadData } from '#lib/types/ipc.ts';
 
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: vi.fn(),

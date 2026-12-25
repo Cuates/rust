@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **SvelteKit 3**: upgraded `@sveltejs/kit` to 3.7 and `@sveltejs/adapter-static` to 4. `svelte.config.js` moved into the `sveltekit()` options in `vite.config.ts`, `$lib` imports became `#lib` subpath imports, and `tsconfig.json` extends `$app/tsconfig`. The temporary `cookie` override was removed because SvelteKit 3 uses cookie 2. This clears the SvelteKit advisories reported by the dependency audit.
 - **Safer writes**: subtitles are written to a hidden `.processing_tmp` folder and renamed into place, so a crash or cancel never leaves a half-written `.ass`. Empty temporary folders are removed after every run.
 - **Cue text safety**: valid ASS override blocks such as `{\an8}` are kept, stray `{` and `}` are escaped, HTML entities are decoded, `<br>` becomes a line break, a lone `<` is kept as text, and zero-width and control characters are removed. This applies to embedded tracks too.
 - **Run summary**: `process_mkv_directory` now returns a typed summary (`RunSummary`) with per-source counts.

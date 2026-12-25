@@ -6,15 +6,15 @@
   import { open } from '@tauri-apps/plugin-dialog';
   import { sendNotification } from '@tauri-apps/plugin-notification';
 
-  import DirectoryQueue from '$lib/components/DirectoryQueue.svelte';
-  import ConversionPanel from '$lib/components/ConversionPanel.svelte';
-  import MetricsPanel from '$lib/components/MetricsPanel.svelte';
-  import TerminalLog from '$lib/components/TerminalLog.svelte';
-  import AboutModal from '$lib/components/AboutModal.svelte';
-  import ConfirmationModal from '$lib/components/ConfirmationModal.svelte';
+  import DirectoryQueue from '#lib/components/DirectoryQueue.svelte';
+  import ConversionPanel from '#lib/components/ConversionPanel.svelte';
+  import MetricsPanel from '#lib/components/MetricsPanel.svelte';
+  import TerminalLog from '#lib/components/TerminalLog.svelte';
+  import AboutModal from '#lib/components/AboutModal.svelte';
+  import ConfirmationModal from '#lib/components/ConfirmationModal.svelte';
 
-  import { config, configState } from '$lib/stores/config.svelte';
-  import { toast } from '$lib/stores/toast.svelte';
+  import { config, configState } from '#lib/stores/config.svelte.ts';
+  import { toast } from '#lib/stores/toast.svelte.ts';
   import {
     pipeline,
     resetPipeline,
@@ -25,17 +25,17 @@
     handleFinished,
     handleCancelled,
     handleFolderStatusUpdate
-  } from '$lib/stores/pipeline.svelte';
-  import { registerShortcut } from '$lib/stores/shortcuts.svelte';
+  } from '#lib/stores/pipeline.svelte.ts';
+  import { registerShortcut } from '#lib/stores/shortcuts.svelte.ts';
 
-  import { RunSummarySchema, type IpcPayloadData, type RunSummary } from '$lib/types/ipc';
+  import { RunSummarySchema, type IpcPayloadData, type RunSummary } from '#lib/types/ipc.ts';
   import {
     CMD_PROCESS_MKV_DIRECTORY,
     CMD_ABORT_PROCESSING,
     CMD_CLEAR_PROCESSING_HISTORY,
     EVENT_LARGE_BATCH_WARNING,
     UI_STRINGS
-  } from '$lib/constants';
+  } from '#lib/constants.ts';
 
   // UI state
   let showAbout = $state(false);

@@ -1,5 +1,5 @@
-import type { PipelineStatus } from '$lib/types';
-import type { RunSummary, SourceCounts } from '$lib/types/ipc';
+import type { PipelineStatus } from '#lib/types.ts';
+import type { RunSummary, SourceCounts } from '#lib/types/ipc.ts';
 
 const emptyCounts = (): SourceCounts => ({
   found: 0,

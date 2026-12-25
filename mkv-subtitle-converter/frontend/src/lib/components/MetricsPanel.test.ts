@@ -3,7 +3,7 @@ import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/svelte';
 import MetricsPanel from './MetricsPanel.svelte';
 
-vi.mock('$lib/utils/formatters', () => ({
+vi.mock('#lib/utils/formatters.ts', () => ({
   formatDuration: (s: number, ms: number = 0) => `${s}s ${ms}ms`
 }));
 

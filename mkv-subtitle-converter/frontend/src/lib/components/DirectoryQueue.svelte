@@ -1,12 +1,12 @@
 <script lang="ts">
   import { flip } from 'svelte/animate';
   import { tick } from 'svelte';
-  import { baseName } from '$lib/utils/formatters';
+  import { baseName } from '#lib/utils/formatters.ts';
   import { invoke } from '@tauri-apps/api/core';
-  import { config } from '$lib/stores/config.svelte';
-  import { matchesShortcut } from '$lib/stores/shortcuts.svelte';
-  import { CMD_GET_DIRECTORY_STATS, CMD_READ_REPORT_FILE } from '$lib/constants';
-  import type { DirectoryStats } from '$lib/types/ipc';
+  import { config } from '#lib/stores/config.svelte.ts';
+  import { matchesShortcut } from '#lib/stores/shortcuts.svelte.ts';
+  import { CMD_GET_DIRECTORY_STATS, CMD_READ_REPORT_FILE } from '#lib/constants.ts';
+  import type { DirectoryStats } from '#lib/types/ipc.ts';
 
   interface ReportItem {
     path?: string;
