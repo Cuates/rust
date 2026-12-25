@@ -1,4 +1,11 @@
 <script lang="ts">
+  import Film from '@lucide/svelte/icons/film';
+  import CircleQuestionMark from '@lucide/svelte/icons/circle-question-mark';
+  import Info from '@lucide/svelte/icons/info';
+  import Play from '@lucide/svelte/icons/play';
+  import Settings from '@lucide/svelte/icons/settings';
+  import Square from '@lucide/svelte/icons/square';
+  import Trash2 from '@lucide/svelte/icons/trash-2';
   import { onMount } from 'svelte';
   import { invoke, Channel } from '@tauri-apps/api/core';
   import { listen } from '@tauri-apps/api/event';
@@ -346,7 +353,7 @@
   <!-- ===== HEADER ===== -->
   <header class="app-header">
     <div class="header-brand">
-      <span class="header-icon" aria-hidden="true">🎬</span>
+      <span class="header-icon" aria-hidden="true"><Film size={35} strokeWidth={1.75} /></span>
       <div>
         <h1 class="header-title">MKV Subtitle Extractor</h1>
         <p class="header-subtitle">Batch-convert embedded and loose subtitles to ASS format</p>
@@ -356,37 +363,12 @@
     <div class="header-actions">
       <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
       <a href="/guide" class="icon-btn" title="How To Use" aria-label="Open Guide">
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <circle cx="12" cy="12" r="10"></circle>
-          <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
-          <line x1="12" y1="17" x2="12.01" y2="17"></line>
-        </svg>
+        <CircleQuestionMark />
       </a>
 
       <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
       <a href="/settings" class="icon-btn" title="Settings" aria-label="Settings">
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <circle cx="12" cy="12" r="3"></circle>
-          <path
-            d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"
-          ></path>
-        </svg>
+        <Settings />
       </a>
 
       <button
@@ -396,19 +378,7 @@
         title="Clear Processing History"
         aria-label="Clear processing history"
       >
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <polyline points="3 6 5 6 21 6"></polyline>
-          <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
-          <path d="M10 11v6M14 11v6M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
-        </svg>
+        <Trash2 />
       </button>
 
       <button
@@ -417,19 +387,7 @@
         title="About (F1)"
         aria-label="Open About"
       >
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <circle cx="12" cy="12" r="10"></circle>
-          <line x1="12" y1="16" x2="12" y2="12"></line>
-          <line x1="12" y1="8" x2="12.01" y2="8"></line>
-        </svg>
+        <Info />
       </button>
     </div>
   </header>
@@ -459,9 +417,7 @@
               }}
               id="btn-stop"
             >
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
-                <rect x="6" y="6" width="12" height="12" rx="2" />
-              </svg>
+              <Square fill="currentColor" />
               Stop (Esc)
             </button>
           {:else}
@@ -475,9 +431,7 @@
               id="btn-start"
               title={startTitle}
             >
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
-                <polygon points="5 3 19 12 5 21 5 3" />
-              </svg>
+              <Play fill="currentColor" />
               {pipeline.status === 'idle' ||
               pipeline.status === 'done' ||
               pipeline.status === 'cancelled'
@@ -600,6 +554,8 @@
   }
 
   .header-icon {
+    display: inline-flex;
+    color: var(--accent-color);
     font-size: 2.2rem;
     line-height: 1;
   }
@@ -727,7 +683,7 @@
     transition: all 0.18s;
     letter-spacing: 0.02em;
 
-    svg {
+    :global(svg) {
       width: 16px;
       height: 16px;
     }
@@ -778,7 +734,7 @@
     align-items: center;
     transition: all 0.15s;
 
-    svg {
+    :global(svg) {
       width: 16px;
       height: 16px;
     }

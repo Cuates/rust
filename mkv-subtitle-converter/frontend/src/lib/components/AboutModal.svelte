@@ -1,4 +1,11 @@
 <script lang="ts">
+  import Film from '@lucide/svelte/icons/film';
+  import Package from '@lucide/svelte/icons/package';
+  import Flame from '@lucide/svelte/icons/flame';
+  import Hexagon from '@lucide/svelte/icons/hexagon';
+  import Clapperboard from '@lucide/svelte/icons/clapperboard';
+  import ScanSearch from '@lucide/svelte/icons/scan-search';
+  import X from '@lucide/svelte/icons/x';
   import { appState } from '#lib/stores/config.svelte.ts';
   import { openUrl } from '@tauri-apps/plugin-opener';
 
@@ -76,24 +83,13 @@
     <div class="modal-header">
       <h2>About</h2>
       <button bind:this={closeBtn} class="close-btn" onclick={onClose} aria-label="Close">
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <line x1="18" y1="6" x2="6" y2="18"></line>
-          <line x1="6" y1="6" x2="18" y2="18"></line>
-        </svg>
+        <X />
       </button>
     </div>
 
     <div class="modal-body">
       <div class="app-info">
-        <div class="app-icon" aria-hidden="true">🎬</div>
+        <div class="app-icon" aria-hidden="true"><Film size={40} strokeWidth={1.75} /></div>
         <div>
           <h3 class="app-name">MKV Subtitle Extractor Converter</h3>
           <p class="app-desc">
@@ -121,15 +117,24 @@
         <div class="info-section">
           <h3>Technology Stack</h3>
           <ul class="tech-stack">
-            <li><span>🦀</span> <strong>Tauri:</strong> {__TAURI_VERSION__}</li>
-            <li><span>🔥</span> <strong>Svelte:</strong> {__SVELTE_VERSION__}</li>
-            <li><span>🟢</span> <strong>Node.js:</strong> {__NODE_VERSION__}</li>
             <li>
-              <span>🎞️</span> <strong>FFmpeg:</strong>
+              <span class="tech-icon"><Package size={16} /></span> <strong>Tauri:</strong>
+              {__TAURI_VERSION__}
+            </li>
+            <li>
+              <span class="tech-icon"><Flame size={16} /></span> <strong>Svelte:</strong>
+              {__SVELTE_VERSION__}
+            </li>
+            <li>
+              <span class="tech-icon"><Hexagon size={16} /></span> <strong>Node.js:</strong>
+              {__NODE_VERSION__}
+            </li>
+            <li>
+              <span class="tech-icon"><Clapperboard size={16} /></span> <strong>FFmpeg:</strong>
               {appState.ffmpegVersion || 'Loading...'}
             </li>
             <li>
-              <span>🔎</span> <strong>FFprobe:</strong>
+              <span class="tech-icon"><ScanSearch size={16} /></span> <strong>FFprobe:</strong>
               {appState.ffprobeVersion || 'Loading...'}
             </li>
           </ul>
@@ -258,7 +263,7 @@
     align-items: center;
     transition: all 0.15s;
 
-    svg {
+    :global(svg) {
       width: 18px;
       height: 18px;
     }
@@ -286,6 +291,8 @@
   }
 
   .app-icon {
+    display: inline-flex;
+    color: var(--accent-color);
     font-size: 2.5rem;
     flex-shrink: 0;
     line-height: 1;
@@ -365,6 +372,9 @@
       min-width: 0;
 
       span {
+        display: inline-flex;
+        align-items: center;
+        align-self: center;
         margin-right: 0.5rem;
         font-size: 1.1rem;
         flex-shrink: 0;

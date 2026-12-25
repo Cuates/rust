@@ -1,4 +1,7 @@
 <script lang="ts">
+  import Circle from '@lucide/svelte/icons/circle';
+  import Settings from '@lucide/svelte/icons/settings';
+  import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   // No active state logic needed since this is purely a static guide page
 </script>
 
@@ -10,18 +13,7 @@
   <div class="header">
     <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
     <a href="/" class="back-link">
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      >
-        <line x1="19" y1="12" x2="5" y2="12"></line>
-        <polyline points="12 19 5 12 12 5"></polyline>
-      </svg>
+      <ArrowLeft />
       Back to Home
     </a>
     <h1>How To Use</h1>
@@ -53,7 +45,9 @@
           keyboard shortcuts for precise reordering. These shortcuts can be customized to your liking
           in the
           <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-          <a href="/settings" class="guide-link">Settings (⚙️)</a> page.
+          <a href="/settings" class="guide-link">
+            Settings <Settings size={14} class="inline-icon" />
+          </a> page.
         </li>
         <li>
           <strong>Folder Insights & Reports:</strong> As a folder processes, its badge displays a
@@ -87,14 +81,18 @@
           <span class="highlight">"Remember queue"</span>
           option located in the
           <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-          <a href="/settings" class="guide-link">Settings (⚙️)</a> page.
+          <a href="/settings" class="guide-link">
+            Settings <Settings size={14} class="inline-icon" />
+          </a> page.
         </li>
         <li>
           <strong>Appearance / Theme:</strong> You can choose between System, Light, and Dark themes
           by navigating to the
           <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-          <a href="/settings" class="guide-link">Settings (⚙️)</a> page and selecting your preferred mode
-          under the Appearance section. The app will instantly apply and remember your choice.
+          <a href="/settings" class="guide-link">
+            Settings <Settings size={14} class="inline-icon" />
+          </a> page and selecting your preferred mode under the Appearance section. The app will instantly
+          apply and remember your choice.
         </li>
       </ul>
     </section>
@@ -183,19 +181,23 @@
       <h3>Terminal Output Logs</h3>
       <ul class="guide-list log-legend">
         <li>
-          <span class="log-success">🟢 Success:</span> Indicates a subtitle track was successfully found,
-          extracted, and converted to an ASS file. You'll see the global metrics panel automatically update.
+          <span class="log-success">
+            <Circle size={12} fill="currentColor" class="inline-icon" /> Success:
+          </span> Indicates a subtitle track was successfully found, extracted, and converted to an ASS
+          file. You'll see the global metrics panel automatically update.
         </li>
         <li>
-          <span class="log-warning">🟡 Skipped/Warning:</span> Indicates a file was skipped. This typically
-          happens if no valid subtitle tracks were found inside the MKV, or if the file has already been
-          successfully processed in the past.
+          <span class="log-warning">
+            <Circle size={12} fill="currentColor" class="inline-icon" /> Skipped/Warning:
+          </span> Indicates a file was skipped. This typically happens if no valid subtitle tracks were
+          found inside the MKV, or if the file has already been successfully processed in the past.
         </li>
         <li>
-          <span class="log-error">🔴 Error:</span> Indicates a critical failure processing a specific
-          file. This can be caused by file corruption, missing read/write permissions, or FFmpeg conversion
-          errors. The application will log the error and seamlessly continue processing the rest of the
-          queue.
+          <span class="log-error">
+            <Circle size={12} fill="currentColor" class="inline-icon" /> Error:
+          </span> Indicates a critical failure processing a specific file. This can be caused by file
+          corruption, missing read/write permissions, or FFmpeg conversion errors. The application will
+          log the error and seamlessly continue processing the rest of the queue.
         </li>
         <li style="margin-top: 8px;">
           <strong>Saving Logs:</strong> You can click the <span class="highlight">Save Log</span> button
@@ -308,7 +310,7 @@
     transition: color 0.15s;
     width: fit-content;
 
-    svg {
+    :global(svg) {
       width: 16px;
       height: 16px;
     }
@@ -365,6 +367,11 @@
     font-family: 'JetBrains Mono', monospace;
     font-size: 0.85em;
     color: var(--text-primary);
+  }
+
+  :global(.inline-icon) {
+    display: inline-block;
+    vertical-align: -2px;
   }
 
   .guide-link {
