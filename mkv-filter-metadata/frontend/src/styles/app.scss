@@ -60,6 +60,8 @@ html.dark-mode {
   --terminal-bg: #0e1117;
   --terminal-text: #4ade80;
   --success-color: #4ade80;
+  --warning-color: #fbbf24;
+  --info-color: #60a5fa;
   --danger-color: #ef4444;
   --danger-hover: #dc2626;
   --metrics-time-color: #a5b4fc;
@@ -83,6 +85,8 @@ html.light-mode {
   --terminal-bg: #f5f7fb;
   --terminal-text: #15803d;
   --success-color: #15803d;
+  --warning-color: #b45309;
+  --info-color: #2563eb;
   --danger-color: #dc2626;
   --danger-hover: #b91c1c;
   --metrics-time-color: #4338ca;

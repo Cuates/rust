@@ -1,4 +1,12 @@
 <script lang="ts">
+  import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+  import CircleCheck from '@lucide/svelte/icons/circle-check';
+  import CircleX from '@lucide/svelte/icons/circle-x';
+  import HardDrive from '@lucide/svelte/icons/hard-drive';
+  import ShieldCheck from '@lucide/svelte/icons/shield-check';
+  import TriangleExclamationPoint from '@lucide/svelte/icons/triangle-exclamation-point';
+  import Zap from '@lucide/svelte/icons/zap';
+  import Settings from '@lucide/svelte/icons/settings';
   import Trash from '@lucide/svelte/icons/trash';
   import X from '@lucide/svelte/icons/x';
 </script>
@@ -10,7 +18,9 @@
 <main class="app-container">
   <header class="navbar-layer">
     <div style="display: flex; align-items: center; gap: 1rem;">
-      <a class="back-btn" href="/" style="text-decoration: none;">←</a>
+      <a class="back-btn" href="/" aria-label="Back" style="text-decoration: none;">
+        <ArrowLeft size={22} />
+      </a>
       <h1>How To Use</h1>
     </div>
   </header>
@@ -63,7 +73,9 @@
           application. If you'd like your queue to persist across reboots, you can enable the
           <span class="highlight">"Save Queue List Between Sessions"</span>
           option located in the
-          <a href="/settings" class="guide-link">Settings (⚙️)</a> page.
+          <a href="/settings" class="guide-link">
+            Settings <Settings size={14} class="inline-icon" />
+          </a> page.
         </li>
         <li>
           <strong>UI Theme Preferences:</strong> You can customize the application's appearance by
@@ -71,8 +83,10 @@
           <span class="highlight">System</span>, <span class="highlight">Light</span>, or
           <span class="highlight">Dark</span>
           mode in the
-          <a href="/settings" class="guide-link">Settings (⚙️)</a> page. By default, the app opens in
-          Dark mode; choose System to follow your operating system's theme.
+          <a href="/settings" class="guide-link">
+            Settings <Settings size={14} class="inline-icon" />
+          </a> page. By default, the app opens in Dark mode; choose System to follow your operating system's
+          theme.
         </li>
       </ul>
     </div>
@@ -101,8 +115,8 @@
         </li>
         <li>
           You can configure custom keyboard shortcuts for starting or aborting the processing queue.
-          To do this, open the <strong>Settings (⚙️)</strong> page, click on a shortcut input field, and
-          press your desired key combination on your keyboard.
+          To do this, open the <strong>Settings <Settings size={14} class="inline-icon" /></strong> page,
+          click on a shortcut input field, and press your desired key combination on your keyboard.
         </li>
       </ol>
 
@@ -118,7 +132,8 @@
           Configure your desired conversion mode, codec, and parameters on the main dashboard.
         </li>
         <li>
-          Open the <strong>Settings (⚙️)</strong> page and locate the
+          Open the <strong>Settings <Settings size={14} class="inline-icon" /></strong> page and
+          locate the
           <strong>Configuration Presets</strong> section.
         </li>
         <li>
@@ -178,11 +193,13 @@
       <h3 style="margin-top: 1.5rem;">Target Drive Type (SSD vs HDD)</h3>
       <p style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.5;">
         You can configure the physical drive type where your files are being saved using the <strong>
-          SSD / NVMe ⚡
+          SSD / NVMe <Zap size={14} class="inline-icon" />
         </strong>
-        or <strong>HDD 💽</strong> toggle in the
-        <a href="/settings" class="guide-link">Settings (⚙️)</a>. To prevent physical hardware
-        thrashing and IO bottlenecks, the application will automatically snap and clamp
+        or <strong>HDD <HardDrive size={14} class="inline-icon" /></strong> toggle in the
+        <a href="/settings" class="guide-link">
+          Settings <Settings size={14} class="inline-icon" />
+        </a>. To prevent physical hardware thrashing and IO bottlenecks, the application will
+        automatically snap and clamp
         <strong>Remux</strong>
         concurrency to a maximum of <strong>2</strong> for SSDs, and a maximum of <strong>1</strong>
         for HDDs.
@@ -301,26 +318,30 @@
       </p>
       <ul class="guide-list log-legend">
         <li>
-          <span class="log-success">🟢 Successes:</span> Indicates a file was successfully processed.
-          You'll see the global metrics panel automatically update to show the total space saved or lost.
+          <span class="log-success"><CircleCheck size={14} class="inline-icon" /> Successes:</span> Indicates
+          a file was successfully processed. You'll see the global metrics panel automatically update
+          to show the total space saved or lost.
         </li>
         <li>
-          <span class="log-warning">🟡 Warnings:</span> Indicates a file was skipped. This typically
-          happens if the file has already been processed (contains the <code>[filtered]</code> tag), is
-          in an unsupported format, or requires no changes.
+          <span class="log-warning">
+            <TriangleExclamationPoint size={14} class="inline-icon" /> Warnings:
+          </span>
+          Indicates a file was skipped. This typically happens if the file has already been
+          processed (contains the <code>[filtered]</code> tag), is in an unsupported format, or requires
+          no changes.
         </li>
         <li>
-          <span class="log-error">🔴 Errors:</span> Indicates a critical failure processing a specific
-          file. This can be caused by file corruption, missing read/write permissions, or a hardware encoder
-          crash. The application will log the error and attempt to seamlessly continue processing the
-          rest of the queue.
+          <span class="log-error"><CircleX size={14} class="inline-icon" /> Errors:</span> Indicates a
+          critical failure processing a specific file. This can be caused by file corruption, missing
+          read/write permissions, or a hardware encoder crash. The application will log the error and
+          attempt to seamlessly continue processing the rest of the queue.
         </li>
         <li>
           <span
             class="log-info"
             style="color: var(--accent-color); font-weight: 600; display: block; margin-bottom: 0.25rem;"
           >
-            🛡️ [SYSTEM GUARD]:
+            <ShieldCheck size={14} class="inline-icon" /> [SYSTEM GUARD]:
           </span>
           These entries appear when the application detects system resource congestion (high CPU/low Memory).
           It will log when it pauses the pipeline to protect your OS, and when it successfully resumes
@@ -343,7 +364,10 @@
         queue finishes. You can opt out of these by disabling the <span class="highlight">
           "System Notifications"
         </span>
-        toggle in the <a href="/settings" class="guide-link">Settings (⚙️)</a> page.
+        toggle in the
+        <a href="/settings" class="guide-link">
+          Settings <Settings size={14} class="inline-icon" />
+        </a> page.
       </p>
 
       <h3 style="margin-top: 1.5rem;">Accessing Processed Files</h3>
@@ -372,9 +396,11 @@
         The application keeps track of which files have already been processed to prevent redundant
         work. If you need to re-process files that were already completed in the past, you can click
         the <span class="highlight">"Clear Processing History"</span> button in the conversion panel
-        or the <a href="/settings" class="guide-link">Settings (⚙️)</a> page (where you can also view
-        the exact number of records stored). This resets the application's internal memory of completed
-        files. Note: This does not affect your active directory queue list.
+        or the
+        <a href="/settings" class="guide-link">
+          Settings <Settings size={14} class="inline-icon" />
+        </a> page (where you can also view the exact number of records stored). This resets the application's
+        internal memory of completed files. Note: This does not affect your active directory queue list.
       </p>
 
       <h3 style="margin-top: 1.5rem;">Toast Notifications (Popups)</h3>
@@ -575,6 +601,11 @@
     }
   }
 
+  :global(.inline-icon) {
+    display: inline-block;
+    vertical-align: -0.2em;
+  }
+
   .log-legend {
     list-style-type: none;
     padding-left: 0;
@@ -607,7 +638,7 @@
     }
 
     .log-error {
-      color: var(--error-color);
+      color: var(--danger-color);
       font-weight: 600;
       display: block;
       margin-bottom: 0.25rem;
@@ -622,7 +653,7 @@
     border-left-color: var(--warning-color);
   }
   .log-legend li:nth-child(3) {
-    border-left-color: var(--error-color);
+    border-left-color: var(--danger-color);
   }
   .log-legend li:nth-child(4) {
     border-left-color: var(--accent-color);

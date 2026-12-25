@@ -732,10 +732,10 @@
       border-left: 3px solid var(--accent-color);
     }
     &.status-done {
-      border-color: #22c55e;
+      border-color: var(--success-color);
     }
     &.status-warning {
-      border-color: #f59e0b;
+      border-color: var(--warning-color);
     }
     &.status-skipped {
       border-color: var(--text-secondary);
@@ -903,10 +903,10 @@
     cursor: default;
 
     &.done {
-      color: #22c55e;
+      color: var(--success-color);
     }
     &.warning {
-      color: #f59e0b;
+      color: var(--warning-color);
     }
     &.processing {
       color: var(--accent-color);

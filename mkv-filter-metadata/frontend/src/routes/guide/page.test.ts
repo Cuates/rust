@@ -19,7 +19,7 @@ describe('Guide Page', () => {
 
   it('contains a back link to the dashboard', () => {
     render(GuidePage);
-    const backLink = screen.getByRole('link', { name: '←' });
+    const backLink = screen.getByRole('link', { name: 'Back' });
     expect(backLink).toBeInTheDocument();
     expect(backLink.getAttribute('href')).toBe('/');
   });

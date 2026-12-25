@@ -5,6 +5,33 @@ use tauri_plugin_shell::ShellExt;
 use crate::error::AppError;
 use crate::models::{AppState, ConversionMode, VideoCodec};
 
+/// Emoji markers the UI draws as icons, with the plain-text label saved in log files.
+/// Longer forms (with the variation selector) come before their bare symbol.
+const LOG_MARKER_LABELS: [(&str, &str); 12] = [
+    ("\u{26A0}\u{FE0F}", "[WARNING]"),
+    ("\u{26A0}", "[WARNING]"),
+    ("\u{2705}", "[SUCCESS]"),
+    ("\u{274C}", "[ERROR]"),
+    ("\u{23ED}\u{FE0F}", "[SKIPPED]"),
+    ("\u{23ED}", "[SKIPPED]"),
+    ("\u{2139}\u{FE0F}", "[INFO]"),
+    ("\u{2139}", "[INFO]"),
+    ("\u{1F6D1}", "[STOPPED]"),
+    ("\u{1F4CA}", "[METRICS]"),
+    ("\u{1F6E1}\u{FE0F}", "[GUARD]"),
+    ("\u{1F6E1}", "[GUARD]"),
+];
+
+/// Replaces emoji markers with text labels so saved and copied logs stay plain text.
+/// The on-screen log keeps the original message and draws icons instead.
+pub fn plain_log_line(message: &str) -> String {
+    let mut line = message.to_string();
+    for (marker, label) in LOG_MARKER_LABELS {
+        line = line.replace(marker, label);
+    }
+    line
+}
+
 /// Writes a log message to the cached writer and emits it to the frontend.
 /// The writer must be initialized via `initialize_session_log` before disk writes take effect.
 pub fn append_log<R: tauri::Runtime>(app: &AppHandle<R>, message: impl AsRef<str>) {
@@ -31,6 +58,9 @@ pub fn append_log<R: tauri::Runtime>(app: &AppHandle<R>, message: impl AsRef<str
     {
         let _ = tx.send(msg.to_string());
     }
+    // Saved and copied logs are plain text: emoji markers become text labels.
+    let file_msg = plain_log_line(msg);
+    let msg = file_msg.as_str();
     if let Ok(mut guard) = state.log_writer.lock() {
         let mut rotate = false;
         if let Some(log) = guard.as_mut() {
@@ -759,6 +789,32 @@ pub async fn run_sidecar_command<R: tauri::Runtime>(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn test_plain_log_line_replaces_markers_with_labels() {
+        assert_eq!(
+            super::plain_log_line("\u{2705} Success!"),
+            "[SUCCESS] Success!"
+        );
+        assert_eq!(
+            super::plain_log_line("  | [ERROR] \u{26A0}\u{FE0F} Stream copy failed"),
+            "  | [ERROR] [WARNING] Stream copy failed"
+        );
+        assert_eq!(
+            super::plain_log_line("\u{23ED}\u{FE0F} Skipping file"),
+            "[SKIPPED] Skipping file"
+        );
+        assert_eq!(
+            super::plain_log_line("\u{1F4CA} Session Metrics"),
+            "[METRICS] Session Metrics"
+        );
+        assert_eq!(
+            super::plain_log_line("\u{1F6D1} Stopped"),
+            "[STOPPED] Stopped"
+        );
+        assert_eq!(super::plain_log_line("\u{274C} Failed"), "[ERROR] Failed");
+        assert_eq!(super::plain_log_line("plain line"), "plain line");
+    }
+
     #[test]
     fn test_library_path_value() {
         let dir = std::path::Path::new("/opt/app/mkvmerge-libs");
