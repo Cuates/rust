@@ -171,7 +171,7 @@ Phase A results: held back SvelteKit 3 (open advisories: 1 high, 1 moderate, 2 l
 
 - [x] Update `frontend/src/routes/guide/+page.svelte`, `README.md`, `CHANGELOG.md`, `TESTING.md`, `docs/architecture.md`, `docs/KNOWLEDGE_GRAPH.md`.
 - [x] Add `docs/adr/0011-loose-srt-conversion.md` covering mode design, collision policy, atomic writes and source deletion.
-- [ ] GPL licence wording (Phase A follow-up): About modal, README, CHANGELOG and any licence notice say FFmpeg is GPL on Windows, Linux and macOS. Keep this in its own commit so it can move to the Phase A branch.
+- [x] GPL licence wording (Phase A follow-up): About modal, README, CHANGELOG and any licence notice say FFmpeg is GPL on Windows, Linux and macOS. Keep this in its own commit so it can move to the Phase A branch.
 
 ## Domain 12: Cleanup (required)
 
