@@ -175,10 +175,10 @@ Phase A results: held back SvelteKit 3 (open advisories: 1 high, 1 moderate, 2 l
 
 ## Domain 12: Cleanup (required)
 
-- [ ] Delete dummy MKV and SRT fixtures created for manual testing.
-- [ ] Delete any temporary scripts, piped output logs and scratch files created during the work.
-- [ ] Confirm no `.processing_tmp` directories or `.part` files remain in any test folder.
-- [ ] Confirm `git status` shows only intended changes.
+- [x] Delete dummy MKV and SRT fixtures created for manual testing.
+- [x] Delete any temporary scripts, piped output logs and scratch files created during the work.
+- [x] Confirm no `.processing_tmp` directories or `.part` files remain in any test folder.
+- [x] Confirm `git status` shows only intended changes.
 
 ## Execution notes
 
