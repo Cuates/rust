@@ -1,0 +1,27 @@
+# Release Tag Management
+
+Create, update, or delete Git release tags (`<app>-v<version>`) for the active sub-project.
+
+## Action / Arguments (Optional)
+$ARGUMENTS
+
+## Execution
+1. **Resolve Tag Name:**
+   - Determine `<app>` from the active sub-project directory (e.g., `mkv-filter-metadata`, `mkv-subtitle-converter`) and `<version>` from `package.json`, `backend/Cargo.toml`, and `backend/tauri.conf.json`. Ignore a manifest that has no version field.
+   - If the manifest versions do not match, halt and report the mismatch.
+   - Default tag name is `<app>-v<version>` (unless a specific version or full tag name is passed with `delete`).
+   - If the sub-project has no release workflow in `../.github/workflows/`, say that the tag will not trigger a release.
+
+2. **Route by Action:**
+   - **Default (no arguments — Create & Push):**
+     1. Run `git status --porcelain`. If there are uncommitted changes, halt and ask the user to run `/commit` first.
+     2. Check if `<app>-v<version>` already exists locally or on `origin`. If it does, halt and ask whether to run `/tag update` instead.
+     3. Run `git tag <app>-v<version>` and `git push origin <app>-v<version>`.
+   - **`update` (Move Existing Tag to `HEAD`):**
+     1. Run `git status --porcelain`. If there are uncommitted changes, halt and ask the user to run `/commit` first.
+     2. Run `git tag -f <app>-v<version>` and `git push origin <app>-v<version> --force`.
+   - **`delete [version|tag]` (Remove Local & Remote Tag):**
+     1. Resolve the target tag (defaults to `<app>-v<version>` if no version/tag is provided).
+     2. Delete locally (`git tag -d <tag>`, ignoring if absent locally) and remotely (`git push origin --delete <tag>`, ignoring if absent on `origin`).
+
+3. **Confirmation:** Output the action taken, the exact tag name, and the commit hash it points to (or confirmation of deletion).

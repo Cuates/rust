@@ -1,3 +1,11 @@
 mkv-filter-metadata/backend/sidecars/
 mkv-filter-metadata/.claude/commands
 mkv-subtitle-converter/.claude/commands
+file-finder/.claude/commands
+
+# AI planning / session scratch files
+task.md
+implementation_plan.md
+
+# Local agent worktrees
+.claude/worktrees/
