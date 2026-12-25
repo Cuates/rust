@@ -19,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Safer writes**: subtitles are written to a hidden `.processing_tmp` folder and renamed into place, so a crash or cancel never leaves a half-written `.ass`. Empty temporary folders are removed after every run.
-- **Literal braces**: `{` and `}` in subtitle text are escaped instead of being read as ASS style blocks.
+- **Cue text safety**: valid ASS override blocks such as `{\an8}` are kept, stray `{` and `}` are escaped, HTML entities are decoded, `<br>` becomes a line break, a lone `<` is kept as text, and zero-width and control characters are removed. This applies to embedded tracks too.
 - **Run summary**: `process_mkv_directory` now returns a typed summary (`RunSummary`) with per-source counts.
 - **Window close**: closing the window during a run waits briefly for workers to stop, then deletes the files the run created.
 

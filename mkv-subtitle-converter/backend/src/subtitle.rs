@@ -80,28 +80,91 @@ pub fn decode_srt_bytes(bytes: &[u8]) -> (String, bool) {
 // Text and timestamp helpers
 // -----------------------------------------------------------------------------
 
-/// Converts SRT inline markup to ASS override tags and drops any other tag.
+/// Converts one line of SRT cue text to ASS cue text.
+///
+/// - `<i>`, `<b>`, `<u>` become ASS override tags, `<br>` becomes a line break and every
+///   other HTML tag is dropped. A lone `<` (as in "3 < 5") is ordinary text.
+/// - Valid ASS override blocks already in the text (`{\an8}`, `{\pos(10,20)}`) are kept so
+///   positioning still works. Any other brace is escaped so it displays as written.
+/// - HTML entities (`&amp;`, `&lt;`, `&nbsp;`, `&#233;`...) are decoded once.
+/// - Zero-width and byte-order-mark characters and control characters are removed, and
+///   tabs and Unicode line separators are turned into a space and a line break.
+///
+/// Bidirectional marks and the zero-width (non-)joiners are kept: right-to-left and Indic
+/// scripts need them.
 pub fn strip_srt_html(text: &str) -> String {
-    static RE_ITALIC_OPEN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)<i>").unwrap());
-    static RE_ITALIC_CLOSE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)</i>").unwrap());
-    static RE_BOLD_OPEN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)<b>").unwrap());
-    static RE_BOLD_CLOSE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)</b>").unwrap());
-    static RE_UNDERLINE_OPEN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)<u>").unwrap());
-    static RE_UNDERLINE_CLOSE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)</u>").unwrap());
-    static RE_REMAINING_TAGS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"<[^>]+>").unwrap());
+    static RE_TOKEN: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"(?i)</?(?:i|b|u)\s*>|<br\s*/?>|</?[a-z][^<>]*>|\{\\[^{}]*\}").unwrap()
+    });
+    static RE_ENTITY: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"&(#[xX][0-9a-fA-F]{1,6}|#[0-9]{1,7}|amp|lt|gt|quot|apos|nbsp);").unwrap()
+    });
 
-    let s = RE_ITALIC_OPEN.replace_all(text, "{\\i1}");
-    let s = RE_ITALIC_CLOSE.replace_all(&s, "{\\i0}");
-    let s = RE_BOLD_OPEN.replace_all(&s, "{\\b1}");
-    let s = RE_BOLD_CLOSE.replace_all(&s, "{\\b0}");
-    let s = RE_UNDERLINE_OPEN.replace_all(&s, "{\\u1}");
-    let s = RE_UNDERLINE_CLOSE.replace_all(&s, "{\\u0}");
-    RE_REMAINING_TAGS.replace_all(&s, "").to_string()
-}
+    fn is_dropped(c: char) -> bool {
+        matches!(c, '\u{200B}' | '\u{2060}' | '\u{FEFF}')
+            || (c.is_control() && !matches!(c, '\t' | '\u{2028}' | '\u{2029}'))
+    }
 
-/// Escapes literal braces so they are not read as ASS override blocks.
-pub fn escape_ass_braces(text: &str) -> String {
-    text.replace('{', "\\{").replace('}', "\\}")
+    fn plain(piece: &str) -> String {
+        let decoded = RE_ENTITY.replace_all(piece, |caps: &regex::Captures| {
+            let name = &caps[1];
+            match name {
+                "amp" => "&".to_string(),
+                "lt" => "<".to_string(),
+                "gt" => ">".to_string(),
+                "quot" => "\"".to_string(),
+                "apos" => "'".to_string(),
+                "nbsp" => "\u{a0}".to_string(),
+                _ => {
+                    let code = match name.strip_prefix(['#']) {
+                        Some(n) if n.starts_with(['x', 'X']) => u32::from_str_radix(&n[1..], 16),
+                        Some(n) => n.parse::<u32>(),
+                        None => unreachable!(),
+                    };
+                    match code.ok().and_then(char::from_u32) {
+                        Some(c) => c.to_string(),
+                        None => String::new(),
+                    }
+                }
+            }
+        });
+        let mut out = String::with_capacity(decoded.len());
+        for c in decoded.chars() {
+            match c {
+                '{' => out.push_str("\\{"),
+                '}' => out.push_str("\\}"),
+                '\t' => out.push(' '),
+                '\u{2028}' | '\u{2029}' => out.push_str("\\N"),
+                '\u{a0}' => out.push_str("\\h"),
+                c if is_dropped(c) => {}
+                c => out.push(c),
+            }
+        }
+        out
+    }
+
+    let mut out = String::with_capacity(text.len() + 16);
+    let mut last = 0;
+    for m in RE_TOKEN.find_iter(text) {
+        out.push_str(&plain(&text[last..m.start()]));
+        let tok = m.as_str();
+        let lower = tok.to_ascii_lowercase();
+        let compact: String = lower.chars().filter(|c| !c.is_whitespace()).collect();
+        out.push_str(match compact.as_str() {
+            "<i>" => "{\\i1}",
+            "</i>" => "{\\i0}",
+            "<b>" => "{\\b1}",
+            "</b>" => "{\\b0}",
+            "<u>" => "{\\u1}",
+            "</u>" => "{\\u0}",
+            "<br>" | "<br/>" => "\\N",
+            _ if tok.starts_with('{') => tok,
+            _ => "",
+        });
+        last = m.end();
+    }
+    out.push_str(&plain(&text[last..]));
+    out
 }
 
 /// Loose timestamp formatter kept for compatibility: `01:23:45,678` becomes `1:23:45.67`.
@@ -211,7 +274,7 @@ pub fn srt_text_to_ass(
             let end = parse_timestamp(end_raw)?;
             let lines: Vec<String> = block[idx + 1..]
                 .iter()
-                .map(|l| strip_srt_html(&escape_ass_braces(l.trim_end())))
+                .map(|l| strip_srt_html(l.trim_end()))
                 .filter(|l| !l.trim().is_empty())
                 .collect();
             if lines.is_empty() {
@@ -409,14 +472,84 @@ mod tests {
         assert!(ass.contains(",,A\\NB\n"));
     }
 
+    fn cue(text: &str) -> String {
+        let (ass, report) =
+            srt_text_to_ass(&format!("1\n00:00:01,000 --> 00:00:02,000\n{text}\n"), None).unwrap();
+        assert_eq!(report.cue_count, 1, "{text:?}");
+        let line = ass.lines().find(|l| l.starts_with("Dialogue:")).unwrap();
+        line.splitn(10, ',').nth(9).unwrap().to_string()
+    }
+
     #[test]
-    fn escapes_literal_braces_but_keeps_converted_tags() {
-        let (ass, _) = srt_text_to_ass(
-            "1\n00:00:01,000 --> 00:00:02,000\n<i>{x}</i> {\\an8}\n",
-            None,
-        )
-        .unwrap();
-        assert!(ass.contains(",,{\\i1}\\{x\\}{\\i0} \\{\\an8\\}\n"), "{ass}");
+    fn keeps_valid_override_blocks_and_escapes_stray_braces() {
+        assert_eq!(cue("{\\an8}Top"), "{\\an8}Top");
+        assert_eq!(cue("{\\pos(10,20)}Hi"), "{\\pos(10,20)}Hi");
+        assert_eq!(cue("{\\an8\\i1}x"), "{\\an8\\i1}x");
+        assert_eq!(cue("<i>{x}</i> {\\an8}"), "{\\i1}\\{x\\}{\\i0} {\\an8}");
+        assert_eq!(cue("a { b } c"), "a \\{ b \\} c");
+        assert_eq!(cue("{unclosed \\an8"), "\\{unclosed \\an8");
+        assert_eq!(cue("{{\\an8}}"), "\\{{\\an8}\\}");
+    }
+
+    #[test]
+    fn decodes_html_entities_once() {
+        assert_eq!(cue("Tom &amp; Jerry"), "Tom & Jerry");
+        assert_eq!(cue("&lt;b&gt;not bold&lt;/b&gt;"), "<b>not bold</b>");
+        assert_eq!(cue("&amp;lt;"), "&lt;");
+        assert_eq!(
+            cue("caf&#233; &#xE9; &quot;q&quot; it&apos;s"),
+            "caf\u{e9} \u{e9} \"q\" it's"
+        );
+        assert_eq!(cue("a&nbsp;b"), "a\\hb");
+        assert_eq!(cue("&#123;x&#125;"), "\\{x\\}");
+        assert_eq!(cue("&#0; &#xD800; &#1114112; ok"), "   ok");
+        assert_eq!(cue("fish & chips &unknown; &"), "fish & chips &unknown; &");
+    }
+
+    #[test]
+    fn lone_angle_brackets_are_text_and_unknown_tags_are_dropped() {
+        assert_eq!(cue("3 < 5 and 7 > 2"), "3 < 5 and 7 > 2");
+        assert_eq!(cue("<3 you"), "<3 you");
+        assert_eq!(
+            cue("<font color=\"#f00\">red</font> <FONT size=2>x</FONT>"),
+            "red x"
+        );
+        assert_eq!(
+            cue("<I>a</I><B>b</B>< u >c</u >"),
+            "{\\i1}a{\\i0}{\\b1}b{\\b0}< u >c{\\u0}"
+        );
+        assert_eq!(cue("a<br>b<BR/>c<br />d"), "a\\Nb\\Nc\\Nd");
+    }
+
+    #[test]
+    fn commas_and_backslashes_pass_through() {
+        assert_eq!(cue("Well, yes, sure, \"ok\""), "Well, yes, sure, \"ok\"");
+        assert_eq!(cue("a\\Nb \\h c"), "a\\Nb \\h c");
+        assert_eq!(cue("C:\\Users\\x"), "C:\\Users\\x");
+    }
+
+    #[test]
+    fn invisible_and_control_characters_are_removed() {
+        assert_eq!(cue("a\u{200B}b\u{2060}c\u{FEFF}d"), "abcd");
+        assert_eq!(cue("a\u{1}\u{7}\u{1B}b\u{7F}\u{85}c"), "abc");
+        assert_eq!(cue("a\tb"), "a b");
+        assert_eq!(cue("a\u{2028}b\u{2029}c"), "a\\Nb\\Nc");
+        assert_eq!(cue("a\u{a0}b"), "a\\hb");
+    }
+
+    #[test]
+    fn bidi_marks_and_joiners_are_kept() {
+        let rtl = "\u{202B}\u{5E9}\u{5DC}\u{5D5}\u{5DD}\u{202C}\u{200F} \u{200E}x\u{2067}y\u{2069}";
+        assert_eq!(cue(rtl), rtl);
+        let joined = "\u{6A9}\u{200C}\u{6A9}\u{200D}";
+        assert_eq!(cue(joined), joined);
+    }
+
+    #[test]
+    fn invisible_only_cue_is_dropped() {
+        let (_, report) =
+            srt_text_to_ass("1\n00:00:01,000 --> 00:00:02,000\n\u{200B}\u{FEFF}\n", None).unwrap();
+        assert_eq!((report.cue_count, report.dropped_cues), (0, 1));
     }
 
     #[test]

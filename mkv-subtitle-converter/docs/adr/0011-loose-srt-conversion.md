@@ -22,7 +22,7 @@ Both sources use `subtitle.rs`:
 
 - Input is decoded as UTF-8 (with or without BOM) or UTF-16 (by BOM). Anything else is read as Windows-1252 and **flagged as a guess**.
 - Cues are parsed from blank-line separated blocks. Blocks that look like content but cannot be converted (bad timestamps, no text, no timing line) are counted as **dropped**.
-- `{` and `}` in cue text are escaped so they are not read as ASS override blocks.
+- Valid ASS override blocks in the text (`{\an8}`, `{\pos(x,y)}`) are kept so positioning still works; any other brace is escaped. `<i>`, `<b>`, `<u>` and `<br>` become ASS tags or line breaks, other HTML tags are dropped, and a lone `<` is plain text. HTML entities (`&amp;`, `&lt;`, `&nbsp;`, `&#233;`) are decoded once. Zero-width and byte-order-mark characters and control characters are removed, tabs become spaces, and right-to-left marks and joiners are kept.
 - Cancellation is checked every 64 cues.
 - The result is a `ConversionReport { cue_count, dropped_cues, encoding_guessed }`.
 
@@ -66,5 +66,5 @@ Otherwise the source is kept and the reason is logged. A delete failure is a war
 ### Negative
 
 - Deleting a source is permanent by design. Users who want a safety net should keep the toggle off.
-- Escaping braces means SRT files that contain ASS override tags such as `{\an8}` show them as text.
+- A literal `\N`, `\n` or `\h` in SRT text is still read by ASS as a line break or non-breaking space. SRT has no standard escape for these, and files converted from ASS usually mean them, so they are left alone.
 - Windows-1252 is the only fallback encoding. Files in other legacy encodings are converted but their source is never deleted.

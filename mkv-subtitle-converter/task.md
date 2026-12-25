@@ -173,6 +173,11 @@ Phase A results: held back SvelteKit 3 (open advisories: 1 high, 1 moderate, 2 l
 - [x] Add `docs/adr/0011-loose-srt-conversion.md` covering mode design, collision policy, atomic writes and source deletion.
 - [x] GPL licence wording (Phase A follow-up): About modal, README, CHANGELOG and any licence notice say FFmpeg is GPL on Windows, Linux and macOS. Keep this in its own commit so it can move to the Phase A branch.
 
+## Domain 11b: Cue text safety and Phase A copy (approved 2026-12-25)
+
+- [x] Keep valid ASS override blocks such as `{\an8}`, escape only stray braces, decode HTML entities, strip invisible and control characters, test each case, and check a render with the bundled FFmpeg
+- [ ] Copy a60965a and bf18848 onto `worktree-phase-a-upgrades`, verify clippy and tests there, and verify this branch still sits on top of it
+
 ## Domain 12: Cleanup (required)
 
 - [x] Delete dummy MKV and SRT fixtures created for manual testing.
