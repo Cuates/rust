@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import '@testing-library/jest-dom';
+import '@testing-library/jest-dom/vitest';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import ThemeToggle from './ThemeToggle.svelte';
 import { config } from '#lib/stores/config.svelte.ts';

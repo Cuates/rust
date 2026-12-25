@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import '@testing-library/jest-dom';
+import '@testing-library/jest-dom/vitest';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import ConfirmationModal from './ConfirmationModal.svelte';
 
