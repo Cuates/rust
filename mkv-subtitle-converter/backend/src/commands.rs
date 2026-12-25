@@ -472,7 +472,9 @@ pub async fn process_mkv_directory<R: tauri::Runtime>(
 // =============================================================================
 
 #[tauri::command]
-pub async fn abort_mkv_directory_processing(state: tauri::State<'_, AppState>) -> Result<(), ()> {
+pub async fn abort_mkv_directory_processing(
+    state: tauri::State<'_, AppState>,
+) -> Result<(), AppError> {
     let mut session = state.process.lock().await;
     session.cancel.cancel();
 
@@ -914,7 +916,7 @@ mod tests {
             source_file: String::new(),
         };
         assert_eq!(
-            classify_result(&[md.clone()], &[], FileOutcome::Processed),
+            classify_result(std::slice::from_ref(&md), &[], FileOutcome::Processed),
             FileCategory::Success
         );
 
@@ -947,7 +949,7 @@ mod tests {
 
     #[test]
     fn test_sort_natural() {
-        let mut items = vec![
+        let mut items = [
             SubtitleMetadata {
                 file: "Track 10".into(),
                 language: String::new(),
