@@ -15,6 +15,8 @@
   --err: #ff99a4;
   --err-bg: #442726;
   --stop: #ff99a4;
+  --icon-folder: #ffb454;
+  --icon-found: #6ccb5f;
   color-scheme: dark;
 }
 
@@ -34,6 +36,8 @@
   --err: #c42b1c;
   --err-bg: #fde7e9;
   --stop: #c42b1c;
+  --icon-folder: #b45f06;
+  --icon-found: #0f7b0f;
   color-scheme: light;
 }
 
@@ -281,6 +285,14 @@ input {
     flex-shrink: 0;
     background: var(--card);
   }
+}
+
+.icon-folder {
+  color: var(--icon-folder);
+}
+
+.icon-found {
+  color: var(--icon-found);
 }
 
 .actions {
