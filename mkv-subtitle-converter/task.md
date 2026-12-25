@@ -17,7 +17,7 @@ Status legend: `- [ ]` Pending, `- [>]` In Progress, `- [x]` Completed.
 
 - Repository: `mkv-subtitle-converter` is one project inside the shared `rust` monorepo. MKV Filter Metadata publishes one shared release with all binaries; each app downloads only the files it needs. Workflows and root config may also be shared.
 - FFmpeg version: 9.1 on every supported platform. Linux uses the BtbN build (9.1 plus later fixes from the same branch).
-- FFmpeg licence: LGPL on Windows and Linux. macOS is treated as GPL, with its own notice.
+- FFmpeg licence: **GPL on every platform** (decided 2026-12-24: the shared release ships GPL builds; no LGPL builds will be published).
 - Intel Mac: dropped (no Intel sidecars, no Intel builds). Code signing: out of scope.
 - Dependencies: security fixes, compatible updates and major upgrades are all in scope, including `rusqlite`.
 - GitHub Actions: update, pin to commit SHAs, and use Dependabot for later updates.
@@ -46,7 +46,7 @@ A1 findings: `v2.0.0-binaries` is used only by `mkv-subtitle-converter/scripts/d
 - [x] Confirm each build has the Matroska demuxer and the SubRip decoder, encoder and muxer. Extract a real SubRip track with every build that can be run; report any platform that could not be tested. Windows and Linux (via WSL) verified and a real SubRip track extracted; macOS Apple Silicon could not be run here.
 - [x] Update `scripts/download-sidecars.mjs` (URL, file list and hashes) and `scripts/generate-hashes.mjs` to fetch only the FFmpeg and FFprobe files this app uses, not mkvmerge.
 - [x] Remove the Intel Mac target from this app's sidecar scripts, build workflow, configuration and docs.
-- [>] Update the About modal, README, CHANGELOG and licence notices: LGPL for Windows and Linux, GPL for macOS. CHANGELOG and README done for the Intel removal; **licence wording on hold**: the decision (LGPL for Windows and Linux) does not match the published GPL builds. Needs a decision.
+- [>] Update the About modal, README, CHANGELOG and licence notices to say GPL for FFmpeg on every platform. CHANGELOG and README done for the Intel removal; GPL wording is now decided and tracked in Domain 11 ("GPL licence wording").
 - [>] Replace the unreadable local `ffmpeg-aarch64-apple-darwin` file on CUATESWC and verify its hash. Not touched: that file lives in the main checkout, outside this worktree. `node scripts/download-sidecars.mjs` replaces it after the old hash fails.
 
 ## Domain A3: Dependencies
@@ -171,6 +171,7 @@ Phase A results: held back SvelteKit 3 (open advisories: 1 high, 1 moderate, 2 l
 
 - [ ] Update `frontend/src/routes/guide/+page.svelte`, `README.md`, `CHANGELOG.md`, `TESTING.md`, `docs/architecture.md`, `docs/KNOWLEDGE_GRAPH.md`.
 - [ ] Add `docs/adr/0011-loose-srt-conversion.md` covering mode design, collision policy, atomic writes and source deletion.
+- [ ] GPL licence wording (Phase A follow-up): About modal, README, CHANGELOG and any licence notice say FFmpeg is GPL on Windows, Linux and macOS. Keep this in its own commit so it can move to the Phase A branch.
 
 ## Domain 12: Cleanup (required)
 
