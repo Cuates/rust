@@ -149,4 +149,9 @@ describe('AboutModal Component', () => {
     changelogLink.focus();
     await fireEvent.keyDown(window, { key: 'Tab' });
   });
+
+  it('states that the bundled FFmpeg builds are GPL', () => {
+    render(AboutModal, { props: { onClose: vi.fn() } });
+    expect(screen.getByTestId('ffmpeg-license')).toHaveTextContent(/GPL/);
+  });
 });

@@ -135,6 +135,15 @@
           </ul>
         </div>
 
+        <div class="info-section">
+          <h3>Licensing</h3>
+          <p class="license-note" data-testid="ffmpeg-license">
+            This app is MIT licensed. The bundled FFmpeg and FFprobe programs are separate GPL
+            builds (GNU General Public License) that the app runs as separate programs. FFmpeg is a
+            trademark of Fabrice Bellard.
+          </p>
+        </div>
+
         <div class="info-section links">
           <a
             href="{GITHUB_REPO_PREFIX}tree/main/mkv-subtitle-converter"
@@ -193,6 +202,13 @@
 </div>
 
 <style lang="scss">
+  .license-note {
+    margin: 0;
+    font-size: 0.78rem;
+    line-height: 1.5;
+    color: var(--text-secondary);
+  }
+
   .modal-backdrop {
     position: fixed;
     inset: 0;
