@@ -1,4 +1,7 @@
 <script lang="ts">
+  import ArrowDown from '@lucide/svelte/icons/arrow-down';
+  import ArrowUp from '@lucide/svelte/icons/arrow-up';
+  import LogLineView from './LogLineView.svelte';
   import Check from '@lucide/svelte/icons/check';
   import Copy from '@lucide/svelte/icons/copy';
   import Save from '@lucide/svelte/icons/save';
@@ -151,7 +154,7 @@
     aria-atomic="false"
   >
     {#each pipeline.consoleLogs as log (log.id)}
-      <div class="log-line {getLogClass(log.text)}">{log.text}</div>
+      <div class="log-line {getLogClass(log.text)}"><LogLineView line={log.text} /></div>
     {:else}
       <div class="empty-log-msg">{UI_STRINGS.LOGS_WILL_APPEAR}</div>
     {/each}
@@ -165,7 +168,7 @@
         title={UI_STRINGS.SCROLL_TO_TOP}
         aria-label={UI_STRINGS.SCROLL_TO_TOP}
       >
-        ↑
+        <ArrowUp size={16} />
       </button>
     {/if}
     {#if !isAtBottom && pipeline.consoleLogs.length > 0}
@@ -175,7 +178,7 @@
         title={UI_STRINGS.SCROLL_TO_LATEST}
         aria-label={UI_STRINGS.SCROLL_TO_LATEST}
       >
-        ↓
+        <ArrowDown size={16} />
       </button>
     {/if}
   </div>
@@ -303,13 +306,13 @@
     font-weight: 600;
   }
   .log-warning {
-    color: #eab308;
+    color: var(--warning-color);
   }
   .log-success {
-    color: #22c55e;
+    color: var(--success-color);
   }
   .log-info {
-    color: var(--accent-color);
+    color: var(--info-color);
   }
 
   .empty-log-msg {

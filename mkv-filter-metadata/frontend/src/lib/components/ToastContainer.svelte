@@ -83,10 +83,10 @@
 
   .toast-success {
     &::before {
-      background-color: #22c55e;
+      background-color: var(--success-color);
     }
     .toast-icon {
-      color: #22c55e;
+      color: var(--success-color);
     }
   }
 
@@ -101,10 +101,10 @@
 
   .toast-warning {
     &::before {
-      background-color: #eab308;
+      background-color: var(--warning-color);
     }
     .toast-icon {
-      color: #eab308;
+      color: var(--warning-color);
     }
   }
 

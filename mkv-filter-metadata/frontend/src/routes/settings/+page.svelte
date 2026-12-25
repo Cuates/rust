@@ -1,4 +1,10 @@
 <script lang="ts">
+  import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+  import HardDrive from '@lucide/svelte/icons/hard-drive';
+  import Monitor from '@lucide/svelte/icons/monitor';
+  import Moon from '@lucide/svelte/icons/moon';
+  import Sun from '@lucide/svelte/icons/sun';
+  import Zap from '@lucide/svelte/icons/zap';
   import {
     shortcuts,
     resetShortcutsToDefaults,
@@ -95,14 +101,14 @@
   function executeReset() {
     if (isConfigDefault() && isShortcutsDefault()) {
       showResetModal = false;
-      addToast('ℹ️ Settings and shortcuts are already at their default values.', 'info');
+      addToast('Settings and shortcuts are already at their default values.', 'info');
       return;
     }
 
     resetConfigToDefaults();
     resetShortcutsToDefaults();
     showResetModal = false;
-    addToast('✅ Settings and shortcuts restored to defaults.', 'success');
+    addToast('Settings and shortcuts restored to defaults.', 'success');
   }
 
   async function executeClearHistory() {
@@ -110,10 +116,10 @@
       await invoke<void>(TAURI_COMMANDS.CLEAR_PROCESSING_HISTORY);
       historyCount = await invoke<number>(TAURI_COMMANDS.GET_HISTORY_COUNT);
       showClearHistoryModal = false;
-      addToast('✅ Database history cleared successfully.', 'success');
+      addToast('Database history cleared successfully.', 'success');
     } catch (e) {
       console.error(e);
-      addToast(`❌ Failed to clear database history: ${e}`, 'error');
+      addToast(`Failed to clear database history: ${e}`, 'error');
     }
   }
 </script>
@@ -125,7 +131,9 @@
 <main class="app-container">
   <header class="navbar-layer">
     <div style="display: flex; align-items: center; gap: 1rem;">
-      <a class="back-btn" href="/" style="text-decoration: none;">←</a>
+      <a class="back-btn" href="/" aria-label="Back" style="text-decoration: none;">
+        <ArrowLeft size={22} />
+      </a>
       <h1>Settings</h1>
     </div>
   </header>
@@ -137,15 +145,15 @@
       <div class="segmented-control">
         <label>
           <input type="radio" value="system" bind:group={config.theme} />
-          <span>System 💻</span>
+          <span class="seg-label"><Monitor size={16} /> System</span>
         </label>
         <label>
           <input type="radio" value="light" bind:group={config.theme} />
-          <span>Light ☀️</span>
+          <span class="seg-label"><Sun size={16} /> Light</span>
         </label>
         <label>
           <input type="radio" value="dark" bind:group={config.theme} />
-          <span>Dark 🌙</span>
+          <span class="seg-label"><Moon size={16} /> Dark</span>
         </label>
       </div>
     </div>
@@ -276,7 +284,9 @@
                   }
                 }}
               />
-              <span style="padding: 0.35rem; font-size: 0.85rem;">SSD / NVMe ⚡</span>
+              <span class="seg-label" style="padding: 0.35rem; font-size: 0.85rem;">
+                <Zap size={14} /> SSD / NVMe
+              </span>
             </label>
             <label>
               <input
@@ -289,7 +299,9 @@
                   }
                 }}
               />
-              <span style="padding: 0.35rem; font-size: 0.85rem;">HDD 💽</span>
+              <span class="seg-label" style="padding: 0.35rem; font-size: 0.85rem;">
+                <HardDrive size={14} /> HDD
+              </span>
             </label>
           </div>
         </div>
@@ -677,6 +689,13 @@
       opacity: 0.5;
       cursor: not-allowed;
     }
+  }
+
+  .seg-label {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
   }
 
   .segmented-control {

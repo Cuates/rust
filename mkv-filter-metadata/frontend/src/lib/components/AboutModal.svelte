@@ -1,4 +1,10 @@
 <script lang="ts">
+  import Boxes from '@lucide/svelte/icons/boxes';
+  import Clapperboard from '@lucide/svelte/icons/clapperboard';
+  import Flame from '@lucide/svelte/icons/flame';
+  import Hexagon from '@lucide/svelte/icons/hexagon';
+  import Package from '@lucide/svelte/icons/package';
+  import ScanSearch from '@lucide/svelte/icons/scan-search';
   import { fade, scale } from 'svelte/transition';
   import { openUrl } from '@tauri-apps/plugin-opener';
   import { appState } from '$lib/stores/config.svelte';
@@ -123,19 +129,28 @@
           <div class="info-section">
             <h3>Technology Stack</h3>
             <ul class="tech-stack">
-              <li><span>🦀</span> <strong>Tauri:</strong> {__TAURI_VERSION__}</li>
-              <li><span>🔥</span> <strong>Svelte:</strong> {__SVELTE_VERSION__}</li>
-              <li><span>🟢</span> <strong>Node.js:</strong> {__NODE_VERSION__}</li>
               <li>
-                <span>🎞️</span> <strong>FFmpeg:</strong>
+                <span class="tech-icon"><Package size={16} /></span> <strong>Tauri:</strong>
+                {__TAURI_VERSION__}
+              </li>
+              <li>
+                <span class="tech-icon"><Flame size={16} /></span> <strong>Svelte:</strong>
+                {__SVELTE_VERSION__}
+              </li>
+              <li>
+                <span class="tech-icon"><Hexagon size={16} /></span> <strong>Node.js:</strong>
+                {__NODE_VERSION__}
+              </li>
+              <li>
+                <span class="tech-icon"><Clapperboard size={16} /></span> <strong>FFmpeg:</strong>
                 {appState.ffmpegVersion || 'Loading...'}
               </li>
               <li>
-                <span>🔎</span> <strong>FFprobe:</strong>
+                <span class="tech-icon"><ScanSearch size={16} /></span> <strong>FFprobe:</strong>
                 {appState.ffprobeVersion || 'Loading...'}
               </li>
               <li>
-                <span>📦</span> <strong>MKVMerge:</strong>
+                <span class="tech-icon"><Boxes size={16} /></span> <strong>MKVMerge:</strong>
                 {appState.mkvmergeVersion || 'Loading...'}
               </li>
             </ul>
@@ -313,10 +328,12 @@
         grid-template-columns: 1fr 1fr;
         gap: 0.5rem;
 
-        span {
+        .tech-icon {
           display: inline-flex;
           width: 20px;
           justify-content: center;
+          vertical-align: -0.2em;
+          color: var(--accent-text);
         }
       }
     }

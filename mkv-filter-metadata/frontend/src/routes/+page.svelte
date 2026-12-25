@@ -276,7 +276,7 @@
         TAURI_EVENTS.LARGE_BATCH_WARNING,
         (event) => {
           addToast(
-            `⚠️ Large batch detected (${event.payload} files). Please ensure sufficient disk space.`,
+            `Large batch detected (${event.payload} files). Please ensure sufficient disk space.`,
             'warning'
           );
         }
@@ -295,7 +295,7 @@
         pipeline.resourceThrottled = event.payload.throttled;
         if (event.payload.throttled) {
           addToast(
-            `⚠️ Resource limits exceeded (CPU: ${event.payload.cpu_percent.toFixed(
+            `Resource limits exceeded (CPU: ${event.payload.cpu_percent.toFixed(
               0
             )}%, Memory left: ${event.payload.available_memory_percent.toFixed(
               0
@@ -303,7 +303,7 @@
             'warning'
           );
         } else {
-          addToast('✅ Resources recovered. Resuming pipeline...', 'success');
+          addToast('Resources recovered. Resuming pipeline...', 'success');
         }
       });
 
