@@ -13,6 +13,59 @@ pub enum AppError {
     FfprobeFailed(String),
     #[error("Process error: {0}")]
     Process(String),
+    #[error("Output error: {0}")]
+    Output(#[from] OutputError),
+}
+
+/// Typed failures of the temp-then-rename output pipeline.
+#[derive(Debug, Error)]
+pub enum OutputError {
+    #[error("Cannot create temporary folder {path}: {source}")]
+    TempDirCreate {
+        path: String,
+        source: std::io::Error,
+    },
+    #[error("Destination {path} is locked or not writable: {source}")]
+    DestinationLocked {
+        path: String,
+        source: std::io::Error,
+    },
+    #[error("Temporary file and destination are on different volumes: {path}")]
+    CrossVolume { path: String },
+    #[error("Output file is missing or empty: {path}")]
+    EmptyOutput { path: String },
+    #[error("Output verification failed: {check}")]
+    VerificationFailed { check: VerifyCheck },
+    #[error("Output file operation failed on {path}: {source}")]
+    Io {
+        path: String,
+        source: std::io::Error,
+    },
+}
+
+/// Which verification check rejected a finished output file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VerifyCheck {
+    Probe,
+    VideoStream,
+    Duration,
+}
+
+impl std::fmt::Display for VerifyCheck {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let text = match self {
+            VerifyCheck::Probe => "ffprobe could not read the file",
+            VerifyCheck::VideoStream => "no video stream found",
+            VerifyCheck::Duration => "duration differs from the source",
+        };
+        f.write_str(text)
+    }
+}
+
+impl Serialize for OutputError {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&self.to_string())
+    }
 }
 
 fn serialize_io_error<S>(error: &std::io::Error, serializer: S) -> Result<S::Ok, S::Error>

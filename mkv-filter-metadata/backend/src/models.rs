@@ -122,6 +122,7 @@ pub struct ProcessSession {
     pub cancel: tokio_util::sync::CancellationToken,
     pub output_set: std::collections::HashSet<std::sync::Arc<PathBuf>>, // For fast dedup
     pub output_dirs: Vec<PathBuf>,
+    pub tmp_dirs: Vec<PathBuf>,
 }
 
 impl Default for ProcessSession {
@@ -130,6 +131,7 @@ impl Default for ProcessSession {
             cancel: tokio_util::sync::CancellationToken::new(),
             output_set: std::collections::HashSet::new(),
             output_dirs: Vec::new(),
+            tmp_dirs: Vec::new(),
         }
     }
 }

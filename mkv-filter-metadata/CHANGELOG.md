@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Output files are now written to a hidden `.processing_tmp` folder beside `processed_files`, verified with `ffprobe` (video stream present, duration within 2 seconds or 1 percent of the source) and then moved into place with an atomic rename. `processed_files` only ever contains complete files.
+- Re-processing a source replaces its earlier output only after the new file is verified. A failed or cancelled run keeps the earlier output. Two different sources that map to the same name get `_1`, `_2` suffixes in a stable order.
+- The processing history database stores the output path of each processed source (new nullable `output_path` column, added automatically).
 - Redesigned the interface: rounded cards, indigo accent, softer inputs and shadows in both Dark and Light themes.
 - Replaced the overall progress bar with a circular progress ring (hidden while nothing is running).
 - Replaced hand-written inline SVGs and the settings emoji with Lucide icons (`@lucide/svelte`).
@@ -16,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Cancelling a run no longer leaves a half-written file in `processed_files`; leftover temporary files from a crash are swept at the start of the next run.
+- Recursive scans no longer pick up files inside `processed_files` and `.processing_tmp` as new inputs.
 - The last-run storage delta now shows files that shrank as a negative change (for example `-12.00%`, green) and files that grew as a positive change (red).
 
 ## [2.5.0] - 2026-08-02

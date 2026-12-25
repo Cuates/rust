@@ -43,7 +43,48 @@ pub fn init_db_at_path(app_dir: &std::path::Path) -> std::result::Result<Connect
             .map_err(|e| AppError::Process(format!("Failed to set user_version: {}", e)))?;
     }
 
+    if version < 2 {
+        add_output_path_column(&conn)?;
+        conn.execute_batch("PRAGMA user_version = 2;")
+            .map_err(|e| AppError::Process(format!("Failed to set user_version: {}", e)))?;
+    }
+
     Ok(conn)
+}
+
+/// Adds the nullable `output_path` column if it is not there yet. Safe to run repeatedly.
+pub fn add_output_path_column(conn: &Connection) -> std::result::Result<(), AppError> {
+    let has_column = conn
+        .prepare("SELECT output_path FROM processed_files LIMIT 0")
+        .is_ok();
+    if !has_column {
+        conn.execute(
+            "ALTER TABLE processed_files ADD COLUMN output_path TEXT",
+            [],
+        )
+        .map_err(|e| AppError::Process(format!("Failed to add output_path column: {}", e)))?;
+    }
+    Ok(())
+}
+
+/// Returns the source file that recorded `output_path` as its output, if any.
+pub fn find_source_for_output(
+    db: &Connection,
+    output_path: &str,
+) -> std::result::Result<Option<String>, AppError> {
+    let mut stmt = db
+        .prepare("SELECT file_path FROM processed_files WHERE output_path = ?1")
+        .map_err(|e| AppError::Process(format!("DB prep error: {}", e)))?;
+    let mut rows = stmt
+        .query([output_path])
+        .map_err(|e| AppError::Process(format!("DB query error: {}", e)))?;
+    match rows
+        .next()
+        .map_err(|e| AppError::Process(format!("DB row error: {}", e)))?
+    {
+        Some(row) => Ok(row.get(0).ok()),
+        None => Ok(None),
+    }
 }
 
 pub fn is_file_processed(
@@ -82,10 +123,11 @@ pub fn mark_file_processed(
     path: &str,
     size: u64,
     modified: u64,
+    output_path: Option<&str>,
 ) -> std::result::Result<(), AppError> {
     db.execute(
-        "INSERT OR REPLACE INTO processed_files (file_path, original_size, modified_timestamp) VALUES (?1, ?2, ?3)",
-        rusqlite::params![path, size, modified],
+        "INSERT OR REPLACE INTO processed_files (file_path, original_size, modified_timestamp, output_path) VALUES (?1, ?2, ?3, ?4)",
+        rusqlite::params![path, size, modified, output_path],
     ).map_err(|e| AppError::Process(format!("DB insert error: {}", e)))?;
     Ok(())
 }
@@ -118,6 +160,7 @@ mod tests {
             [],
         )
         .unwrap();
+        add_output_path_column(&conn).unwrap();
         conn
     }
 
@@ -133,7 +176,7 @@ mod tests {
         assert!(!processed);
 
         // Mark as processed
-        mark_file_processed(&db, path, size, modified).unwrap();
+        mark_file_processed(&db, path, size, modified, None).unwrap();
 
         // Verify processed
         let processed = is_file_processed(&db, path, size, modified).unwrap();
@@ -151,7 +194,7 @@ mod tests {
         let size = 1024;
         let modified = 123456789;
 
-        mark_file_processed(&db, path, size, modified).unwrap();
+        mark_file_processed(&db, path, size, modified, None).unwrap();
         assert!(is_file_processed(&db, path, size, modified).unwrap());
 
         clear_history(&db).unwrap();
@@ -166,10 +209,10 @@ mod tests {
 
         assert_eq!(get_history_count(&db).unwrap(), 0);
 
-        mark_file_processed(&db, "/test/video1.mkv", 1024, 123456789).unwrap();
+        mark_file_processed(&db, "/test/video1.mkv", 1024, 123456789, None).unwrap();
         assert_eq!(get_history_count(&db).unwrap(), 1);
 
-        mark_file_processed(&db, "/test/video2.mkv", 2048, 123456789).unwrap();
+        mark_file_processed(&db, "/test/video2.mkv", 2048, 123456789, None).unwrap();
         assert_eq!(get_history_count(&db).unwrap(), 2);
 
         clear_history(&db).unwrap();
@@ -190,9 +233,36 @@ mod tests {
         let version: u32 = conn
             .query_row("PRAGMA user_version", [], |row| row.get(0))
             .unwrap_or(0);
-        assert_eq!(version, 1);
+        assert_eq!(version, 2);
 
         // Clean up
         let _ = std::fs::remove_dir_all(temp_dir);
+    }
+
+    #[test]
+    fn test_output_path_lookup() {
+        let db = setup_in_memory_db();
+        mark_file_processed(&db, "/in/a.mp4", 1, 1, Some("/in/processed_files/a.mkv")).unwrap();
+        assert_eq!(
+            find_source_for_output(&db, "/in/processed_files/a.mkv").unwrap(),
+            Some("/in/a.mp4".to_string())
+        );
+        assert_eq!(find_source_for_output(&db, "/other.mkv").unwrap(), None);
+    }
+
+    #[test]
+    fn test_add_output_path_column_is_idempotent_and_keeps_old_rows() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute(
+            "CREATE TABLE processed_files (file_path TEXT PRIMARY KEY, original_size INTEGER, modified_timestamp INTEGER)",
+            [],
+        )
+        .unwrap();
+        conn.execute("INSERT INTO processed_files VALUES ('/old.mkv', 5, 6)", [])
+            .unwrap();
+        add_output_path_column(&conn).unwrap();
+        add_output_path_column(&conn).unwrap();
+        assert!(is_file_processed(&conn, "/old.mkv", 5, 6).unwrap());
+        assert_eq!(find_source_for_output(&conn, "/x.mkv").unwrap(), None);
     }
 }

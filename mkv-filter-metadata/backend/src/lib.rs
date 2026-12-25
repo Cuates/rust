@@ -3,6 +3,7 @@ pub mod constants;
 pub mod error;
 pub mod history;
 pub mod models;
+pub mod output;
 pub mod process;
 
 use crate::models::AppState;

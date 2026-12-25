@@ -168,6 +168,7 @@ backend/                          # Rust + Tauri v2 Native System Layer
 │   ├── lib.rs                    # Plugin registration & invoke handler setup
 │   ├── main.rs                   # Tauri application entry point
 │   ├── models.rs                 # Rust type definitions (enums, structs, state)
+│   ├── output.rs                 # .processing_tmp temp-then-rename writes, verification, stale sweep
 │   └── process.rs                # FFmpeg pipeline, codec logic, arg builders
 ├── .gitignore                    # Backend git ignore rules
 ├── build.rs                      # Tauri build script
