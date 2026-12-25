@@ -217,7 +217,7 @@
           {/if}
         </div>
         <button class="btn" onclick={pickFolder} disabled={isSearching}>
-          <Folder size={16} /> Browse
+          <Folder size={16} class="icon-folder" /> Browse
         </button>
       </div>
       {#if isRootPathError(validationError)}
@@ -301,8 +301,12 @@
           <div class="indeterminate-thumb"></div>
         </div>
         <div class="monitor-stats">
-          <span><Folder size={16} /> Scanned <strong>{liveDirsScanned}</strong></span>
-          <span><Search size={16} /> Found <strong>{liveFilesFound}</strong></span>
+          <span>
+            <Folder size={16} class="icon-folder" /> Scanned <strong>{liveDirsScanned}</strong>
+          </span>
+          <span>
+            <Search size={16} class="icon-found" /> Found <strong>{liveFilesFound}</strong>
+          </span>
         </div>
       </div>
     {/if}
@@ -354,7 +358,7 @@
             <Check size={16} />
             <span class="wrap">Saved to {savedTo}</span>
             <button class="btn small" onclick={() => openFolder(savedTo)}>
-              <FolderOpen size={14} /> Open folder
+              <FolderOpen size={14} class="icon-folder" /> Open folder
             </button>
           </div>
         {/if}
