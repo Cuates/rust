@@ -61,4 +61,4 @@ cargo fmt
 ## Continuous Integration
 
 - We use GitHub Actions for automated testing.
-- **Intel Mac Support**: We have explicitly opted out of running CI on Intel Macs (macos-13) and will not implement a scheduled weekly job for it either. This is a pragmatic decision to avoid extreme queue times (>1 hour) on the GitHub free tier. Apple Silicon (macos-latest) provides sufficient validation for macOS CI logic.
+- **Intel Mac Support**: Intel Macs are no longer supported (no Intel sidecars or builds), so there is no Intel CI job. Apple Silicon (macos-latest) is the only macOS target.

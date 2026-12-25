@@ -25,14 +25,13 @@
   "devEngines": {
     "packageManager": {
       "name": "pnpm",
-      "version": "^11.7.0",
+      "version": "^11.11.0",
       "onFail": "download"
     }
   },
-
   "type": "module",
   "devDependencies": {
-    "@tauri-apps/cli": "^2.11.4",
-    "markdownlint-cli": "^0.49.1"
+    "@tauri-apps/cli": "^2.13.1",
+    "markdownlint-cli": "^0.50.1"
   }
 }

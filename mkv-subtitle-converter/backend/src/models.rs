@@ -10,8 +10,10 @@ use std::path::PathBuf;
 pub enum IpcPayloadData {
     StartedScanned {
         #[serde(rename = "totalCount")]
+        #[specta(type = f64)]
         total_count: usize,
         #[serde(rename = "folderCounts")]
+        #[specta(type = std::collections::HashMap<String, f64>)]
         folder_counts: std::collections::HashMap<String, usize>,
     },
     FolderStatusUpdate {
@@ -19,7 +21,9 @@ pub enum IpcPayloadData {
         status: String,
     },
     FileProcessed {
+        #[specta(type = f64)]
         processed: usize,
+        #[specta(type = f64)]
         converted: usize,
         #[serde(rename = "fileCompleted")]
         file_completed: Option<String>,
@@ -65,7 +69,9 @@ pub struct SubtitleMetadata {
 #[serde(rename_all = "camelCase")]
 pub struct DirectoryStats {
     pub exists: bool,
+    #[specta(type = f64)]
     pub file_count: usize,
+    #[specta(type = f64)]
     pub total_size_bytes: u64,
     pub files: Vec<FileStat>,
 }
@@ -75,6 +81,7 @@ pub struct DirectoryStats {
 #[serde(rename_all = "camelCase")]
 pub struct FileStat {
     pub name: String,
+    #[specta(type = f64)]
     pub size_bytes: u64,
 }
 

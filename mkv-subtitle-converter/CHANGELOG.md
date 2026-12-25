@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Sidecars**: FFmpeg and FFprobe are now version 9.1, downloaded from the shared `mkv-filter-metadata-sidecars-2026-12` release with pinned SHA-256 hashes.
+- **Lint**: the Rust lint (`cargo clippy -D warnings`) passes again; `abort_mkv_directory_processing` now returns `Result<(), AppError>` and two test-only warnings were cleaned up.
+- **Licensing**: the bundled FFmpeg and FFprobe builds are GPL on every platform (Windows, Linux and macOS). The About modal and README now say so.
+- **Platforms**: Intel macOS (`x86_64-apple-darwin`) is no longer supported; macOS builds target Apple Silicon only.
+
 ## [1.11.0] - 2026-08-09
 
 ### Added

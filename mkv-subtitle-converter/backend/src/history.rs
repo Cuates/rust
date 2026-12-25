@@ -76,8 +76,8 @@ pub fn is_file_processed(
     if let Some(row) = rows.next().map_err(|e| AppError::Process {
         message: format!("DB row error: {}", e),
     })? {
-        let saved_size: u64 = row.get(0).unwrap_or(0);
-        let saved_modified: u64 = row.get(1).unwrap_or(0);
+        let saved_size = row.get::<_, i64>(0).unwrap_or(0) as u64;
+        let saved_modified = row.get::<_, i64>(1).unwrap_or(0) as u64;
         if saved_size == size && saved_modified == modified {
             return Ok(true);
         }
@@ -96,7 +96,7 @@ pub fn mark_file_processed(
     db.execute(
         "INSERT OR REPLACE INTO processed_files \
          (file_path, original_size, modified_timestamp) VALUES (?1, ?2, ?3)",
-        rusqlite::params![path, size, modified],
+        rusqlite::params![path, size as i64, modified as i64],
     )
     .map_err(|e| AppError::Process {
         message: format!("DB insert error: {}", e),
@@ -123,8 +123,8 @@ pub fn load_cache(
         message: format!("DB row error: {}", e),
     })? {
         let path: String = row.get(0).unwrap_or_default();
-        let size: u64 = row.get(1).unwrap_or(0);
-        let modified: u64 = row.get(2).unwrap_or(0);
+        let size = row.get::<_, i64>(1).unwrap_or(0) as u64;
+        let modified = row.get::<_, i64>(2).unwrap_or(0) as u64;
         cache.insert((path, size, modified));
     }
 
@@ -144,7 +144,7 @@ pub fn flush_cache(
             .prepare("INSERT OR REPLACE INTO processed_files (file_path, original_size, modified_timestamp) VALUES (?1, ?2, ?3)")
             .map_err(|e| AppError::Process { message: format!("DB prepare error: {}", e) })?;
         for (path, size, modified) in new_records {
-            stmt.execute(rusqlite::params![path, size, modified])
+            stmt.execute(rusqlite::params![path, *size as i64, *modified as i64])
                 .map_err(|e| AppError::Process {
                     message: format!("DB insert error: {}", e),
                 })?;
@@ -158,10 +158,10 @@ pub fn flush_cache(
 
 /// Returns the total number of processed file records in the database.
 pub fn get_history_count(db: &Connection) -> std::result::Result<usize, AppError> {
-    let count: usize = db
+    let count: i64 = db
         .query_row("SELECT COUNT(*) FROM processed_files", [], |row| row.get(0))
         .unwrap_or(0);
-    Ok(count)
+    Ok(count as usize)
 }
 
 /// Removes all history entries, forcing every file to be re-processed on the next run.

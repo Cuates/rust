@@ -12,6 +12,8 @@ A professional-grade, high-performance desktop utility designed to scan local di
 
 Built on top of a highly optimized **pnpm monorepo workspace architecture**, the app cleanly splits its responsibilities across a reactive **Svelte 5 / SvelteKit** web-view frontend layout layer and a native **Tauri v2 / Rust** system execution backend layer. Crucially, the app ships completely self-contained by embedding cross-platform, static **FFmpeg** and **FFprobe** architecture sidecars, completely removing the requirement for users to have global dependencies installed on their operating systems.
 
+> **Licensing:** this project's code is MIT licensed. The bundled FFmpeg and FFprobe sidecars are third-party **GPL** builds on every platform (Windows, Linux and macOS), run as separate programs. If you redistribute the app, you must also comply with the GPL for those binaries.
+
 ---
 
 ## 📖 Documentation Directory
@@ -41,7 +43,7 @@ Before attempting to compile or run the application locally, ensure your develop
 ### Operating System Build Pillars
 
 - **Windows 11 / 10:** Install the **Visual Studio C++ Build Tools** through the official installer. Ensure the "Desktop development with C++" workload is selected.
-- **macOS (Intel & Silicon):** Install the official command line development environment by executing `xcode-select --install` inside your terminal application.
+- **macOS (Apple Silicon):** Install the official command line development environment by executing `xcode-select --install` inside your terminal application.
 - **Linux (\*nix Distros):** System-wide C-compilers and developer system packages for WebKit are mandatory. For Debian/Ubuntu distributions, execute the following block:
 
 ```bash

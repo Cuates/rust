@@ -69,10 +69,10 @@
           <span class="highlight">Esc</span> to quickly close it and safely return focus to the
           queue.
           <br /><br />
-          <em
-            >Note: If you manually delete or corrupt the underlying report files, the app will
-            gracefully handle it and notify you that the data is no longer available.</em
-          >
+          <em>
+            Note: If you manually delete or corrupt the underlying report files, the app will
+            gracefully handle it and notify you that the data is no longer available.
+          </em>
         </li>
         <li>
           <strong>Smart Skips & Retries:</strong> The application uses an internal history cache to
@@ -117,12 +117,16 @@
         <h3>Parallel Processing</h3>
         <p class="text-sm">
           You can control how many files are processed simultaneously by adjusting the <span
-            class="highlight">"Parallel File Processing"</span
+            class="highlight"
           >
+            "Parallel File Processing"
+          </span>
           slider in the <!-- eslint-disable-next-line svelte/no-navigation-without-resolve --><a
             href="/settings"
-            class="guide-link">Settings</a
-          > page. Increasing this value will utilize more of your computer's CPU and disk I/O to speed
+            class="guide-link"
+          >
+            Settings
+          </a> page. Increasing this value will utilize more of your computer's CPU and disk I/O to speed
           up bulk conversions. The application dynamically processes files across the entire queue based
           on this concurrency limit.
         </p>

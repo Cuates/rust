@@ -83,8 +83,10 @@
     <span
       class="metric-value elapsed"
       class:long={elapsed.length > 9}
-      class:very-long={elapsed.length > 13}>{elapsed}</span
+      class:very-long={elapsed.length > 13}
     >
+      {elapsed}
+    </span>
   </div>
 </div>
 

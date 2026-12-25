@@ -135,6 +135,15 @@
           </ul>
         </div>
 
+        <div class="info-section">
+          <h3>Licensing</h3>
+          <p class="license-note" data-testid="ffmpeg-license">
+            This app is MIT licensed. The bundled FFmpeg and FFprobe programs are separate GPL
+            builds (GNU General Public License) that the app runs as separate programs. FFmpeg is a
+            trademark of Fabrice Bellard.
+          </p>
+        </div>
+
         <div class="info-section links">
           <a
             href="{GITHUB_REPO_PREFIX}tree/main/mkv-subtitle-converter"
@@ -155,10 +164,11 @@
               stroke-linecap="round"
               stroke-linejoin="round"
               class="icon"
-              ><path
-                d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"
-              ></path></svg
             >
+              <path
+                d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"
+              ></path>
+            </svg>
             GitHub Repository
           </a>
           <span class="separator">•</span>
@@ -169,8 +179,10 @@
             onclick={(e) => {
               e.preventDefault();
               openExternal(`${GITHUB_REPO_PREFIX}blob/main/mkv-subtitle-converter/CHANGELOG.md`);
-            }}>Changelog</a
+            }}
           >
+            Changelog
+          </a>
           <span class="separator">•</span>
           <a
             href="{GITHUB_REPO_PREFIX}blob/main/mkv-subtitle-converter/LICENSE"
@@ -179,8 +191,10 @@
             onclick={(e) => {
               e.preventDefault();
               openExternal(`${GITHUB_REPO_PREFIX}blob/main/mkv-subtitle-converter/LICENSE`);
-            }}>MIT License</a
+            }}
           >
+            MIT License
+          </a>
         </div>
       </div>
     </div>
@@ -188,6 +202,13 @@
 </div>
 
 <style lang="scss">
+  .license-note {
+    margin: 0;
+    font-size: 0.78rem;
+    line-height: 1.5;
+    color: var(--text-secondary);
+  }
+
   .modal-backdrop {
     position: fixed;
     inset: 0;

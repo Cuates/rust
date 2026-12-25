@@ -1,6 +1,6 @@
 use backend_lib::models::*;
 use specta::Types;
-use specta_zod::{BigIntExportBehavior, Zod};
+use specta_zod::Zod;
 
 fn main() {
     let mut builder = Types::default();
@@ -12,11 +12,16 @@ fn main() {
     builder.register_mut::<FileStat>();
 
     let mut zod_str = Zod::default()
-        .bigint(BigIntExportBehavior::Number)
         .export(&builder, &specta_serde::Format)
         .unwrap();
 
-    // Workaround for specta-zod 0.0.3 alphabetically sorting types,
+    // Counts and byte sizes are declared `#[specta(type = f64)]` in models.rs because specta
+    // forbids exporting usize/u64. f64 is exported as nullable (non-finite JSON numbers become
+    // null), which cannot happen for these values, so restore the plain number type.
+    zod_str = zod_str.replace("z.number().nullable()", "z.number()");
+    zod_str = zod_str.replace(": number | null", ": number");
+
+    // Workaround for specta-zod 0.0.x alphabetically sorting types,
     // which might cause ReferenceError if DirectoryStats comes before FileStat.
     zod_str = zod_str.replace(
         "z.array(FileStatSchema)",
