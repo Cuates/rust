@@ -5,6 +5,8 @@
   import { toast } from '$lib/stores/toast.svelte';
   import { CMD_READ_SESSION_LOG, CMD_CHECK_SESSION_LOG, CMD_SAVE_LOG_FILE } from '$lib/constants';
   import { getLogClass } from '$lib/utils/logClassifier';
+  import { shortToolVersion } from '$lib/utils/version';
+  import { appState } from '$lib/stores/config.svelte';
 
   interface Props {
     logs: string[];
@@ -12,6 +14,9 @@
   }
 
   let { logs, maxHeight = '300px' }: Props = $props();
+
+  const ffmpegShort = $derived(shortToolVersion(appState.ffmpegVersion));
+  const ffprobeShort = $derived(shortToolVersion(appState.ffprobeVersion));
 
   let containerEl: HTMLDivElement;
   let autoScroll = $state(true);
@@ -123,6 +128,12 @@
 <div class="terminal-container" style:height={maxHeight}>
   <div class="terminal-header-row">
     <h3>Real-time Output Pipeline Log</h3>
+    <div class="version-chips">
+      {#if ffmpegShort}<span class="chip" data-testid="chip-ffmpeg">FFmpeg {ffmpegShort}</span>{/if}
+      {#if ffprobeShort}<span class="chip" data-testid="chip-ffprobe">
+          FFprobe {ffprobeShort}
+        </span>{/if}
+    </div>
     {#if logs.length > 0}
       <div class="terminal-actions">
         <button
@@ -266,6 +277,24 @@
       font-weight: 600;
       color: var(--text-primary);
     }
+  }
+
+  .version-chips {
+    display: flex;
+    gap: 6px;
+    margin-right: auto;
+    margin-left: 10px;
+    flex-wrap: wrap;
+  }
+
+  .chip {
+    font-size: 0.68rem;
+    color: var(--text-secondary);
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    padding: 2px 8px;
+    white-space: nowrap;
   }
 
   .terminal-actions {

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import type { RunSummary } from '$lib/types/ipc';
+import type { RunSummary, SourceCounts } from '$lib/types/ipc';
 import {
   pipeline,
   resetPipeline,
@@ -167,5 +167,70 @@ describe('Pipeline Store Timer', () => {
   it('handles folder status updates', () => {
     handleFolderStatusUpdate('/test', 'processing');
     expect(pipeline.directoryStatuses).toEqual({ '/test': 'processing' });
+  });
+});
+
+describe('pipeline store: run summary and sources', () => {
+  const counts = (over: Partial<SourceCounts> = {}): SourceCounts => ({
+    found: 0,
+    succeeded: 0,
+    failed: 0,
+    skipped: 0,
+    skippedExisting: 0,
+    noTracks: 0,
+    notStarted: 0,
+    ...over
+  });
+
+  it('records MKV and SRT counts from the scan', () => {
+    resetPipeline();
+    handleStartedScanned(5, { '/a': 5 }, 3, 2);
+    expect(pipeline.mkvFound).toBe(3);
+    expect(pipeline.srtFound).toBe(2);
+    resetPipeline();
+    expect(pipeline.mkvFound).toBe(0);
+    expect(pipeline.srtFound).toBe(0);
+  });
+
+  it('applies the typed run summary', () => {
+    resetPipeline();
+    handleFinished({
+      seconds: 4,
+      milliseconds: 250,
+      successFile: '/ok',
+      failureFile: '/bad',
+      folderStatuses: { '/ok': 'done' },
+      succeededFiles: 3,
+      failedFiles: 1,
+      skippedFiles: 2,
+      skippedExisting: 4,
+      noTracksFiles: 5,
+      sourceDeleted: 2,
+      cancelled: false,
+      embedded: counts({ found: 3, succeeded: 1 }),
+      loose: counts({ found: 4, succeeded: 2, skippedExisting: 2 })
+    });
+    expect(pipeline.status).toBe('done');
+    expect(pipeline.filesSkippedExisting).toBe(4);
+    expect(pipeline.sourcesDeleted).toBe(2);
+    expect(pipeline.embeddedCounts.found).toBe(3);
+    expect(pipeline.looseCounts.skippedExisting).toBe(2);
+    expect(pipeline.directoryStatuses).toEqual({ '/ok': 'done' });
+  });
+
+  it('marks a cancelled summary as cancelled', () => {
+    resetPipeline();
+    handleFinished({ cancelled: true, notStartedFiles: 3 });
+    expect(pipeline.status).toBe('cancelled');
+  });
+
+  it('counts a folder file once when only the final event carries the folder', () => {
+    resetPipeline();
+    // Two per-track events (no folder) and one final per-file event for a two-track MKV.
+    handleFileProcessed(0, 1);
+    handleFileProcessed(0, 2);
+    handleFileProcessed(1, 2, '/movies');
+    expect(pipeline.completedFilesPerDir).toEqual({ '/movies': 1 });
+    expect(pipeline.tracksConverted).toBe(2);
   });
 });

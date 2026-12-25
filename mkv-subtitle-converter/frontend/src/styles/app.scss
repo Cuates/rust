@@ -15,7 +15,7 @@ body {
   font-family: v.$font-family;
   font-size: 14px;
   line-height: 1.5;
-  background-color: var(--bg-color);
+  background-color: var(--bg-canvas);
   color: var(--text-primary);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -171,5 +171,17 @@ input[type='checkbox'] {
   &.tooltip-left.success::after {
     opacity: 1;
     transform: translateY(0) scale(1);
+  }
+}
+
+// ── Reduced motion ──────────────────────────────────────────────────────────
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
   }
 }

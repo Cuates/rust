@@ -8,6 +8,10 @@
     filesFailed?: number;
     filesSkipped?: number;
     filesNoTracks?: number;
+    filesSkippedExisting?: number;
+    sourcesDeleted?: number;
+    mkvFound?: number;
+    srtFound?: number;
     tracksConverted: number;
     progress: number; // 0-100
     elapsedSeconds: number;
@@ -22,12 +26,23 @@
     filesFailed = 0,
     filesSkipped = 0,
     filesNoTracks = 0,
+    filesSkippedExisting = 0,
+    sourcesDeleted = 0,
+    mkvFound = 0,
+    srtFound = 0,
     tracksConverted,
     progress,
     elapsedSeconds,
     elapsedMs,
     status
   }: Props = $props();
+
+  // "12 MKV · 3 SRT" once a run has scanned; only the sources that were found are listed.
+  const foundBreakdown = $derived(
+    [mkvFound > 0 ? `${mkvFound} MKV` : '', srtFound > 0 ? `${srtFound} SRT` : '']
+      .filter(Boolean)
+      .join(' · ')
+  );
 
   const elapsed = $derived(
     elapsedSeconds > 0 || elapsedMs > 0 ? formatDuration(elapsedSeconds, elapsedMs) : '—'
@@ -66,6 +81,9 @@
   <div class="metric-card">
     <span class="metric-label">Files Found</span>
     <span class="metric-value">{totalFiles}</span>
+    {#if foundBreakdown}
+      <span class="metric-sub" data-testid="found-breakdown">{foundBreakdown}</span>
+    {/if}
   </div>
 
   <div class="metric-card">
@@ -74,7 +92,7 @@
   </div>
 
   <div class="metric-card">
-    <span class="metric-label">Tracks Converted</span>
+    <span class="metric-label">Subtitles Converted</span>
     <span class="metric-value accent">{tracksConverted}</span>
   </div>
 
@@ -91,7 +109,7 @@
 </div>
 
 {#if status === 'done' || status === 'cancelled'}
-  <div class="metrics-grid breakdown-grid-4">
+  <div class="metrics-grid breakdown-grid" aria-live="polite">
     <div class="metric-card">
       <span class="metric-label">Succeeded</span>
       <span class="metric-value success-text">{filesSucceeded}</span>
@@ -104,17 +122,27 @@
       <span class="metric-label">Skipped</span>
       <span class="metric-value secondary-text">{filesSkipped}</span>
     </div>
+    <div class="metric-card" data-testid="existing-metric">
+      <span class="metric-label">Already Exists</span>
+      <span class="metric-value secondary-text">{filesSkippedExisting}</span>
+    </div>
     <div class="metric-card" data-testid="no-tracks-metric">
       <span class="metric-label">No Tracks</span>
       <span class="metric-value secondary-text">{filesNoTracks}</span>
     </div>
+    {#if sourcesDeleted > 0}
+      <div class="metric-card" data-testid="deleted-metric">
+        <span class="metric-label">Sources Deleted</span>
+        <span class="metric-value secondary-text">{sourcesDeleted}</span>
+      </div>
+    {/if}
   </div>
 {/if}
 
 {#if status === 'processing' || status === 'done' || status === 'cancelled'}
   <div class="progress-section">
     <div class="progress-label">
-      <span>
+      <span role="status">
         {status === 'processing' ? 'Processing…' : status === 'done' ? 'Complete' : 'Cancelled'}
         {#if eta}
           <span class="eta"> ({eta})</span>
@@ -140,7 +168,7 @@
 <style lang="scss">
   .metrics-grid {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
     gap: 12px;
     margin-bottom: 12px;
 
@@ -149,13 +177,9 @@
     }
   }
 
-  .breakdown-grid-4 {
-    grid-template-columns: repeat(4, 1fr);
+  .breakdown-grid {
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
     margin-bottom: 16px;
-
-    @media (max-width: 680px) {
-      grid-template-columns: repeat(2, 1fr);
-    }
   }
 
   .metric-card {
@@ -179,6 +203,12 @@
     text-transform: uppercase;
     letter-spacing: 0.05em;
     color: var(--text-secondary);
+  }
+
+  .metric-sub {
+    font-size: 0.72rem;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
   }
 
   .metric-value {
@@ -205,7 +235,7 @@
     }
 
     &.success-text {
-      color: #22c55e;
+      color: var(--success-color);
     }
 
     &.danger-text {
@@ -249,7 +279,7 @@
     transition: width 0.3s ease-out;
 
     &.done {
-      background: #22c55e;
+      background: var(--success-color);
     }
 
     &.cancelled {

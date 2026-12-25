@@ -12,7 +12,14 @@ import type { IpcPayloadData } from '$lib/types/ipc';
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: vi.fn().mockImplementation((cmd) => {
     if (cmd === 'get_directory_stats') {
-      return Promise.resolve({ exists: true, file_count: 0, total_size_bytes: 0, files: [] });
+      return Promise.resolve({
+        exists: true,
+        fileCount: 0,
+        totalSizeBytes: 0,
+        mkvCount: 0,
+        srtCount: 0,
+        files: []
+      });
     }
     return Promise.resolve({});
   }),
@@ -50,9 +57,41 @@ vi.mock('@tauri-apps/plugin-notification', () => ({
   sendNotification: vi.fn().mockResolvedValue(null)
 }));
 
+const counts = () => ({
+  found: 0,
+  succeeded: 0,
+  failed: 0,
+  skipped: 0,
+  skippedExisting: 0,
+  noTracks: 0,
+  notStarted: 0
+});
+
+/** A complete run summary as the backend returns it. */
+const summary = (seconds: number, succeeded: number) => ({
+  successFile: '',
+  failureFile: '',
+  seconds,
+  milliseconds: 0,
+  folderStatuses: {},
+  succeededFiles: succeeded,
+  failedFiles: 0,
+  skippedFiles: 0,
+  skippedExisting: 0,
+  noTracksFiles: 0,
+  notStartedFiles: 0,
+  sourceDeleted: 0,
+  cancelled: false,
+  embedded: counts(),
+  loose: counts()
+});
+
 describe('+page.svelte', () => {
   beforeEach(() => {
     config.input_directories = [];
+    config.conversion_mode = 'embedded';
+    config.collision_policy = 'skip';
+    config.delete_source_srt = true;
     resetPipeline();
     vi.clearAllMocks();
   });
@@ -61,7 +100,7 @@ describe('+page.svelte', () => {
     render(Page);
     expect(screen.getByText('MKV Subtitle Extractor')).toBeInTheDocument();
     expect(
-      screen.getByText('Batch-convert embedded subtitle tracks to ASS format')
+      screen.getByText('Batch-convert embedded and loose subtitles to ASS format')
     ).toBeInTheDocument();
     expect(screen.getByText('Start Conversion')).toBeInTheDocument();
   });
@@ -80,21 +119,54 @@ describe('+page.svelte', () => {
     expect(startBtn.closest('button')).not.toBeDisabled();
   });
 
+  it('passes the conversion options to the backend', async () => {
+    config.input_directories = ['/path/to/movies'];
+    config.conversion_mode = 'both';
+    config.collision_policy = 'keepBoth';
+    config.delete_source_srt = false;
+    render(Page);
+
+    vi.mocked(invoke).mockResolvedValueOnce(summary(1, 1));
+    await fireEvent.click(screen.getByText('Start Conversion'));
+
+    expect(invoke).toHaveBeenCalledWith(
+      'process_mkv_directory',
+      expect.objectContaining({
+        mode: 'both',
+        collision: 'keepBoth',
+        deleteSourceSrt: false
+      })
+    );
+  });
+
+  it('warns about permanent deletion only when loose sources will be deleted', async () => {
+    config.input_directories = ['/path/to/movies'];
+    config.conversion_mode = 'loose';
+    config.delete_source_srt = true;
+    const { unmount } = render(Page);
+    expect(screen.getByRole('note')).toHaveTextContent('permanently deleted');
+    expect(screen.getByText('Start Conversion').closest('button')).toHaveAttribute(
+      'title',
+      expect.stringContaining('permanently delete')
+    );
+    unmount();
+
+    config.conversion_mode = 'embedded';
+    render(Page);
+    expect(screen.queryByRole('note')).not.toBeInTheDocument();
+    expect(screen.getByText('Start Conversion').closest('button')).not.toHaveAttribute(
+      'title',
+      expect.stringContaining('permanently delete')
+    );
+  });
+
   it('clicking Start Conversion invokes process_mkv_directory', async () => {
     config.input_directories = ['/path/to/movies'];
     render(Page);
 
     // Setup invoke mock to return a valid finished payload
     vi.mocked(invoke).mockResolvedValueOnce({
-      success_file: '',
-      failure_file: '',
-      seconds: 1,
-      milliseconds: 0,
-      folder_statuses: {},
-      succeeded_files: 1,
-      failed_files: 0,
-      skipped_files: 0,
-      no_tracks_files: 0
+      ...summary(1, 1)
     });
 
     const startBtn = screen.getByText('Start Conversion');
@@ -169,20 +241,19 @@ describe('+page.svelte', () => {
 
     vi.mocked(invoke).mockImplementation((cmd, args) => {
       if (cmd === 'get_directory_stats') {
-        return Promise.resolve({ exists: true, file_count: 0, total_size_bytes: 0, files: [] });
+        return Promise.resolve({
+          exists: true,
+          fileCount: 0,
+          totalSizeBytes: 0,
+          mkvCount: 0,
+          srtCount: 0,
+          files: []
+        });
       }
       if (cmd === 'process_mkv_directory') {
         capturedChannel = (args as { onProgress: Channel<IpcPayloadData> }).onProgress;
         return Promise.resolve({
-          success_file: '',
-          failure_file: '',
-          seconds: 0,
-          milliseconds: 0,
-          folder_statuses: {},
-          succeeded_files: 0,
-          failed_files: 0,
-          skipped_files: 0,
-          no_tracks_files: 0
+          ...summary(0, 0)
         });
       }
       return Promise.resolve({});

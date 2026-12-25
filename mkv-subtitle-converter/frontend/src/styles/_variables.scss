@@ -23,6 +23,13 @@ $font-mono: 'JetBrains Mono', 'Cascadia Code', 'Fira Code', 'Consolas', monospac
   --border-color: #e5e7eb;
   --tooltip-bg: #ffffff;
   --tooltip-text: #111827;
+  // Shared layout tokens (same across the MKV tools; each app keeps its own accent colour).
+  --bg-canvas: var(--bg-color);
+  --card-radius: 14px;
+  --card-shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.08);
+  --divider: var(--border-color);
+  --success-color: #16a34a;
+  --warning-color: #b45309;
 }
 
 // ── Dark theme ─────────────────────────────────────────────────────────
@@ -42,4 +49,7 @@ $font-mono: 'JetBrains Mono', 'Cascadia Code', 'Fira Code', 'Consolas', monospac
   --border-color: #30363d;
   --tooltip-bg: #161b22;
   --tooltip-text: #e6edf3;
+  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.02);
+  --success-color: #4ade80;
+  --warning-color: #fbbf24;
 }

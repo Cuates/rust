@@ -146,25 +146,25 @@ Phase A results: held back SvelteKit 3 (open advisories: 1 high, 1 moderate, 2 l
 
 ## Domain 8: Frontend components and layout
 
-- [ ] New `ConversionPanel.svelte`: Embedded / Loose / Both selection cards with live counts, shared "Include subfolders" toggle, collision segmented control, delete-source toggle (disabled or hidden when Embedded is selected, since it only applies to loose .srt files), read-only ASS style chip.
-- [ ] `routes/+page.svelte`: two-column (800px) and three-column (1400px) workspace shell; sticky Start / Stop in the left column; pass the new options to `invoke`; update Start label and success toast.
-- [ ] `DirectoryQueue.svelte`: key stats cache by folder, recursive flag and mode; show `N MKV · M SRT` badge.
-- [ ] `MetricsPanel.svelte`: always mounted (idle, active, last run); add "Already exists" and per-source counts; relabel "Subtitles converted".
-- [ ] `TerminalLog.svelte`: use `logClassifier`; add FFmpeg / FFprobe version chips.
-- [ ] `routes/settings/+page.svelte`: default mode, default collision policy, delete-source default.
-- [ ] Start button tooltip: say when source `.srt` files will be permanently deleted. Show it only in Loose or Both mode with the toggle on.
-- [ ] Accessibility: radiogroup keyboard support, `aria-live` on metrics, reduced-motion guard.
+- [x] New `ConversionPanel.svelte`: Embedded / Loose / Both selection cards with live counts, shared "Include subfolders" toggle, collision segmented control, delete-source toggle (disabled or hidden when Embedded is selected, since it only applies to loose .srt files), read-only ASS style chip.
+- [x] `routes/+page.svelte`: two-column (800px) and three-column (1400px) workspace shell; sticky Start / Stop in the left column; pass the new options to `invoke`; update Start label and success toast.
+- [x] `DirectoryQueue.svelte`: key stats cache by folder, recursive flag and mode; show `N MKV · M SRT` badge.
+- [x] `MetricsPanel.svelte`: always mounted (idle, active, last run); add "Already exists" and per-source counts; relabel "Subtitles converted".
+- [x] `TerminalLog.svelte`: use `logClassifier`; add FFmpeg / FFprobe version chips.
+- [x] `routes/settings/+page.svelte`: default mode, default collision policy, delete-source default.
+- [x] Start button tooltip: say when source `.srt` files will be permanently deleted. Show it only in Loose or Both mode with the toggle on.
+- [x] Accessibility: radiogroup keyboard support, `aria-live` on metrics, reduced-motion guard.
 
 ## Domain 9: Styling
 
-- [ ] `frontend/src/styles/_variables.scss`: add `--bg-canvas` alias, card radius and shadow, divider, success and warning tokens. Keep indigo `--accent-color`. Map the reference's card colour to `--bg-panel`, not `--bg-surface`.
-- [ ] `frontend/src/styles/app.scss`: workspace shell classes, breakpoints, themed scrollbars, shared transitions.
-- [ ] Verify dark and light themes at 800px, 1400px and wider.
+- [x] `frontend/src/styles/_variables.scss`: add `--bg-canvas` alias, card radius and shadow, divider, success and warning tokens. Keep indigo `--accent-color`. Map the reference's card colour to `--bg-panel`, not `--bg-surface`.
+- [x] `frontend/src/styles/app.scss`: workspace shell classes, breakpoints, themed scrollbars, shared transitions.
+- [x] Verify dark and light themes at 800px, 1400px and wider.
 
 ## Domain 10: Tests and verification
 
-- [ ] Vitest: `ConversionPanel`, pipeline and config stores, `MetricsPanel` states, `logClassifier`, `page.test.ts` wiring.
-- [ ] Run `cargo test`, `cargo clippy`, `pnpm lint`, `pnpm check`, `pnpm test:unit`, and confirm `generate:types` produces no diff.
+- [x] Vitest: `ConversionPanel`, pipeline and config stores, `MetricsPanel` states, `logClassifier`, `page.test.ts` wiring.
+- [x] Run `cargo test`, `cargo clippy`, `pnpm lint`, `pnpm check`, `pnpm test:unit`, and confirm `generate:types` produces no diff.
 - [ ] Manual matrix from the plan (10 scenarios), with expected results updated for source deletion and for Overwrite ignoring the history, plus: loose run deletes sources only for successful files; skip, empty and cancelled files keep theirs.
 
 ## Domain 11: Documentation

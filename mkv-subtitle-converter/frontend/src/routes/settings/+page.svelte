@@ -3,7 +3,7 @@
   import { isConflict } from '$lib/stores/shortcuts.svelte';
   import { toast } from '$lib/stores/toast.svelte';
   import ConfirmationModal from '$lib/components/ConfirmationModal.svelte';
-  import { CMD_GET_HISTORY_COUNT, CMD_CLEAR_PROCESSING_HISTORY } from '$lib/constants';
+  import { CMD_GET_HISTORY_COUNT, CMD_CLEAR_PROCESSING_HISTORY, UI_STRINGS } from '$lib/constants';
   import { onMount } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
   import { isPermissionGranted, requestPermission } from '@tauri-apps/plugin-notification';
@@ -151,6 +151,57 @@
           <span class="label">Dark</span>
         </label>
       </div>
+    </section>
+
+    <section class="settings-section">
+      <h2>Conversion Defaults</h2>
+      <p class="description">
+        These are the options the main screen starts with. Changing them here or on the main screen
+        is the same setting.
+      </p>
+
+      <strong class="subheading" id="default-mode-label">Subtitle source</strong>
+      <div class="theme-selector" role="radiogroup" aria-labelledby="default-mode-label">
+        {#each ['embedded', 'loose', 'both'] as const as m (m)}
+          <label class={['theme-option', { active: config.conversion_mode === m }]}>
+            <input type="radio" name="default-mode" value={m} bind:group={config.conversion_mode} />
+            <span class="label">{UI_STRINGS.mode[m].label}</span>
+          </label>
+        {/each}
+      </div>
+
+      <strong class="subheading" id="default-collision-label">
+        If the .ass file already exists
+      </strong>
+      <div class="theme-selector" role="radiogroup" aria-labelledby="default-collision-label">
+        {#each ['skip', 'overwrite', 'keepBoth'] as const as p (p)}
+          <label class={['theme-option', { active: config.collision_policy === p }]}>
+            <input
+              type="radio"
+              name="default-collision"
+              value={p}
+              bind:group={config.collision_policy}
+            />
+            <span class="label">{UI_STRINGS.collision[p].label}</span>
+          </label>
+        {/each}
+      </div>
+
+      <label class="toggle-label" for="delete-source-toggle">
+        <div class="toggle-control">
+          <input
+            id="delete-source-toggle"
+            type="checkbox"
+            bind:checked={config.delete_source_srt}
+            class="toggle-input"
+          />
+          <span class="toggle-track"></span>
+        </div>
+        <span class="toggle-text">
+          <strong>{UI_STRINGS.deleteSource.label}</strong>
+          <span>{UI_STRINGS.deleteSource.description}</span>
+        </span>
+      </label>
     </section>
 
     <section class="settings-section">
@@ -380,6 +431,13 @@
       font-size: 1.1rem;
       color: var(--text-primary);
     }
+  }
+
+  .subheading {
+    display: block;
+    margin: 14px 0 8px;
+    font-size: 0.85rem;
+    color: var(--text-primary);
   }
 
   .description {

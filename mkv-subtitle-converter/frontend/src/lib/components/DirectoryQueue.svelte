@@ -6,6 +6,7 @@
   import { config } from '$lib/stores/config.svelte';
   import { matchesShortcut } from '$lib/stores/shortcuts.svelte';
   import { CMD_GET_DIRECTORY_STATS, CMD_READ_REPORT_FILE } from '$lib/constants';
+  import type { DirectoryStats } from '$lib/types/ipc';
 
   interface ReportItem {
     path?: string;
@@ -29,6 +30,8 @@
     onRemove: (folder: string) => void;
     onClearAll: () => void;
     onReorder: (newFolders: string[]) => void;
+    /** Called whenever the combined MKV / SRT counts of the queued folders change. */
+    onStats?: (totals: { mkv: number; srt: number }) => void;
     isDragging?: boolean;
   }
 
@@ -42,6 +45,7 @@
     onRemove,
     onClearAll,
     onReorder,
+    onStats,
     isDragging = false
   }: Props = $props();
 
@@ -52,8 +56,17 @@
   let autoScrollDirection = 0;
   let autoScrollRAF: number | null = null;
   let queueBoxEl = $state<HTMLElement | null>(null);
-  let statsCache = $state<Record<string, number>>({});
-  let filesCache = $state<Record<string, string[]>>({});
+  interface FolderStats {
+    mkv: number;
+    srt: number;
+    names: string[];
+  }
+  // Keyed by folder and the include-subfolders flag. Stats are always requested for both
+  // sources, so switching the conversion mode only changes what is displayed, not what is fetched.
+  let statsCache = $state<Record<string, FolderStats>>({});
+  const statsKey = (folder: string, recursive: boolean) => `${recursive ? 'r' : 'f'}|${folder}`;
+  const statsFor = (folder: string): FolderStats | undefined =>
+    statsCache[statsKey(folder, config.recursive)];
 
   let activeReportFolder = $state<string | null>(null);
   let activeReportData = $state<{
@@ -63,25 +76,64 @@
 
   $effect(() => {
     const wanted = new Set(folders);
+    const recursive = config.recursive;
     folders.forEach(async (folder) => {
-      if (statsCache[folder] !== undefined) return;
+      const key = statsKey(folder, recursive);
+      if (statsCache[key] !== undefined) return;
       try {
-        const stats = await invoke<{ file_count: number; files: { name: string }[] }>(
-          CMD_GET_DIRECTORY_STATS,
-          {
-            dirPath: folder,
-            recursive: config.recursive
-          }
-        );
+        const stats = await invoke<DirectoryStats>(CMD_GET_DIRECTORY_STATS, {
+          dirPath: folder,
+          recursive,
+          mode: 'both'
+        });
         if (wanted.has(folder)) {
-          statsCache[folder] = stats.file_count;
-          filesCache[folder] = stats.files.map((f) => f.name);
+          statsCache[key] = {
+            mkv: stats.mkvCount ?? 0,
+            srt: stats.srtCount ?? 0,
+            names: stats.files.map((f) => f.name)
+          };
         }
       } catch (e) {
         console.error('Failed to get directory stats', e);
       }
     });
   });
+
+  // Combined counts for the conversion panel.
+  $effect(() => {
+    let mkv = 0;
+    let srt = 0;
+    for (const folder of folders) {
+      const st = statsFor(folder);
+      if (st) {
+        mkv += st.mkv;
+        srt += st.srt;
+      }
+    }
+    onStats?.({ mkv, srt });
+  });
+
+  /** The files a run in the current mode would pick up, by extension. */
+  function namesInMode(st: FolderStats): string[] {
+    const mode = config.conversion_mode;
+    return st.names.filter((n) => {
+      const lower = n.toLowerCase();
+      return (
+        (mode !== 'loose' && lower.endsWith('.mkv')) ||
+        (mode !== 'embedded' && lower.endsWith('.srt'))
+      );
+    });
+  }
+
+  /** "12 MKV", "3 SRT" or "12 MKV · 3 SRT", depending on the mode. Empty when nothing matches. */
+  function countLabel(st: FolderStats | undefined): string {
+    if (!st) return '';
+    const mode = config.conversion_mode;
+    const parts: string[] = [];
+    if (mode !== 'loose' && st.mkv > 0) parts.push(`${st.mkv} MKV`);
+    if (mode !== 'embedded' && st.srt > 0) parts.push(`${st.srt} SRT`);
+    return parts.join(' · ');
+  }
 
   let reportModalContainer: HTMLElement | undefined = $state(undefined);
   let reportCloseBtn: HTMLButtonElement | undefined = $state(undefined);
@@ -96,7 +148,8 @@
   });
 
   function getTooltip(folder: string): string | undefined {
-    const files = filesCache[folder];
+    const st = statsFor(folder);
+    const files = st ? namesInMode(st) : undefined;
     if (!files || files.length === 0) return undefined;
     if (files.length <= 10) return files.join('\n');
     return [...files.slice(0, 10), `...and ${files.length - 10} more`].join('\n');
@@ -631,9 +684,9 @@
                         {folderCounts[folder]} files
                       {/if}
                     </span>
-                  {:else if statsCache[folder] !== undefined && statsCache[folder] > 0}
+                  {:else if countLabel(statsFor(folder))}
                     <span class="badge badge-outline" title={getTooltip(folder)}>
-                      {statsCache[folder]} files
+                      {countLabel(statsFor(folder))}
                     </span>
                   {/if}
                 </span>
