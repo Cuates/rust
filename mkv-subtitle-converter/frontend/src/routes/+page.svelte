@@ -19,7 +19,7 @@
   import TerminalLog from '#lib/components/TerminalLog.svelte';
   import AboutModal from '#lib/components/AboutModal.svelte';
   import ConfirmationModal from '#lib/components/ConfirmationModal.svelte';
-
+  import ThemeToggle from '#lib/components/ThemeToggle.svelte';
   import { config, configState } from '#lib/stores/config.svelte.ts';
   import { toast } from '#lib/stores/toast.svelte.ts';
   import {
@@ -153,7 +153,7 @@
         // Large-batch warning event.
         unlistenBatch = await listen<number>(EVENT_LARGE_BATCH_WARNING, (e) => {
           toast.warning(
-            `⚠️ Large batch detected: ${e.payload} MKV files. This may take a while.`,
+            `Large batch detected: ${e.payload} MKV files. This may take a while.`,
             0 // sticky
           );
         });
@@ -312,8 +312,8 @@
   async function onFinished() {
     const msg =
       pipeline.tracksConverted > 0
-        ? `✅ Done! Converted ${pipeline.tracksConverted} subtitle(s).`
-        : `✅ Done. No subtitles were converted.`;
+        ? `Done! Converted ${pipeline.tracksConverted} subtitle(s).`
+        : `Done. No subtitles were converted.`;
 
     toast.success(msg);
 
@@ -361,6 +361,8 @@
     </div>
 
     <div class="header-actions">
+      <ThemeToggle />
+
       <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
       <a href="/guide" class="icon-btn" title="How To Use" aria-label="Open Guide">
         <CircleQuestionMark />

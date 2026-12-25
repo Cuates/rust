@@ -82,10 +82,10 @@
   }
 
   .toast-success::before {
-    background-color: #22c55e;
+    background-color: var(--success-color);
   }
   .toast-success .toast-icon {
-    color: #22c55e;
+    color: var(--success-color);
   }
 
   .toast-error::before {
@@ -96,17 +96,17 @@
   }
 
   .toast-warning::before {
-    background-color: #eab308;
+    background-color: var(--warning-color);
   }
   .toast-warning .toast-icon {
-    color: #eab308;
+    color: var(--warning-color);
   }
 
   .toast-info::before {
-    background-color: var(--accent-color);
+    background-color: var(--info-color);
   }
   .toast-info .toast-icon {
-    color: var(--accent-color);
+    color: var(--info-color);
   }
 
   .toast-icon {

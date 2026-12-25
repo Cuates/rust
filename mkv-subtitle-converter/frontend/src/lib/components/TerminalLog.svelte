@@ -11,6 +11,7 @@
     CMD_CHECK_SESSION_LOG,
     CMD_SAVE_LOG_FILE
   } from '#lib/constants.ts';
+  import LogLineView from './LogLineView.svelte';
   import { getLogClass } from '#lib/utils/logClassifier.ts';
   import { shortToolVersion } from '#lib/utils/version.ts';
   import { appState } from '#lib/stores/config.svelte.ts';
@@ -184,7 +185,7 @@
       <span class="log-placeholder">Output will appear here once processing starts…</span>
     {:else}
       {#each logs as line, i (i)}
-        <div class="log-line {getLogClass(line)}">{line}</div>
+        <div class="log-line {getLogClass(line)}"><LogLineView {line} /></div>
       {/each}
     {/if}
   </div>
@@ -336,17 +337,17 @@
     color: var(--danger-color, #f87171);
   }
   .log-warn {
-    color: #eab308;
+    color: var(--warning-color, #eab308);
   }
   .log-success {
-    color: #4ade80;
+    color: var(--success-color, #4ade80);
   }
   .log-header {
     color: var(--text-primary);
     font-weight: 500;
   }
   .log-info {
-    color: #60a5fa;
+    color: var(--info-color, #60a5fa);
   }
 
   .scroll-buttons {

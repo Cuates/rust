@@ -30,6 +30,7 @@ $font-mono: 'JetBrains Mono', 'Cascadia Code', 'Fira Code', 'Consolas', monospac
   --divider: var(--border-color);
   --success-color: #16a34a;
   --warning-color: #b45309;
+  --info-color: #2563eb;
 }
 
 // ── Dark theme ─────────────────────────────────────────────────────────
@@ -52,4 +53,5 @@ $font-mono: 'JetBrains Mono', 'Cascadia Code', 'Fira Code', 'Consolas', monospac
   --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.02);
   --success-color: #4ade80;
   --warning-color: #fbbf24;
+  --info-color: #60a5fa;
 }
