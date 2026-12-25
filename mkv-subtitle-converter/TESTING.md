@@ -53,6 +53,8 @@ cargo fmt
 
 ### Writing Rust Tests
 
+- The shared subtitle engine (`subtitle.rs`), discovery and collisions (`work.rs`) and loose SRT conversion (`loose.rs`) are pure, so their tests run on every platform. Any test that deletes a source file must create its own throwaway fixture in a `tempfile` directory and never touch real subtitle files.
+
 - Place `#[cfg(test)]` modules at the bottom of the file you are testing.
 - For logic that touches the filesystem (e.g. checking paths, parsing SRTs), use the `tempfile` crate to generate isolated, disposable test directories.
 - **Property-Based Testing**: Use the `proptest` crate to generate large permutations of inputs for functions with complex edge cases (like the SRT to ASS conversion parsing logic) to ensure no unexpected panics.

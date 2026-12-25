@@ -100,6 +100,46 @@
     </section>
 
     <section class="guide-section">
+      <h2>Choosing What To Convert</h2>
+      <p class="description">
+        The <span class="highlight">Conversion</span> panel on the left controls every run.
+      </p>
+      <div class="mode-card">
+        <h3>Subtitle Source</h3>
+        <p class="text-sm">
+          <strong>Embedded</strong> extracts subtitle tracks from inside your MKV files (the
+          default).
+          <strong>Loose</strong> converts <code>.srt</code> files that sit next to your videos into
+          a same-named <code>.ass</code>, for example <code>Movie.en.srt</code> becomes
+          <code>Movie.en.ass</code>. <strong>Both</strong> does both in one run. Each card shows how
+          many files were found in your queued folders. Turn on
+          <span class="highlight">Include subfolders</span> to search inside nested folders too.
+        </p>
+      </div>
+      <div class="mode-card">
+        <h3>If The .ass File Already Exists</h3>
+        <p class="text-sm">
+          <strong>Skip</strong> keeps the existing file and does nothing (default).
+          <strong>Overwrite</strong> replaces it, and also converts MKV files again even if they
+          were converted in an earlier run. <strong>Keep both</strong> saves the new file with a
+          number, such as
+          <code>Movie.en (2).ass</code>.
+        </p>
+      </div>
+      <div class="mode-card">
+        <h3>Deleting Loose .srt Files</h3>
+        <p class="text-sm">
+          When enabled, a loose <code>.srt</code> is <strong>permanently deleted</strong> (it does
+          not go to the recycle bin) after its <code>.ass</code> has been written and checked. The
+          <code>.srt</code> is always kept when the file's text encoding had to be guessed, some
+          subtitle lines could not be converted, the file had no subtitles, the <code>.ass</code> already
+          existed, or you stopped the run. The Start button reminds you whenever deletion is active. It
+          does not apply to Embedded mode.
+        </p>
+      </div>
+    </section>
+
+    <section class="guide-section">
       <h2>The Extraction Process</h2>
       <p class="description">
         Understand how the application processes your MKV files and extracts subtitles.
@@ -107,10 +147,11 @@
       <div class="mode-card">
         <h3>MKV to ASS Conversion</h3>
         <p class="text-sm">
-          This application scans your directories for MKV video files, probes them for embedded
-          subtitle tracks, and attempts to extract the SRT subtitle track(s). It then converts the
-          extracted track to the Advanced SubStation Alpha (<code>.ass</code>) format using FFmpeg.
-          The new subtitle file is saved in the same directory alongside the original video file.
+          In Embedded mode this application scans your directories for MKV video files, probes them
+          for embedded subtitle tracks, and attempts to extract the SRT subtitle track(s). It then
+          converts the extracted track to the Advanced SubStation Alpha (<code>.ass</code>) format
+          using FFmpeg. The new subtitle file is saved in the same directory alongside the original
+          video file.
         </p>
       </div>
       <div class="mode-card">

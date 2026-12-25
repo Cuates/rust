@@ -14,6 +14,18 @@ Built on top of a highly optimized **pnpm monorepo workspace architecture**, the
 
 > **Licensing:** this project's code is MIT licensed. The bundled FFmpeg and FFprobe sidecars are third-party **GPL** builds on every platform (Windows, Linux and macOS), run as separate programs. If you redistribute the app, you must also comply with the GPL for those binaries.
 
+## Subtitle sources
+
+The **Conversion** panel chooses what a run converts:
+
+| Mode         | What it converts                                                              |
+| ------------ | ----------------------------------------------------------------------------- |
+| **Embedded** | SubRip tracks inside `.mkv` files (default, the original behaviour)           |
+| **Loose**    | `.srt` files next to your videos, written as a same-named `.ass`              |
+| **Both**     | Everything above in one run                                                   |
+
+If the `.ass` already exists you can **Skip** it (default), **Overwrite** it, or **Keep both**. Loose conversions can optionally delete the source `.srt`; this is permanent and only happens after the new file is verified (see [ADR 0011](docs/adr/0011-loose-srt-conversion.md)).
+
 ---
 
 ## 📖 Documentation Directory
@@ -26,6 +38,7 @@ For in-depth documentation, please refer to the specific files below:
 - [**Building for Distribution**](docs/distribution.md): Instructions for compiling production releases and CI pre-flight checks.
 - [**Troubleshooting**](docs/troubleshooting.md): Solutions to common errors, audit failures, and how to run the clean suite.
 - [**Scaffolding Guide**](docs/scaffolding.md): A historical guide on how this workspace was initially configured from scratch.
+- [**Loose SRT design (ADR 0011)**](docs/adr/0011-loose-srt-conversion.md): Modes, collision policy, atomic writes and source deletion rules.
 - [**Testing Guide**](TESTING.md): Frontend and backend testing strategies, coverage thresholds, and CI integration.
 
 ---
