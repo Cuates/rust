@@ -5,12 +5,31 @@
   import { listen } from '@tauri-apps/api/event';
   import { open } from '@tauri-apps/plugin-dialog';
   import { revealItemInDir } from '@tauri-apps/plugin-opener';
+  import FileJson from '@lucide/svelte/icons/file-json';
+  import Folder from '@lucide/svelte/icons/folder';
+  import FolderOpen from '@lucide/svelte/icons/folder-open';
+  import LoaderCircle from '@lucide/svelte/icons/loader-circle';
+  import Search from '@lucide/svelte/icons/search';
+  import Square from '@lucide/svelte/icons/square';
+  import Check from '@lucide/svelte/icons/check';
+  import CircleAlert from '@lucide/svelte/icons/circle-alert';
+  import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+  import X from '@lucide/svelte/icons/x';
+  import ThemeSwitch from '../lib/ThemeSwitch.svelte';
   import { defaultExportName, isRootPathError, parseList } from '../lib/search-input';
+  import {
+    THEME_STORAGE_KEY,
+    DEFAULT_THEME,
+    parseThemePreference,
+    resolveTheme,
+    type ThemePreference
+  } from '../lib/theme';
 
   let rootPath = $state('');
   let fileTypes = $state('.xml');
   let excludes = $state('*temp*, *backup*');
-  let isDarkMode = $state(true);
+  let themePref = $state<ThemePreference>(DEFAULT_THEME);
+  let systemPrefersDark = $state(true);
   let result = $state<Record<string, unknown> | null>(null);
   let savedTo = $state('');
   let isSearching = $state(false);
@@ -19,21 +38,6 @@
 
   let liveFilesFound = $state(0);
   let liveDirsScanned = $state(0);
-
-  const darkInput = 'background-color:#2D2D2D;color:#e0e0e0;border-color:#4A4A4A;';
-  const lightInput = 'background-color:#ffffff;color:#222222;border-color:#cccccc;';
-  const darkBtn = 'background-color:#2D2D2D;color:#e0e0e0;border-color:#4A4A4A;';
-  const lightBtn = 'background-color:#ffffff;color:#222222;border-color:#cccccc;';
-
-  let inputStyle = $derived(isDarkMode ? darkInput : lightInput);
-  let btnStyle = $derived(isDarkMode ? darkBtn : lightBtn);
-
-  function reapplyInputStyles() {
-    const style = isDarkMode ? darkInput : lightInput;
-    document.querySelectorAll<HTMLInputElement>('input').forEach((el) => {
-      el.setAttribute('style', style);
-    });
-  }
 
   function clearResults() {
     if (!isSearching) {
@@ -61,34 +65,62 @@
     clearResults();
   }
 
-  function applyTheme() {
-    document.body.classList.toggle('dark', isDarkMode);
-    document.body.style.backgroundColor = isDarkMode ? '#121212' : '#ffffff';
+  let resolvedTheme = $derived(resolveTheme(themePref, systemPrefersDark));
+
+  async function applyTheme(theme: 'light' | 'dark') {
+    document.documentElement.dataset.theme = theme;
+    try {
+      await invoke('set_window_theme', { dark: theme === 'dark' });
+    } catch (e: unknown) {
+      console.error('Failed to sync window theme:', e);
+    }
   }
 
+  $effect(() => {
+    void applyTheme(resolvedTheme);
+  });
+
   onMount(() => {
-    applyTheme();
-    let unlisten: () => void;
-    (async () => {
-      await invoke('set_window_theme', { dark: isDarkMode });
-      unlisten = await listen(
-        'search-progress',
-        (event: { payload: { files_found: number; dirs_scanned: number } }) => {
-          liveFilesFound = event.payload.files_found;
-          liveDirsScanned = event.payload.dirs_scanned;
-        }
-      );
-    })();
+    try {
+      themePref = parseThemePreference(localStorage.getItem(THEME_STORAGE_KEY));
+    } catch {
+      themePref = DEFAULT_THEME;
+    }
+
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    systemPrefersDark = media.matches;
+    const onSystemChange = (event: MediaQueryListEvent) => {
+      systemPrefersDark = event.matches;
+    };
+    media.addEventListener('change', onSystemChange);
+
+    let unlisten: (() => void) | undefined;
+    let disposed = false;
+    listen(
+      'search-progress',
+      (event: { payload: { files_found: number; dirs_scanned: number } }) => {
+        liveFilesFound = event.payload.files_found;
+        liveDirsScanned = event.payload.dirs_scanned;
+      }
+    ).then((fn) => {
+      if (disposed) fn();
+      else unlisten = fn;
+    });
+
     return () => {
-      if (unlisten) unlisten();
+      disposed = true;
+      media.removeEventListener('change', onSystemChange);
+      unlisten?.();
     };
   });
 
-  async function toggleTheme() {
-    isDarkMode = !isDarkMode;
-    applyTheme();
-    await invoke('set_window_theme', { dark: isDarkMode });
-    reapplyInputStyles();
+  function setTheme(next: ThemePreference) {
+    themePref = next;
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, next);
+    } catch (e: unknown) {
+      console.error('Could not save theme preference:', e);
+    }
   }
 
   async function pickFolder() {
@@ -150,186 +182,183 @@
 </script>
 
 <main class="container">
-  <div style="display: flex; justify-content: space-between; align-items: center;">
-    <h1>FILE FINDER</h1>
-    <button
-      class="btn"
-      onclick={toggleTheme}
-      disabled={isSearching}
-      style="font-size: 2rem; border: none; background: none; color: inherit;"
-    >
-      {isDarkMode ? '🌙' : '☀️'}
-    </button>
-  </div>
+  <header class="app-header">
+    <div class="brand">
+      <div class="logo"><Search size={20} /></div>
+      <h1>File Finder</h1>
+    </div>
+    <ThemeSwitch value={themePref} disabled={isSearching} onchange={setTheme} />
+  </header>
 
-  <div class="field">
-    <label for="root-path">ROOT SEARCH DIRECTORY</label>
-    <div class="input-row">
-      <div class="input-wrapper">
-        <input
-          id="root-path"
-          bind:value={rootPath}
-          oninput={() => {
-            clearResults();
-            reapplyInputStyles();
-          }}
-          onchange={reapplyInputStyles}
-          disabled={isSearching}
-          placeholder="Select or paste folder path..."
-          autocomplete="off"
-          style="{inputStyle}{isRootPathError(validationError)
-            ? 'border-color:#ef4444;outline:1px solid #ef4444;'
-            : ''}"
-        />
-        {#if rootPath && !isSearching}
-          <button class="clear-btn" onclick={clearRootPath} style={btnStyle} title="Clear">
-            ✕
-          </button>
-        {/if}
+  <section class="card">
+    <div class="field">
+      <label for="root-path">Root search directory</label>
+      <div class="input-row">
+        <div class="input-wrapper">
+          <input
+            id="root-path"
+            bind:value={rootPath}
+            oninput={clearResults}
+            disabled={isSearching}
+            placeholder="Select or paste folder path..."
+            autocomplete="off"
+            aria-invalid={isRootPathError(validationError)}
+            class={{ invalid: isRootPathError(validationError) }}
+          />
+          {#if rootPath && !isSearching}
+            <button
+              class="clear-btn"
+              onclick={clearRootPath}
+              title="Clear"
+              aria-label="Clear root directory"
+            >
+              <X size={14} />
+            </button>
+          {/if}
+        </div>
+        <button class="btn" onclick={pickFolder} disabled={isSearching}>
+          <Folder size={16} /> Browse
+        </button>
       </div>
-      <button class="btn" onclick={pickFolder} disabled={isSearching} style={btnStyle}>
-        Browse
-      </button>
-    </div>
-    {#if isRootPathError(validationError)}
-      <span class="error-subtext">✕ {validationError}</span>
-    {/if}
-  </div>
-
-  <div class="field">
-    <label for="ext-input">EXTENSIONS</label>
-    <div class="input-wrapper">
-      <input
-        id="ext-input"
-        bind:value={fileTypes}
-        oninput={() => {
-          clearResults();
-          reapplyInputStyles();
-        }}
-        onchange={reapplyInputStyles}
-        disabled={isSearching}
-        placeholder=".txt, .json"
-        autocomplete="off"
-        style={inputStyle}
-      />
-      {#if fileTypes && !isSearching}
-        <button class="clear-btn" onclick={clearFileTypes} style={btnStyle} title="Clear">✕</button>
+      {#if isRootPathError(validationError)}
+        <span class="error-subtext">{validationError}</span>
       {/if}
     </div>
-  </div>
 
-  <div class="field">
-    <label for="exclude-input">EXCLUSION PATTERNS</label>
-    <div class="input-wrapper">
-      <input
-        id="exclude-input"
-        bind:value={excludes}
-        oninput={() => {
-          clearResults();
-          reapplyInputStyles();
-        }}
-        onchange={reapplyInputStyles}
-        disabled={isSearching}
-        placeholder="*temp*, *backup*"
-        autocomplete="off"
-        style={inputStyle}
-      />
-      {#if excludes && !isSearching}
-        <button class="clear-btn" onclick={clearExcludes} style={btnStyle} title="Clear">✕</button>
-      {/if}
+    <div class="field-row">
+      <div class="field">
+        <label for="ext-input">Extensions</label>
+        <div class="input-wrapper">
+          <input
+            id="ext-input"
+            bind:value={fileTypes}
+            oninput={clearResults}
+            disabled={isSearching}
+            placeholder=".txt, .json"
+            autocomplete="off"
+          />
+          {#if fileTypes && !isSearching}
+            <button
+              class="clear-btn"
+              onclick={clearFileTypes}
+              title="Clear"
+              aria-label="Clear extensions"
+            >
+              <X size={14} />
+            </button>
+          {/if}
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="exclude-input">Exclusion patterns</label>
+        <div class="input-wrapper">
+          <input
+            id="exclude-input"
+            bind:value={excludes}
+            oninput={clearResults}
+            disabled={isSearching}
+            placeholder="*temp*, *backup*"
+            autocomplete="off"
+          />
+          {#if excludes && !isSearching}
+            <button
+              class="clear-btn"
+              onclick={clearExcludes}
+              title="Clear"
+              aria-label="Clear exclusion patterns"
+            >
+              <X size={14} />
+            </button>
+          {/if}
+        </div>
+      </div>
     </div>
-  </div>
 
-  <div style="display: flex; flex-direction: column; gap: 10px; width: 100%;">
-    <div style="display: flex; gap: 10px; width: 100%;">
-      <button class="btn primary" onclick={runSearch} disabled={!rootPath || isSearching}>
-        {#if isSearching}<span class="spinner"></span>{/if}
-        {isSearching ? 'SCANNING & WRITING...' : 'GENERATE JSON'}
+    <div class="actions">
+      <button
+        class={{ btn: true, primary: true, busy: isSearching }}
+        onclick={runSearch}
+        disabled={!rootPath || isSearching}
+      >
+        {#if isSearching}
+          <LoaderCircle size={16} class="spin" /> Scanning &amp; writing...
+        {:else}
+          <FileJson size={16} /> Generate JSON
+        {/if}
       </button>
 
       {#if isSearching}
-        <button
-          class="btn"
-          onclick={stopSearch}
-          style="border-color:#ef4444;color:#ef4444;width:auto;"
-        >
-          STOP
+        <button class="btn stop" onclick={stopSearch}>
+          <Square size={14} fill="currentColor" /> Stop
         </button>
       {/if}
     </div>
 
     {#if isSearching}
-      <div class="monitor-bar">
+      <div class="monitor-bar" role="status" aria-live="polite">
         <div class="progress-track">
           <div class="indeterminate-thumb"></div>
         </div>
         <div class="monitor-stats">
-          <span class={isDarkMode ? 'dark-theme-text' : 'light-theme-text'}>
-            📁 Scanned: <strong>{liveDirsScanned}</strong>
-          </span>
-          <span class={isDarkMode ? 'dark-theme-text' : 'light-theme-text'}>
-            🔍 Found: <strong>{liveFilesFound}</strong>
-          </span>
+          <span><Folder size={16} /> Scanned <strong>{liveDirsScanned}</strong></span>
+          <span><Search size={16} /> Found <strong>{liveFilesFound}</strong></span>
         </div>
       </div>
     {/if}
-  </div>
+  </section>
 
-  {#if isCancelled || result || validationError}
-    <div class="results-display">
+  {#if isCancelled || result || (validationError && !isRootPathError(validationError))}
+    <section class="card results-display" aria-live="polite">
       {#if isCancelled}
-        <div
-          style="padding: 12px; background: rgba(251, 191, 36, 0.15); border: 1px solid #fbbf24; border-radius: 6px;"
-        >
-          <p class={isDarkMode ? 'warning-text-dark' : 'warning-text-light'} style="margin: 0;">
-            🛑 <strong>Generation Stopped:</strong> The process was cancelled by the user.
-          </p>
+        <div class="note warn">
+          <Square size={16} />
+          <span><strong>Generation stopped.</strong> The process was cancelled by the user.</span>
         </div>
-      {:else if validationError}
-        <div
-          style="padding: 12px; background: rgba(239, 68, 68, 0.1); border: 1px solid #ef4444; border-radius: 6px;"
-        >
-          <p style="color: #ef4444; font-weight: 600; margin: 0; word-break: break-all;">
-            🚫 <strong>{validationError}</strong>
-          </p>
+      {:else if validationError && !isRootPathError(validationError)}
+        <div class="note err">
+          <CircleAlert size={16} />
+          <span class="wrap"><strong>{validationError}</strong></span>
         </div>
       {:else if result}
-        <div style="margin-bottom: 1rem;">
-          <p class={isDarkMode ? 'dark-theme-text' : 'light-theme-text'}>
-            Total Matching Files: <strong>{result.totalMatchingFiles}</strong>
-          </p>
-          <p class={isDarkMode ? 'dark-theme-text' : 'light-theme-text'}>
-            Search Time: <strong>{result.executionTimeFormatted}</strong>
-          </p>
-          {#if result.skippedCount}
-            <p class={isDarkMode ? 'warning-text-dark' : 'warning-text-light'}>
-              Skipped (could not be read): <strong>{result.skippedCount}</strong>. Paths and reasons
-              are listed under skippedPaths in the JSON.
-            </p>
-          {/if}
-
-          {#if result.totalMatchingFiles === 0}
-            <p
-              style="color: #ef4444; font-weight: 600; padding: 10px; background: rgba(239, 68, 68, 0.1); border-radius: 4px; margin-top: 10px;"
-            >
-              No matching files found. Metadata recorded.
-            </p>
-          {/if}
+        <div class="tiles">
+          <div class="tile">
+            <small>Total matching files</small>
+            <span class="value">{result.totalMatchingFiles}</span>
+          </div>
+          <div class="tile">
+            <small>Search time</small>
+            <span class="value">{result.executionTimeFormatted}</span>
+          </div>
         </div>
 
+        {#if result.skippedCount}
+          <div class="note warn">
+            <TriangleAlert size={16} />
+            <span>
+              Skipped {result.skippedCount} path(s) that could not be read. Paths and reasons are listed
+              under skippedPaths in the JSON.
+            </span>
+          </div>
+        {/if}
+
+        {#if result.totalMatchingFiles === 0}
+          <div class="note err">
+            <CircleAlert size={16} />
+            <span>No matching files found. Metadata recorded.</span>
+          </div>
+        {/if}
+
         {#if savedTo}
-          <div class="success-banner">
-            <span class="success-text">✓ Saved to: {savedTo}</span>
-            <button
-              class="btn secondary-action"
-              onclick={() => openFolder(savedTo)}
-              style={btnStyle}
-            >
-              📂 Open Folder
+          <div class="note ok">
+            <Check size={16} />
+            <span class="wrap">Saved to {savedTo}</span>
+            <button class="btn small" onclick={() => openFolder(savedTo)}>
+              <FolderOpen size={14} /> Open folder
             </button>
           </div>
         {/if}
       {/if}
-    </div>
+    </section>
   {/if}
 </main>
