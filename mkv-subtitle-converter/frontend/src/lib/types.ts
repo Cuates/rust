@@ -1,16 +1,4 @@
-import { z } from 'zod';
 import type { CollisionPolicy, ConversionMode } from '$lib/types/ipc';
-
-// -----------------------------------------------------------------------------
-// Progress Channel Payloads
-// -----------------------------------------------------------------------------
-
-export const FileProcessedDataSchema = z.object({
-  processed: z.number(),
-  converted: z.number(),
-  file_completed: z.string().optional(),
-  root_directory: z.string().optional()
-});
 
 // -----------------------------------------------------------------------------
 // Subtitle Metadata (conversion success record)

@@ -158,7 +158,7 @@ Phase A results: held back SvelteKit 3 (open advisories: 1 high, 1 moderate, 2 l
 ## Domain 9: Styling
 
 - [x] `frontend/src/styles/_variables.scss`: add `--bg-canvas` alias, card radius and shadow, divider, success and warning tokens. Keep indigo `--accent-color`. Map the reference's card colour to `--bg-panel`, not `--bg-surface`.
-- [x] `frontend/src/styles/app.scss`: workspace shell classes, breakpoints, themed scrollbars, shared transitions.
+- [ ] `frontend/src/styles/app.scss`: workspace shell classes, breakpoints, themed scrollbars, shared transitions.
 - [x] Verify dark and light themes at 800px, 1400px and wider.
 
 ## Domain 10: Tests and verification
