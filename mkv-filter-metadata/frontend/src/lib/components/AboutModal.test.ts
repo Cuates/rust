@@ -2,7 +2,7 @@ import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, fireEvent, screen } from '@testing-library/svelte';
 import AboutModal from './AboutModal.svelte';
-import { appState } from '$lib/stores/config.svelte';
+import { appState } from '#lib/stores/config.svelte.ts';
 import { openUrl } from '@tauri-apps/plugin-opener';
 
 vi.mock('@tauri-apps/plugin-opener', () => ({

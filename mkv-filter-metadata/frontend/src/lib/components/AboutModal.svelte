@@ -7,7 +7,7 @@
   import ScanSearch from '@lucide/svelte/icons/scan-search';
   import { fade, scale } from 'svelte/transition';
   import { openUrl } from '@tauri-apps/plugin-opener';
-  import { appState } from '$lib/stores/config.svelte';
+  import { appState } from '#lib/stores/config.svelte.ts';
 
   async function openExternal(url: string) {
     try {

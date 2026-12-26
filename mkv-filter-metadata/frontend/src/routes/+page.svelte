@@ -21,12 +21,12 @@
   } from '../lib/stores/pipeline.svelte';
   import { addToast } from '../lib/stores/toast.svelte';
   import { registerCommand, unregisterCommand, paletteState } from '../lib/stores/commands.svelte';
-  import type { DirectoryStats, EncoderCapabilities, PipelineSummary } from '$lib/types';
+  import type { DirectoryStats, EncoderCapabilities, PipelineSummary } from '#lib/types.ts';
   import {
     DirectoryStatsSchema,
     EncoderCapabilitiesSchema,
     PipelineSummarySchema
-  } from '$lib/types';
+  } from '#lib/types.ts';
   import { z } from 'zod';
   import { formatDuration } from '../lib/utils/formatters';
   import { TAURI_COMMANDS, TAURI_EVENTS, UI_STRINGS, LOG_MESSAGES } from '../lib/constants';

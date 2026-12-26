@@ -13,8 +13,8 @@
   import { addToast } from '../stores/toast.svelte';
   import { formatBytes } from '../utils/formatters';
   import { TAURI_COMMANDS, UI_STRINGS, UI_CONSTANTS, DOM_EVENTS } from '../constants';
-  import { DirectoryStatsSchema } from '$lib/types';
-  import type { DirectoryStats } from '$lib/types';
+  import { DirectoryStatsSchema } from '#lib/types.ts';
+  import type { DirectoryStats } from '#lib/types.ts';
 
   let { isDraggingOS = false } = $props();
 

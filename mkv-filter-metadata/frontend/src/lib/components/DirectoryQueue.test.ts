@@ -2,9 +2,9 @@ import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, fireEvent, screen } from '@testing-library/svelte';
 import DirectoryQueue from './DirectoryQueue.svelte';
-import { config } from '$lib/stores/config.svelte';
-import { pipeline } from '$lib/stores/pipeline.svelte';
-import { addToast } from '$lib/stores/toast.svelte';
+import { config } from '#lib/stores/config.svelte.ts';
+import { pipeline } from '#lib/stores/pipeline.svelte.ts';
+import { addToast } from '#lib/stores/toast.svelte.ts';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import { invoke } from '@tauri-apps/api/core';
 
@@ -26,7 +26,7 @@ vi.mock('@tauri-apps/plugin-dialog', () => ({
 vi.mock('@tauri-apps/api/path', () => ({
   join: vi.fn((...args) => Promise.resolve(args.join('/')))
 }));
-vi.mock('$lib/stores/toast.svelte', () => ({
+vi.mock('#lib/stores/toast.svelte.ts', () => ({
   addToast: vi.fn()
 }));
 

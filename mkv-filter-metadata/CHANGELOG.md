@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Redesigned the interface: rounded cards, indigo accent, softer inputs and shadows in both Dark and Light themes.
 - Replaced the overall progress bar with a circular progress ring (hidden while nothing is running).
 - Replaced hand-written inline SVGs and the settings emoji with Lucide icons (`@lucide/svelte`).
+- Upgraded to SvelteKit 3, Vite 8, TypeScript 6.0, `sysinfo` 0.40 and `windows` 0.62. Building now needs Rust 1.95 or newer and Node.js 22.17 or newer.
 - Log lines now draw coloured Lucide icons in place of emoji markers. Saved and copied logs are plain text: markers are written as labels such as `[SUCCESS]`, `[WARNING]`, `[ERROR]`, `[SKIPPED]`, `[INFO]`, `[STOPPED]` and `[METRICS]`.
 
 ### Fixed

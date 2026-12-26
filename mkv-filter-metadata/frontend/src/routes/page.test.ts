@@ -10,7 +10,7 @@ import { shortcuts } from '../lib/stores/shortcuts.svelte';
 import { toastState } from '../lib/stores/toast.svelte';
 import { filterCommands } from '../lib/stores/commands.svelte';
 import { sendNotification } from '@tauri-apps/plugin-notification';
-import { UI_STRINGS } from '$lib/constants';
+import { UI_STRINGS } from '#lib/constants.ts';
 
 type MockEventPayload =
   | string

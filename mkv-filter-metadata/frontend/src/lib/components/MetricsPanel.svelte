@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { pipeline } from '$lib/stores/pipeline.svelte';
+  import { pipeline } from '#lib/stores/pipeline.svelte.ts';
   import { formatBytes } from '../utils/formatters';
   import { UI_STRINGS } from '../constants';
   import ProgressRing from './ProgressRing.svelte';

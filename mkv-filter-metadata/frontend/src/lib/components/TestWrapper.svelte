@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { initConfigWatcher } from '$lib/stores/config.svelte';
-  import { initShortcutWatcher } from '$lib/stores/shortcuts.svelte';
+  import { initConfigWatcher } from '#lib/stores/config.svelte.ts';
+  import { initShortcutWatcher } from '#lib/stores/shortcuts.svelte.ts';
 
   let { children } = $props();
 

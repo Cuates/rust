@@ -7,7 +7,7 @@
   import Save from '@lucide/svelte/icons/save';
   import { invoke } from '@tauri-apps/api/core';
   import { save } from '@tauri-apps/plugin-dialog';
-  import { pipeline } from '$lib/stores/pipeline.svelte';
+  import { pipeline } from '#lib/stores/pipeline.svelte.ts';
   import { addToast } from '../stores/toast.svelte';
   import { getLogClass } from '../utils/logClassifier';
   import { TAURI_COMMANDS, UI_STRINGS } from '../constants';

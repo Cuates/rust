@@ -2,7 +2,7 @@ import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { render, fireEvent, screen } from '@testing-library/svelte';
 import ToastContainer from './ToastContainer.svelte';
-import { toastState, addToast } from '$lib/stores/toast.svelte';
+import { toastState, addToast } from '#lib/stores/toast.svelte.ts';
 
 describe('ToastContainer.svelte', () => {
   beforeEach(() => {

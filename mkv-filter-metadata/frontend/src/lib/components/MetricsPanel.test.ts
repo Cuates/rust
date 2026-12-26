@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen } from '@testing-library/svelte';
 import MetricsPanel from './MetricsPanel.svelte';
-import { pipeline } from '$lib/stores/pipeline.svelte';
+import { pipeline } from '#lib/stores/pipeline.svelte.ts';
 
 describe('MetricsPanel.svelte', () => {
   beforeEach(() => {

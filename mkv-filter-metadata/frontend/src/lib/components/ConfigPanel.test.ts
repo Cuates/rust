@@ -2,8 +2,8 @@ import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, fireEvent, screen } from '@testing-library/svelte';
 import ConfigPanel from './ConfigPanel.svelte';
-import { config, appState } from '$lib/stores/config.svelte';
-import { pipeline } from '$lib/stores/pipeline.svelte';
+import { config, appState } from '#lib/stores/config.svelte.ts';
+import { pipeline } from '#lib/stores/pipeline.svelte.ts';
 
 describe('ConfigPanel.svelte', () => {
   beforeEach(() => {

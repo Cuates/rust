@@ -11,14 +11,14 @@
     config,
     loadPresets,
     initPresetsWatcher
-  } from '$lib/stores/config.svelte';
-  import { loadShortcuts, initShortcutWatcher } from '$lib/stores/shortcuts.svelte';
+  } from '#lib/stores/config.svelte.ts';
+  import { loadShortcuts, initShortcutWatcher } from '#lib/stores/shortcuts.svelte.ts';
   import { getCurrentWindow } from '@tauri-apps/api/window';
-  import ToastContainer from '$lib/components/ToastContainer.svelte';
-  import { addToast } from '$lib/stores/toast.svelte';
+  import ToastContainer from '#lib/components/ToastContainer.svelte';
+  import { addToast } from '#lib/stores/toast.svelte.ts';
   import { goto } from '$app/navigation';
-  import CommandPalette from '$lib/components/CommandPalette.svelte';
-  import { paletteState, registerCommand } from '$lib/stores/commands.svelte';
+  import CommandPalette from '#lib/components/CommandPalette.svelte';
+  import { paletteState, registerCommand } from '#lib/stores/commands.svelte.ts';
 
   let { children } = $props();
 

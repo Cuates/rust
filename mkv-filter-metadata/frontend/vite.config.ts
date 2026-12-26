@@ -1,6 +1,8 @@
 /// <reference types="vitest" />
 import { defineConfig } from 'vitest/config';
 import { sveltekit } from '@sveltejs/kit/vite';
+import adapter from '@sveltejs/adapter-static';
+import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 import { execSync } from 'child_process';
 import { readFileSync } from 'fs';
 
@@ -19,7 +21,12 @@ const commitHash: string = (() => {
 
 // https://vite.dev/config/
 export default defineConfig(() => ({
-  plugins: [sveltekit()],
+  plugins: [
+    sveltekit({
+      preprocess: vitePreprocess(),
+      adapter: adapter({ pages: 'build', assets: 'build', fallback: 'index.html', precompress: false, strict: true })
+    })
+  ],
 
   resolve: {
     conditions: process.env.VITEST ? ['browser'] : undefined
@@ -58,18 +65,24 @@ export default defineConfig(() => ({
   //
   // 1. prevent Vite from obscuring rust errors
   clearScreen: false,
-  esbuild: {
-    drop:
-      process.env.NODE_ENV === 'production'
-        ? (['console', 'debugger'] as ('console' | 'debugger')[])
-        : []
-  },
+  // Vite 8 minifies with Oxc through Rolldown, so console and debugger statements are
+  // dropped in production through the minifier's compress options instead of esbuild.
   build: {
-    target: 'es2022'
+    target: 'es2022',
+    rolldownOptions: {
+      output: {
+        minify:
+          process.env.NODE_ENV === 'production'
+            ? { compress: { dropConsole: true, dropDebugger: true } }
+            : undefined
+      }
+    }
   },
   optimizeDeps: {
-    esbuildOptions: {
-      target: 'es2022'
+    rolldownOptions: {
+      transform: {
+        target: 'es2022'
+      }
     }
   },
   // 2. tauri expects a fixed port, fail if that port is not available

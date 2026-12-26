@@ -148,9 +148,8 @@ frontend/                         # Svelte 5 + SvelteKit + Vite UI Layer
 ├── .prettierrc                   # Prettier formatting rules
 ├── eslint.config.js              # ESLint flat config (Svelte + TS)
 ├── package.json                  # UI deps, test/lint/format scripts
-├── svelte.config.js              # SvelteKit adapter configuration
 ├── tsconfig.json                 # TypeScript compiler options
-├── vite.config.ts                # Vite bundler with custom logger
+├── vite.config.ts                # Vite bundler, SvelteKit plugin and adapter-static
 └── vitest-setup.js               # Vitest environment setup
 
 backend/                          # Rust + Tauri v2 Native System Layer
