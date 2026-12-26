@@ -24,11 +24,23 @@ struct ActiveSearch<'a> {
     cancel: Arc<AtomicBool>,
 }
 
+const SEARCH_RUNNING: &str = "A search is already running";
+
+impl SearchState {
+    /// Fails while a search is running, so a second save dialog cannot be opened.
+    fn ensure_idle(&self) -> Result<(), String> {
+        if lock(&self.active).is_some() {
+            return Err(SEARCH_RUNNING.into());
+        }
+        Ok(())
+    }
+}
+
 impl<'a> ActiveSearch<'a> {
     fn begin(state: &'a SearchState) -> Result<Self, String> {
         let mut active = lock(&state.active);
         if active.is_some() {
-            return Err("A search is already running".into());
+            return Err(SEARCH_RUNNING.into());
         }
         let cancel = Arc::new(AtomicBool::new(false));
         *active = Some(cancel.clone());
@@ -74,6 +86,7 @@ async fn choose_save_path(
     exclude_patterns: Vec<String>,
     default_name: String,
 ) -> Result<Option<String>, String> {
+    state.ensure_idle()?;
     SearchRequest::new(root_dir, file_types, exclude_patterns)?;
 
     let dialog = app
@@ -114,6 +127,10 @@ async fn search_files(
         let output = search::run(request, &cancel, |progress| {
             let _ = window.emit("search-progress", progress);
         })?;
+        // Stop pressed after the scan finished still has to win over writing the file.
+        if cancel.load(Ordering::SeqCst) {
+            return Err(search::CANCELLED.to_string());
+        }
         search::save(&save_path, &output)?;
         Ok(SearchSummary {
             skipped_count: output.skipped_paths.len(),
@@ -137,4 +154,24 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn idle_state_allows_a_save_dialog() {
+        assert!(SearchState::default().ensure_idle().is_ok());
+    }
+
+    #[test]
+    fn a_running_search_blocks_the_save_dialog_and_a_second_search() {
+        let state = SearchState::default();
+        let active = ActiveSearch::begin(&state).unwrap();
+        assert_eq!(state.ensure_idle().unwrap_err(), SEARCH_RUNNING);
+        assert_eq!(ActiveSearch::begin(&state).err().unwrap(), SEARCH_RUNNING);
+        drop(active);
+        assert!(state.ensure_idle().is_ok());
+    }
 }
