@@ -1360,7 +1360,9 @@ pub async fn abort_video_pipeline<R: tauri::Runtime>(
         dirs
     };
 
-    remove_empty_tmp_dirs(&state).await;
+    // The running pipeline removes its own empty .processing_tmp folders once its children
+    // have stopped and their temporary files are gone. Removing them here would race that
+    // cleanup, take the folder list away from it and leave an empty folder behind.
 
     for dir in dirs_to_check {
         if dir.exists()

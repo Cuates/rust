@@ -32,7 +32,14 @@
   } from '#lib/types.ts';
   import { z } from 'zod';
   import { formatDuration } from '../lib/utils/formatters';
-  import { TAURI_COMMANDS, TAURI_EVENTS, UI_STRINGS, LOG_MESSAGES } from '../lib/constants';
+  import { waitUntil } from '../lib/utils/waitUntil';
+  import {
+    TAURI_COMMANDS,
+    TAURI_EVENTS,
+    UI_STRINGS,
+    LOG_MESSAGES,
+    CLOSE_CLEANUP_TIMEOUT_MS
+  } from '../lib/constants';
 
   import DirectoryQueue from '../lib/components/DirectoryQueue.svelte';
   import ConfigPanel from '../lib/components/ConfigPanel.svelte';
@@ -327,6 +334,9 @@
             addToast(UI_STRINGS.ABORTING_EXECUTION, 'warning');
             emitLog(LOG_MESSAGES.WINDOW_CLOSE_MID_EXECUTION);
             await abortPipeline();
+            // The run removes its temporary output after the children stop; wait for it
+            // so closing the window does not leave partial files behind.
+            await waitUntil(() => !pipeline.processingActive, CLOSE_CLEANUP_TIMEOUT_MS);
             await appWindow.destroy();
           })();
         }
