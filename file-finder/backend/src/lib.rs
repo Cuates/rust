@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use tauri::async_runtime::spawn_blocking;
-use tauri::{AppHandle, Emitter, State, Theme, Window};
+use tauri::{AppHandle, Emitter, State, Window};
 use tauri_plugin_dialog::DialogExt;
 
 #[derive(Default)]
@@ -53,12 +53,6 @@ struct SearchSummary {
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-#[tauri::command]
-fn set_window_theme(window: Window, dark: bool) {
-    let theme = if dark { Theme::Dark } else { Theme::Light };
-    let _ = window.set_theme(Some(theme));
 }
 
 #[tauri::command]
@@ -139,8 +133,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             choose_save_path,
             search_files,
-            cancel_search,
-            set_window_theme
+            cancel_search
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
