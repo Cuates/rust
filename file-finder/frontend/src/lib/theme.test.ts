@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_THEME, parseThemePreference, resolveTheme } from './theme';
+import { DEFAULT_THEME, parseThemePreference, resolveTheme, toWindowTheme } from './theme';
 
 describe('parseThemePreference', () => {
   it.each(['light', 'system', 'dark'])('keeps the saved value %s', (value) => {
@@ -24,5 +24,16 @@ describe('resolveTheme', () => {
   it('ignores the operating system for an explicit choice', () => {
     expect(resolveTheme('light', true)).toBe('light');
     expect(resolveTheme('dark', false)).toBe('dark');
+  });
+});
+
+describe('toWindowTheme', () => {
+  it('hands control back to the OS for system', () => {
+    expect(toWindowTheme('system')).toBeNull();
+  });
+
+  it('forces the window for an explicit choice', () => {
+    expect(toWindowTheme('light')).toBe('light');
+    expect(toWindowTheme('dark')).toBe('dark');
   });
 });
