@@ -3,7 +3,7 @@
 Synchronize project docs, ADRs, and AI context files in the active sub-project autonomously using `package.json`, `frontend/package.json`, `backend/Cargo.toml`, `backend/Cargo.lock`, and `backend/tauri.conf.json` as the source of truth.
 
 ## Execution
-1. **Determine Recent Changes:** Use the current session context alongside `git status`, `git diff`, and recent `git log` commits to identify everything that changed.
+1. **Determine Recent Changes:** Use the current session context alongside `git status`, `git diff`, `git diff origin/main...HEAD`, and recent `git log` commits to identify everything that changed.
 2. **ADR Assessment (Autonomous):**
    - Only draft a new ADR in `docs/adr/` or update an existing one for genuine architectural shifts (e.g., Tauri IPC contract changes, new sidecar binaries, state-management paradigms, or cross-platform file-handling patterns). Skip ADRs for routine bug fixes, styling, or minor tweaks.
 3. **Update Documentation:** Update all relevant files sequentially without pausing:
