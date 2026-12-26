@@ -77,6 +77,9 @@ impl SearchRequest {
         exclude_patterns: Vec<String>,
     ) -> Result<Self, String> {
         let root = PathBuf::from(&root_dir);
+        if !root.is_absolute() {
+            return Err(format!("Path is not absolute: {root_dir}"));
+        }
         if !root.exists() {
             return Err(format!("Path does not exist: {root_dir}"));
         }
@@ -340,6 +343,14 @@ mod tests {
         assert!(missing.starts_with("Path does not exist"));
         let file = request(&dir.path().join("a.xml"), &[], &[]).unwrap_err();
         assert!(file.starts_with("Path is not a directory"));
+    }
+
+    #[test]
+    fn relative_roots_are_rejected() {
+        for relative in [".", "..", "some/folder"] {
+            let error = request(Path::new(relative), &[], &[]).unwrap_err();
+            assert!(error.starts_with("Path is not absolute"), "{relative}: {error}");
+        }
     }
 
     #[test]
