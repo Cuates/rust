@@ -106,7 +106,7 @@ Requires Rust 1.95 or newer and Node.js 22.17 or newer (22, 24, or 26 series). R
 * **Redesign**: Fluent-style cards and controls, Lucide icons instead of emoji, a red-outline Stop button, and a Light/System/Dark switch (Dark by default, saved between launches).
 
 * **Theme Persistence**: Fixed a bug where live monitor text remained dark in Dark Mode.
-* **Title Bar Sync**: Integrated `set_window_theme` in the Rust backend to ensure the OS window frame switches along with the UI.
+* **Title Bar Sync**: The frontend sets the window theme through the Tauri window API to ensure the OS window frame switches along with the UI.
 * **Visual Alignment**: Corrected the vertical alignment of emojis and count values in the status bar using flexbox centering.
 
 ### RAM Optimization
