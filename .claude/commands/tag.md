@@ -14,8 +14,9 @@ $ARGUMENTS
 
 2. **CI Gate (create and `update` only):**
    - Skip with a note if the sub-project has no `../.github/workflows/<app>-ci.yml`.
+   - Tags are cut from `main`. If another branch is checked out, halt and say to run `/merge` or switch to `main`.
    - Run `git fetch origin main`. If `HEAD` is not on `origin/main`, halt and say so.
-   - Run `gh run list --workflow <app>-ci.yml --branch main --limit 1 --json status,conclusion,headSha`. Halt unless that run completed with `success`.
+   - Run `gh run list --workflow <app>-ci.yml --branch main --limit 1 --json status,conclusion,headSha`. Halt unless that run completed with `success`. If it is still running after a merge, say so and ask the user to run `/tag` again when it finishes.
    - Workflows are path-filtered, so `HEAD` may have no run of its own. Halt if `git diff <headSha> HEAD` shows changes under `<app>/`, `.github/workflows/<app>-*` or `.github/actions/<app>-setup/`.
    - If `gh` is unavailable, say that CI was not checked and ask before continuing.
 
