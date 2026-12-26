@@ -409,6 +409,7 @@
 
     startPipelineTimer();
     await displaySidecarVersions();
+    let finishedSummary: PipelineSummary | null = null;
     try {
       const tempDirectoryStats: Record<string, DirectoryStats> = {};
       for (const dir of config.input_directories) {
@@ -450,6 +451,7 @@
         payload
       });
       const summary = PipelineSummarySchema.parse(rawSummary);
+      finishedSummary = summary;
 
       pipeline.storageOriginalBytes = summary.original_size_bytes;
       pipeline.storageOutputBytes = summary.output_size_bytes;
@@ -519,14 +521,26 @@
             100
           : 0;
       pipeline.lastRunSummary = {
-        filesProcessed: pipeline.completedFilesCount,
+        filesProcessed: finishedSummary?.successful_files ?? 0,
         timeFormatted: finalTimeStr,
         storageSavedPercent: savedPercent,
         originalBytes: pipeline.storageOriginalBytes,
         outputBytes: pipeline.storageOutputBytes
       };
 
-      addToast(`${UI_STRINGS.PIPELINE_EXECUTION_COMPLETE} (${finalTimeStr})`, 'success');
+      if (finishedSummary !== null) {
+        const { failed_files: failedFiles, successful_files: succeededFiles } = finishedSummary;
+        if (failedFiles === 0) {
+          addToast(`${UI_STRINGS.PIPELINE_EXECUTION_COMPLETE} (${finalTimeStr})`, 'success');
+        } else if (succeededFiles === 0) {
+          addToast(`${UI_STRINGS.PIPELINE_ALL_FAILED} (${finalTimeStr})`, 'error');
+        } else {
+          addToast(
+            `${UI_STRINGS.PIPELINE_COMPLETED_WITH_FAILURES} ${failedFiles} (${finalTimeStr})`,
+            'warning'
+          );
+        }
+      }
       emitLog(
         `${UI_STRINGS.SESSION_FINISHED_AT} ${endDate.toLocaleString()}`,
         `${UI_STRINGS.TOTAL_CONVERSION_TIME} ${finalTimeStr}`

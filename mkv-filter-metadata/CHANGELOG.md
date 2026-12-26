@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A run now reports its real outcome. A file that fails with an error is logged with the cause and listed under Failed Files, the folder shows the warning state, the summary header and end-of-run toast say whether the run succeeded, partly failed or failed, and the Files processed figure counts only successful files. The ffmpeg-to-mkvmerge fallback counter now counts only fallbacks that succeeded, and the duplicated "Output verification failed" prefix is gone.
 - Output files are now written to a hidden `.processing_tmp` folder beside `processed_files`, verified with `ffprobe` (video stream present, duration within 2 seconds or 1 percent of the source) and then moved into place with an atomic rename. `processed_files` only ever contains complete files.
 - Re-processing a source replaces its earlier output only after the new file is verified. A failed or cancelled run keeps the earlier output. Two different sources that map to the same name get `_1`, `_2` suffixes in a stable order.
 - The processing history database stores the output path of each processed source (new nullable `output_path` column, added automatically).
