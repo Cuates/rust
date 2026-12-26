@@ -6,7 +6,7 @@
 export type BackendError = string | Error | Record<string, string>;
 
 /** Variant name the backend uses when the user stops a running pipeline. */
-export const ABORTED_ERROR_VARIANT = 'Aborted';
+const ABORTED_ERROR_VARIANT = 'Aborted';
 
 /** Fallback text when a rejection has no readable message. */
 export const UNKNOWN_ERROR_TEXT = 'Unknown error';
