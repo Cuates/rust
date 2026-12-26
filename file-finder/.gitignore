@@ -22,3 +22,4 @@ node_modules/
 coverage/
 tarpaulin-report.html
 cobertura.xml
+lcov.info

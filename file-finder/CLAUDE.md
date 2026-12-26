@@ -11,7 +11,8 @@ Inherits all global laws, code standards, and execution protocols from `../CLAUD
 
 ## CI/CD & Releases
 
-- None yet: no workflow, setup action or release tag pattern.
+- CI: `../.github/workflows/file-finder-ci.yml`, with setup in `../.github/actions/file-finder-setup/`.
+- No release workflow or release tag pattern yet.
 
 ## App-Specific Constraints
 

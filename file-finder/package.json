@@ -10,7 +10,7 @@
     "app-info": "pnpm -F backend exec tauri info",
     "audit": "pnpm audit && cargo audit --file backend/Cargo.lock",
     "test": "pnpm -F frontend test:unit --run && cargo test --manifest-path backend/Cargo.toml",
-    "test:coverage": "pnpm -F frontend coverage && cargo tarpaulin --manifest-path backend/Cargo.toml --out Html"
+    "test:coverage": "pnpm -F frontend coverage && cargo llvm-cov --manifest-path backend/Cargo.toml --all-features --workspace --lcov --output-path lcov.info"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.1"
