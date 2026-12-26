@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Changing the video encoder now moves the encoder preset to one the new encoder accepts (a blank preset list and a failed run after switching to NVENC are fixed) and limits re-encode concurrency to 2 for CPU encoders.
 - Output files are now written to a hidden `.processing_tmp` folder beside `processed_files`, verified with `ffprobe` (video stream present, duration within 2 seconds or 1 percent of the source) and then moved into place with an atomic rename. `processed_files` only ever contains complete files.
 - Re-processing a source replaces its earlier output only after the new file is verified. A failed or cancelled run keeps the earlier output. Two different sources that map to the same name get `_1`, `_2` suffixes in a stable order.
 - The processing history database stores the output path of each processed source (new nullable `output_path` column, added automatically).

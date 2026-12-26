@@ -89,4 +89,30 @@ describe('ConfigPanel.svelte', () => {
     expect(screen.getByText(/hevc_amf/i)).toBeInTheDocument();
     expect(screen.getByText(/hevc_videotoolbox/i)).toBeInTheDocument();
   });
+
+  it('moves the preset to one the new encoder accepts when the encoder changes', async () => {
+    config.video_codec = 'libx265';
+    config.preset = 'faster';
+    render(ConfigPanel, { props: { onclearhistory: vi.fn() } });
+
+    const codecSelect = screen.getByLabelText('Video Encoder');
+    await fireEvent.change(codecSelect, { target: { value: 'hevc_nvenc' } });
+    expect(config.video_codec).toBe('hevc_nvenc');
+    expect(config.preset).toBe('p4');
+
+    await fireEvent.change(codecSelect, { target: { value: 'libx264' } });
+    expect(config.preset).toBe('faster');
+  });
+
+  it('clamps re-encode concurrency when switching to a CPU encoder', async () => {
+    config.video_codec = 'hevc_nvenc';
+    config.preset = 'p4';
+    config.reencode_concurrency = 4;
+    render(ConfigPanel, { props: { onclearhistory: vi.fn() } });
+
+    await fireEvent.change(screen.getByLabelText('Video Encoder'), {
+      target: { value: 'libx265' }
+    });
+    expect(config.reencode_concurrency).toBe(2);
+  });
 });
