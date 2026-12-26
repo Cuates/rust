@@ -16,5 +16,7 @@ export function defaultExportName(rootPath: string, now: Date): string {
 
 /** True when a backend error is about the root folder rather than the search itself. */
 export function isRootPathError(message: string): boolean {
-  return /^(Path does not exist|Path is not a directory|Cannot read)\b/.test(message);
+  return /^(Path is not absolute|Path does not exist|Path is not a directory|Cannot read)\b/.test(
+    message
+  );
 }

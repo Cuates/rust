@@ -26,6 +26,7 @@ describe('defaultExportName', () => {
 
 describe('isRootPathError', () => {
   it('separates root folder errors from other failures', () => {
+    expect(isRootPathError('Path is not absolute: .')).toBe(true);
     expect(isRootPathError('Path does not exist: /nope')).toBe(true);
     expect(isRootPathError('Path is not a directory: /a.txt')).toBe(true);
     expect(isRootPathError('Cannot read /root: Permission denied')).toBe(true);
