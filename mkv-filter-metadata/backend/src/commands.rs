@@ -5,7 +5,9 @@ use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_shell::ShellExt;
 
 use crate::error::AppError;
-use crate::models::{AppState, ConversionMode, DirectoryStats, FileStat, VideoPipelinePayload};
+use crate::models::{
+    AppState, ConversionMode, DirectoryStats, FileStat, HistoryOptions, VideoPipelinePayload,
+};
 use crate::process::{
     FfmpegJobConfig, ReencodeConfig, SubtitleCodec, append_log, build_ffmpeg_args,
     flush_log_writer, get_matching_subtitle_maps, parse_comma_list, run_sidecar_command,
@@ -36,14 +38,21 @@ async fn check_file_processed<R: tauri::Runtime>(
     path_str: String,
     original_size: u64,
     modified_timestamp: u64,
+    options_key: String,
 ) -> bool {
     let app_clone = app.clone();
     tokio::task::spawn_blocking(move || {
         let state = app_clone.state::<AppState>();
         let db_guard = state.db.blocking_lock();
         if let Some(db) = db_guard.as_ref() {
-            crate::history::is_file_processed(db, &path_str, original_size, modified_timestamp)
-                .unwrap_or(false)
+            crate::history::is_file_processed(
+                db,
+                &path_str,
+                original_size,
+                modified_timestamp,
+                &options_key,
+            )
+            .unwrap_or(false)
         } else {
             false
         }
@@ -58,6 +67,7 @@ async fn mark_file_processed_async<R: tauri::Runtime>(
     original_size: u64,
     modified_timestamp: u64,
     output_path: String,
+    options_key: String,
 ) {
     let app_clone = app.clone();
     let _ = tokio::task::spawn_blocking(move || {
@@ -70,6 +80,7 @@ async fn mark_file_processed_async<R: tauri::Runtime>(
                 original_size,
                 modified_timestamp,
                 Some(&output_path),
+                &options_key,
             );
         }
     })
@@ -241,8 +252,10 @@ pub async fn get_directory_stats(
     dir_path: String,
     file_extensions: String,
     recursive: bool,
+    options: HistoryOptions,
     state: tauri::State<'_, AppState>,
 ) -> Result<DirectoryStats, AppError> {
+    let options_key = options.key();
     let dir_path_cloned = dir_path.clone();
     let mut stats = tokio::task::spawn_blocking(move || {
         let path = Path::new(&dir_path_cloned);
@@ -273,6 +286,7 @@ pub async fn get_directory_stats(
                         &path_str,
                         f.size_bytes,
                         modified_timestamp,
+                        &options_key,
                     ) {
                         skipped_count += 1;
                         skipped_bytes += f.size_bytes;
@@ -482,9 +496,17 @@ async fn process_one_file<R: tauri::Runtime>(
     };
     res.original_size = original_size;
 
+    let options_key = HistoryOptions::from(&payload).key();
+
     {
-        let is_processed =
-            check_file_processed(&app, path_str.clone(), original_size, modified_timestamp).await;
+        let is_processed = check_file_processed(
+            &app,
+            path_str.clone(),
+            original_size,
+            modified_timestamp,
+            options_key.clone(),
+        )
+        .await;
 
         if is_processed {
             append_log(
@@ -737,6 +759,7 @@ async fn process_one_file<R: tauri::Runtime>(
                     original_size,
                     modified_timestamp,
                     output_file_path.to_string_lossy().into_owned(),
+                    options_key.clone(),
                 )
                 .await;
             }

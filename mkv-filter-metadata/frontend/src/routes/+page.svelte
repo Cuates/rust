@@ -32,6 +32,7 @@
   } from '#lib/types.ts';
   import { z } from 'zod';
   import { formatDuration } from '../lib/utils/formatters';
+  import { buildHistoryOptions } from '../lib/utils/historyOptions';
   import { TAURI_COMMANDS, TAURI_EVENTS, UI_STRINGS, LOG_MESSAGES } from '../lib/constants';
 
   import DirectoryQueue from '../lib/components/DirectoryQueue.svelte';
@@ -105,7 +106,8 @@
             const rawStats = await invoke<DirectoryStats>(TAURI_COMMANDS.GET_DIRECTORY_STATS, {
               dirPath: dir,
               fileExtensions: config.file_extensions,
-              recursive: config.recursive
+              recursive: config.recursive,
+              options: buildHistoryOptions(config)
             });
             const stats = DirectoryStatsSchema.parse(rawStats);
             if (stats.exists) {
@@ -416,7 +418,8 @@
           const rawStats = await invoke<DirectoryStats>(TAURI_COMMANDS.GET_DIRECTORY_STATS, {
             dirPath: dir,
             fileExtensions: config.file_extensions,
-            recursive: config.recursive
+            recursive: config.recursive,
+            options: buildHistoryOptions(config)
           });
           const stats = DirectoryStatsSchema.parse(rawStats);
           tempDirectoryStats[dir] = stats;
