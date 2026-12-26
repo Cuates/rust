@@ -1,7 +1,7 @@
 //! File search and JSON export. Nothing here depends on Tauri, so it can be tested directly.
 
 use glob::{Pattern, PatternError};
-use jiff::ZonedDateTime;
+use jiff::{Timestamp, ZonedDateTime};
 use serde::Serialize;
 use std::collections::BTreeMap;
 use std::io::{self, BufWriter, Write};
@@ -14,6 +14,7 @@ pub const CANCELLED: &str = "Operation cancelled by user";
 const PROGRESS_INTERVAL: usize = 100;
 const TEMP_PATH_MARKER: &str = " at path \"";
 const TIMESTAMP_FORMAT: &str = "%Y-%m-%dT%H:%M:%S%.6f";
+const TIMESTAMP_UTC_FORMAT: &str = "%Y-%m-%dT%H:%M:%S%.6fZ";
 
 #[derive(Debug, Serialize, Default)]
 #[serde(rename_all = "camelCase")]
@@ -29,6 +30,9 @@ pub struct DirectoryResult {
 pub struct Metadata {
     pub start_time: String,
     pub end_time: String,
+    /// The same instants in UTC (RFC 3339, trailing `Z`), for tools that need an unambiguous time.
+    pub start_time_utc: String,
+    pub end_time_utc: String,
     pub execution_time_seconds: f64,
     pub execution_time_formatted: String,
     pub root_directory: String,
@@ -139,6 +143,7 @@ pub fn run(
 ) -> Result<OutputData, String> {
     let started = Instant::now();
     let start_time = timestamp();
+    let start_time_utc = timestamp_utc();
 
     let mut progress = Progress {
         files_found: 0,
@@ -199,6 +204,8 @@ pub fn run(
         metadata: Metadata {
             start_time,
             end_time: timestamp(),
+            start_time_utc,
+            end_time_utc: timestamp_utc(),
             execution_time_seconds: elapsed.as_secs_f64(),
             execution_time_formatted: format_duration(elapsed),
             root_directory: request.root_text,
@@ -272,6 +279,10 @@ fn sort_all_files(node: &mut DirectoryResult) {
 
 fn timestamp() -> String {
     ZonedDateTime::now().strftime(TIMESTAMP_FORMAT).to_string()
+}
+
+fn timestamp_utc() -> String {
+    Timestamp::now().strftime(TIMESTAMP_UTC_FORMAT).to_string()
 }
 
 fn format_duration(duration: Duration) -> String {
@@ -383,6 +394,13 @@ mod tests {
         });
         assert_eq!(json["results"], expected);
         assert_eq!(json["metadata"]["totalDirectoriesProcessed"], 2);
+        let metadata = &json["metadata"];
+        assert!(!metadata["startTime"].as_str().unwrap().ends_with('Z'));
+        for key in ["startTimeUtc", "endTimeUtc"] {
+            let value = metadata[key].as_str().unwrap();
+            assert!(value.ends_with('Z'), "{key}: {value}");
+            assert!(value.parse::<Timestamp>().is_ok(), "{key}: {value}");
+        }
         assert!(json.get("skippedPaths").is_none());
     }
 
