@@ -18,3 +18,10 @@ export function defaultExportName(rootPath: string, now: Date): string {
 export function isRootPathError(message: string): boolean {
   return /^(Path does not exist|Path is not a directory|Cannot read)\b/.test(message);
 }
+
+/** Trims a pasted path and removes one pair of surrounding quotes, as Explorer's "Copy as path" adds. */
+export function cleanRootPath(value: string): string {
+  const trimmed = value.trim();
+  const quoted = /^(["'])(.*)\1$/.exec(trimmed);
+  return quoted ? quoted[2].trim() : trimmed;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultExportName, isRootPathError, parseList } from './search-input';
+import { cleanRootPath, defaultExportName, isRootPathError, parseList } from './search-input';
 
 describe('parseList', () => {
   it('trims values and drops empty ones', () => {
@@ -31,5 +31,18 @@ describe('isRootPathError', () => {
     expect(isRootPathError('Cannot read /root: Permission denied')).toBe(true);
     expect(isRootPathError('Invalid exclusion pattern "[a"')).toBe(false);
     expect(isRootPathError('')).toBe(false);
+  });
+});
+
+describe('cleanRootPath', () => {
+  it('trims and removes one pair of surrounding quotes', () => {
+    expect(cleanRootPath('  C:\\Users\\me  ')).toBe('C:\\Users\\me');
+    expect(cleanRootPath('"C:\\Users\\my files"')).toBe('C:\\Users\\my files');
+    expect(cleanRootPath("'/home/me'")).toBe('/home/me');
+    expect(cleanRootPath('   ')).toBe('');
+  });
+
+  it('leaves unmatched quotes alone', () => {
+    expect(cleanRootPath('"C:\\Users')).toBe('"C:\\Users');
   });
 });
