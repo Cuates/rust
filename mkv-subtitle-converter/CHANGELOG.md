@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Safer `.srt` deletion**: "Delete the .srt after a verified conversion" is now off by default and only shown for Loose and Both modes. A source is also kept when any formatting could not be carried over (for example `<font>` colours, positioning data, a literal `\N`) or when the file is read-only. Existing saved choices are not changed.
 - **Folder progress**: each file is now counted once per folder, even when an MKV has several subtitle tracks or was skipped. Files that were skipped, had no tracks or failed probing previously never advanced the folder counter.
 - **Folder file counts**: the folder badge read the wrong field names from the backend, so the pre-run file count never appeared. It now shows MKV and SRT counts and refreshes when "Include subfolders" changes.
 
