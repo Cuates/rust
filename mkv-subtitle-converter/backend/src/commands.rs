@@ -338,6 +338,9 @@ pub async fn process_mkv_directory<R: tauri::Runtime>(
     let mut any_success_dir = String::new();
     let mut any_failure_dir = String::new();
     let mut folder_statuses: IndexMap<String, &str> = IndexMap::new();
+    // Reports are held back and written only when the run was not cancelled, so a cancelled
+    // run never replaces or removes the reports of an earlier run.
+    let mut pending_reports: Vec<(PathBuf, String)> = Vec::new();
 
     // Handle folders with 0 files immediately
     for path_str in &paths {
@@ -395,12 +398,10 @@ pub async fn process_mkv_directory<R: tauri::Runtime>(
                     );
                     report.insert("files", json!(conv_list));
 
-                    tokio::fs::write(
+                    pending_reports.push((
                         root_path.join("converted_files.json"),
                         serde_json::to_string_pretty(&report).unwrap_or_default(),
-                    )
-                    .await
-                    .ok();
+                    ));
                     if any_success_dir.is_empty() {
                         any_success_dir = folder_path.clone();
                     }
@@ -417,12 +418,10 @@ pub async fn process_mkv_directory<R: tauri::Runtime>(
                     );
                     report.insert("failed_files", json!(fail_list));
 
-                    tokio::fs::write(
+                    pending_reports.push((
                         root_path.join("failed_files.json"),
                         serde_json::to_string_pretty(&report).unwrap_or_default(),
-                    )
-                    .await
-                    .ok();
+                    ));
                     if any_failure_dir.is_empty() {
                         any_failure_dir = folder_path.clone();
                     }
@@ -460,6 +459,12 @@ pub async fn process_mkv_directory<R: tauri::Runtime>(
     let cancelled = cancel_token.is_cancelled();
     let delta = start_instant.elapsed();
 
+    if !cancelled {
+        for (path, text) in pending_reports {
+            tokio::fs::write(path, text).await.ok();
+        }
+    }
+
     // --- Post-processing ---
     {
         let mut session = state.process.lock().await;
@@ -468,11 +473,6 @@ pub async fn process_mkv_directory<R: tauri::Runtime>(
                 if path.exists() {
                     let _ = std::fs::remove_file(&path);
                 }
-            }
-            for path_str in &session.active_paths.clone() {
-                let dir = Path::new(path_str);
-                let _ = std::fs::remove_file(dir.join("converted_files.json"));
-                let _ = std::fs::remove_file(dir.join("failed_files.json"));
             }
         }
         // Temporary folders are removed after every run, but only when they are empty.

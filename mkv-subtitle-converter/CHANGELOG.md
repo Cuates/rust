@@ -32,6 +32,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Cancel keeps your reports**: cancelling a run no longer deletes `converted_files.json` and `failed_files.json` from an earlier run. Reports are now written only when a run finishes.
+- **Broken MKV files are reported**: a corrupt, empty or non-MKV file that FFprobe cannot read is now listed as failed with the FFprobe message, instead of being counted as "No tracks".
+- **Retry after a partial failure**: a file with a failed subtitle track is no longer recorded in the history, so the next run tries it again.
 - **Folder progress**: each file is now counted once per folder, even when an MKV has several subtitle tracks or was skipped. Files that were skipped, had no tracks or failed probing previously never advanced the folder counter.
 - **Folder file counts**: the folder badge read the wrong field names from the backend, so the pre-run file count never appeared. It now shows MKV and SRT counts and refreshes when "Include subfolders" changes.
 
