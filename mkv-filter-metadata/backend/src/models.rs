@@ -113,7 +113,7 @@ pub struct AppState {
     pub log_writer: std::sync::Mutex<Option<SessionLog>>,
     pub encoder_caps: tokio::sync::OnceCell<EncoderCapabilities>,
     pub db: tokio::sync::Mutex<Option<rusqlite::Connection>>,
-    pub resource_monitor: tokio::sync::Mutex<sysinfo::System>,
+    pub resource_monitor: tokio::sync::Mutex<Option<sysinfo::System>>,
     pub log_tx: std::sync::Mutex<Option<tokio::sync::mpsc::UnboundedSender<String>>>,
     pub is_processing: std::sync::atomic::AtomicBool,
 }
@@ -143,7 +143,7 @@ impl Default for AppState {
             log_writer: std::sync::Mutex::new(None),
             encoder_caps: tokio::sync::OnceCell::new(),
             db: tokio::sync::Mutex::new(None),
-            resource_monitor: tokio::sync::Mutex::new(sysinfo::System::new()),
+            resource_monitor: tokio::sync::Mutex::new(sysinfo::System::new().ok()),
             log_tx: std::sync::Mutex::new(None),
             is_processing: std::sync::atomic::AtomicBool::new(false),
         }

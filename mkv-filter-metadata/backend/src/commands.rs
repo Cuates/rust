@@ -823,10 +823,13 @@ pub async fn wait_for_resources<R: tauri::Runtime>(
         }
 
         let (cpu, avail_pct) = {
-            let mut sys = state.resource_monitor.lock().await;
+            let mut monitor = state.resource_monitor.lock().await;
+            let Some(sys) = monitor.as_mut() else {
+                return;
+            };
             sys.refresh_cpu_usage();
             sys.refresh_memory();
-            let cpu = sys.global_cpu_info().cpu_usage();
+            let cpu = sys.global_cpu_usage();
             let avail_pct = if sys.total_memory() > 0 {
                 (sys.available_memory() as f32 / sys.total_memory() as f32) * 100.0
             } else {
@@ -1029,8 +1032,9 @@ pub async fn process_video_pipeline<R: tauri::Runtime>(
     // Option 2: Grace Period
     // Prime the CPU measurements before sleeping so sysinfo has a baseline.
     {
-        let mut sys = state.resource_monitor.lock().await;
-        sys.refresh_cpu_usage();
+        if let Some(sys) = state.resource_monitor.lock().await.as_mut() {
+            sys.refresh_cpu_usage();
+        }
     }
 
     // Sleep for 1.5 seconds at the very beginning of the pipeline before it begins taking its first measurements,
