@@ -2,6 +2,9 @@
   import CircleQuestionMark from '@lucide/svelte/icons/circle-question-mark';
   import CircleX from '@lucide/svelte/icons/circle-x';
   import Info from '@lucide/svelte/icons/info';
+  import Monitor from '@lucide/svelte/icons/monitor';
+  import Moon from '@lucide/svelte/icons/moon';
+  import Sun from '@lucide/svelte/icons/sun';
   import Settings from '@lucide/svelte/icons/settings';
   import Terminal from '@lucide/svelte/icons/terminal';
   import { invoke } from '@tauri-apps/api/core';
@@ -37,6 +40,12 @@
   import TerminalLog from '../lib/components/TerminalLog.svelte';
   import ConfirmationModal from '../lib/components/ConfirmationModal.svelte';
   import AboutModal from '../lib/components/AboutModal.svelte';
+
+  const THEME_OPTIONS = [
+    { value: 'light', label: 'Light theme', icon: Sun },
+    { value: 'system', label: 'System theme', icon: Monitor },
+    { value: 'dark', label: 'Dark theme', icon: Moon }
+  ] as const;
 
   let queueComponent: ReturnType<typeof DirectoryQueue>;
   let terminalComponent: ReturnType<typeof TerminalLog>;
@@ -612,6 +621,21 @@
   <header class="navbar-layer">
     <h1>MKV Filter Metadata</h1>
     <div class="nav-actions">
+      <div class="theme-selector" role="radiogroup" aria-label="Color theme">
+        {#each THEME_OPTIONS as option (option.value)}
+          <button
+            type="button"
+            role="radio"
+            class={['theme-option', { active: config.theme === option.value }]}
+            aria-checked={config.theme === option.value}
+            aria-label={option.label}
+            title={option.label}
+            onclick={() => (config.theme = option.value)}
+          >
+            <option.icon size={14} />
+          </button>
+        {/each}
+      </div>
       <button
         class="theme-toggle-icon-btn"
         aria-label="Open command palette"
@@ -741,6 +765,42 @@
     display: flex;
     gap: 0.5rem;
     align-items: center;
+  }
+
+  .theme-selector {
+    display: flex;
+    gap: 2px;
+    padding: 2px;
+    margin-right: 0.25rem;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+  }
+
+  .theme-option {
+    width: 26px;
+    height: 26px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition:
+      background-color 0.2s ease,
+      color 0.2s ease;
+
+    &:hover {
+      color: var(--text-primary);
+    }
+
+    &.active {
+      background: var(--accent-color);
+      color: #ffffff;
+    }
   }
 
   .theme-toggle-icon-btn {
