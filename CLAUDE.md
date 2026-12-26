@@ -24,29 +24,26 @@ All binaries, file paths, and CI pipelines must remain strictly cross-platform (
 ### 1. Autonomous Progression
 
 - Once a `/plan` is **Approved** (or when running self-contained commands like `/hygiene`, `/bump`, `/docs-sync`, `/commit`, or `/tag`), execute all tasks continuously from start to finish without pausing between steps.
-- When working from `task.md`, update it directly on disk using the 3-state tracking system:
-  - `- [ ]` Pending
-  - `- [>]` In Progress (mark before starting a task)
-  - `- [x]` Completed (mark immediately after verifying a task)
+- Track all multi-step work using **Claude's built-in task list** (never create a `task.md` file on disk). Prefix every task title with its logical domain (e.g., `[Config]`, `[Frontend]`, `[Backend]`, `[IPC]`, `[CI/CD]`, `[Cleanup]`) and update task states natively as you work.
 
 ### 2. When to Pause and Prompt the User
 
 Stop and ask for human input **only** when one of the following occurs:
 
-1. **Phase 1 Approval:** Before writing application code during `/plan`.
+1. **Phase 1 Approval:** Before writing application code during planning (Plan Mode or the `/plan` sidebar).
 2. **Circuit Breaker Triggered:** If compilation, linting, or tests fail after **three (3)** fix attempts, halt immediately, state `CIRCUIT BREAKER TRIGGERED`, provide the raw error output, and wait.
-3. **Scope / Architecture Drift:** If execution uncovers a required architectural change, breaking IPC change, or out-of-scope modification not covered by the approved plan, append it to `task.md` and ask before proceeding.
+3. **Scope / Architecture Drift:** If execution uncovers a required architectural change, breaking IPC change, or out-of-scope modification not covered by the approved plan, add it to your built-in task list (with its `[Domain]` prefix) and ask before proceeding.
 4. **Destructive Git Actions:** Never force-push branches (`--force`/`-f`), delete branches, or force-reset without explicit approval. Standard `git push` is permitted during `/commit`, and tag creation/updates/deletions are permitted when explicitly invoked via `/tag`.
 
 ### 3. Track & Destroy (Active Cleanup)
 
-- Every `task.md` must end with a **Cleanup** domain.
+- Always include a final `[Cleanup]` task in your built-in task list.
 - Any temporary scratch files, mock media, test scripts, or untracked coverage/log artifacts created during execution must be deleted immediately after use.
 
 ### 4. Git Commit & Zero-Attribution Policy
 
 - You are authorized to stage, commit, and push changes to the current upstream branch on the user's behalf when executing `/commit` or when explicitly requested.
-- **Never Commit Working Scratch Plans:** Never stage or commit `task.md` or `implementation_plan.md` (at the root or in any sub-project).
+- **Never Commit Working Scratch Plans:** Never stage or commit temporary scratch plan files (such as `task.md` or `implementation_plan.md`) at the root or in any sub-project.
 - **Strictly No AI Attribution:** Never add `Co-Authored-By:` trailers, contributor credits, "Generated with Claude", or any AI/Anthropic verbiage to commit messages, PR descriptions, changelogs, or code comments.
 - Use Conventional Commits (`feat`, `fix`, `refactor`, `chore`, `docs`, `test`, `ci`) with monorepo scopes: `(frontend)`, `(backend)`, `(ipc)`, `(config)`, `(root)`, or `(ci)`.
 
@@ -55,3 +52,11 @@ Stop and ask for human input **only** when one of the following occurs:
 - **Strict Typing & Constants:** Never introduce `any`/`unknown` in TypeScript, loose `serde_json::Value`/stringly-typed errors in Rust, or hardcoded magic strings/paths—extract constants and keep Tauri IPC types strictly aligned.
 - **No Emojis in the App:** Do not use Unicode emojis anywhere in the application UI, Svelte components, status messages, notifications, or in-app guides.
 - **Lucide SVG Icons & Brand Logos:** Use Lucide (`https://lucide.dev`) SVG icons for all UI iconography. Keep existing custom brand logo SVGs intact (do not replace or strip brand logos, as Lucide does not maintain brand icons).
+
+### 6. Planning Standards (Native Plan Mode)
+
+When planning, in Plan Mode or the `/plan` sidebar:
+
+- **Scope / Reconciliation:** If external AI proposals are pasted, reconcile each point as `[ACCEPTED]`, `[MODIFIED]`, or `[REJECTED]` with a 1-sentence justification; otherwise list affected files, Tauri IPC commands, Svelte 5 components, and configs.
+- **Gap & Risk Check:** Flag Tauri security, IPC serialization, Svelte 5 reactivity, cross-platform path, `pnpm` workspace, and Rust error-handling risks. Verify UI changes use Lucide SVGs, zero emojis, and preserve brand logos.
+- **Structure & Handoff:** Group steps by domain (Config, Frontend, Backend/IPC, CI/CD in `../.github/workflows/`). Upon approval, populate the built-in task list with `[Domain]` prefixes and a final `[Cleanup]` task, then execute continuously.
