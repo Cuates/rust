@@ -990,6 +990,11 @@ pub async fn process_video_pipeline<R: tauri::Runtime>(
         .map(|(_, p)| std::fs::metadata(p).map(|m| m.len()).unwrap_or(0))
         .sum();
     append_log(&app, format!("Scanned file total: {}", total_files));
+    // Tell the UI the total as data, so it does not have to parse it out of log text.
+    let _ = app.emit(
+        crate::constants::EVENT_PROCESS_PROGRESS,
+        serde_json::json!({ "scan_total": total_files }),
+    );
     append_log(
         &app,
         format!("Scanned file total size: {}", format_bytes(total_bytes)),

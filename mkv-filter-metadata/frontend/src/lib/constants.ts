@@ -61,6 +61,7 @@ export const UI_STRINGS = {
   PIPELINE_INITIALIZATION_AUTH: 'Pipeline initialization request authenticated...',
   SESSION_STARTED_AT: 'Session started at:',
   PIPELINE_COMPLETED: 'Pipeline completed processing files.',
+  SESSION_LOG_INIT_FAILED: 'Could not start the session log:',
   PIPELINE_EXECUTION_FAILED: 'Pipeline execution failed:',
   PIPELINE_EXECUTION_COMPLETE: 'Pipeline execution complete!',
   SESSION_FINISHED_AT: 'Session finished at:',
