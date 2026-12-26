@@ -349,7 +349,10 @@ mod tests {
     fn relative_roots_are_rejected() {
         for relative in [".", "..", "some/folder"] {
             let error = request(Path::new(relative), &[], &[]).unwrap_err();
-            assert!(error.starts_with("Path is not absolute"), "{relative}: {error}");
+            assert!(
+                error.starts_with("Path is not absolute"),
+                "{relative}: {error}"
+            );
         }
     }
 
