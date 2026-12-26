@@ -1393,35 +1393,53 @@ pub async fn abort_video_pipeline<R: tauri::Runtime>(
     Ok(())
 }
 
+/// Extension a saved session log must have.
+const LOG_FILE_EXTENSION: &str = "log";
+
+/// The web view picks the save location with the OS dialog, but the path still arrives as
+/// a plain string, so only accept a `.log` file name here.
+fn validate_log_save_path(path: &str) -> Result<&Path, AppError> {
+    let target = Path::new(path);
+    let has_log_extension = target
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(|ext| ext.eq_ignore_ascii_case(LOG_FILE_EXTENSION));
+    if path.is_empty() || !has_log_extension || target.file_name().is_none() {
+        return Err(AppError::Process(format!(
+            "Session logs can only be saved to a .{} file.",
+            LOG_FILE_EXTENSION
+        )));
+    }
+    Ok(target)
+}
+
 /// Executes the `save_log_file` operation.
 #[tauri::command]
 pub fn save_log_file<R: tauri::Runtime>(app: AppHandle<R>, path: String) -> Result<(), AppError> {
+    let target = validate_log_save_path(&path)?;
     flush_log_writer(&app);
-    if let Ok(log_dir) = app.path().app_log_dir() {
-        let mut target_file = std::fs::File::create(&path)
-            .map_err(|e| AppError::Process(format!("Failed to create target file: {}", e)))?;
 
-        let mut any_saved = false;
+    // Read the logs first so a missing log never truncates an existing target file.
+    let mut combined: Vec<u8> = Vec::new();
+    if let Ok(log_dir) = app.path().app_log_dir() {
         for file_name in [
             crate::constants::SESSION_LOG_2_FILE,
             crate::constants::SESSION_LOG_1_FILE,
             crate::constants::SESSION_LOG_FILE,
         ] {
-            let log_file = log_dir.join(file_name);
-            if log_file.exists()
-                && let Ok(mut src) = std::fs::File::open(&log_file)
-                && std::io::copy(&mut src, &mut target_file).is_ok()
-            {
-                any_saved = true;
+            if let Ok(bytes) = std::fs::read(log_dir.join(file_name)) {
+                combined.extend_from_slice(&bytes);
             }
         }
-        if any_saved {
-            return Ok(());
-        }
     }
-    Err(AppError::Process(
-        "No active session log found to save.".to_string(),
-    ))
+    if combined.is_empty() {
+        return Err(AppError::Process(
+            "No active session log found to save.".to_string(),
+        ));
+    }
+
+    std::fs::write(target, combined)
+        .map_err(|e| AppError::Process(format!("Failed to create target file: {}", e)))
 }
 
 /// Executes the `read_session_log` operation.
@@ -1658,6 +1676,15 @@ mod tests {
         payload.conversion_mode = ConversionMode::Remux;
         payload.remux_concurrency = 4;
         assert!(validate_payload(&payload).is_ok());
+    }
+
+    #[test]
+    fn log_save_path_must_be_a_log_file() {
+        assert!(validate_log_save_path("/tmp/session_20260101.log").is_ok());
+        assert!(validate_log_save_path("C:\\logs\\SESSION.LOG").is_ok());
+        for bad in ["", "/tmp/payload.exe", "/tmp/noextension", "/tmp/dir/"] {
+            assert!(validate_log_save_path(bad).is_err(), "{bad}");
+        }
     }
 
     #[test]
