@@ -36,7 +36,7 @@ tauri-plugin-notification = "2.3.3"
 strum = { version = "0.28", features = ["derive"] }
 regex = "1"
 rusqlite = { version = "0.44", features = ["bundled", "fallible_uint"] } # rusqlite = bundled: compiles SQLite from source for cross-platform consistency. Expected impact: +30-60s clean compile, +500KB binary. This is intentional.
-sysinfo = { version = "0.30", default-features = false }
+sysinfo = { version = "0.40", default-features = false }
 tauri-plugin-window-state = "2.0.0"
 specta = { version = "=2.0.0-rc.25", features = ["derive"] }
 specta-zod = "0.0.3"
