@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Runs no longer wait 1.5 seconds per file. Skipped files are checked immediately, and files that start real work are launched 250 ms apart, so a large queue of small or already processed files finishes in a fraction of the time.
 - Output files are now written to a hidden `.processing_tmp` folder beside `processed_files`, verified with `ffprobe` (video stream present, duration within 2 seconds or 1 percent of the source) and then moved into place with an atomic rename. `processed_files` only ever contains complete files.
 - Re-processing a source replaces its earlier output only after the new file is verified. A failed or cancelled run keeps the earlier output. Two different sources that map to the same name get `_1`, `_2` suffixes in a stable order.
 - The processing history database stores the output path of each processed source (new nullable `output_path` column, added automatically).
