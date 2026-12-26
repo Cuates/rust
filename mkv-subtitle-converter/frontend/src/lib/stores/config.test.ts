@@ -5,7 +5,8 @@ import {
   loadConfig,
   initConfigWatcher,
   resetConfigToDefaults,
-  isConfigDefault
+  isConfigDefault,
+  sanitizeStoredValue
 } from './config.svelte';
 import { flushSync } from 'svelte';
 
@@ -54,9 +55,35 @@ describe('Config Store', () => {
 
     expect(configState.isLoaded).toBe(true);
     expect(config.theme).toBe('light');
-    expect(config.concurrency).toBe(10);
+    expect(config.concurrency).toBe(8); // clamped to the slider range
     // Should clear queue since save_queue_list is false
     expect(config.input_directories.length).toBe(0);
+  });
+
+  it('ignores invalid stored values and keeps the defaults', async () => {
+    const { load } = await import('@tauri-apps/plugin-store');
+    const store = await load('config.json', { autoSave: false, defaults: {} });
+    vi.mocked(store.get).mockImplementation(async (key: string) => {
+      const bad: Record<string, unknown> = {
+        collision_policy: 'keepboth',
+        conversion_mode: 'all',
+        theme: 'purple',
+        concurrency: 'many',
+        recursive: 'yes',
+        input_directories: [1, 2],
+        shortcuts: 'nope'
+      };
+      return bad[key];
+    });
+    await loadConfig();
+    expect(isConfigDefault()).toBe(true);
+    expect(configState.isLoaded).toBe(true);
+  });
+
+  it('keeps valid stored values and drops non-string shortcuts', () => {
+    expect(sanitizeStoredValue('collision_policy', 'keepBoth')).toBe('keepBoth');
+    expect(sanitizeStoredValue('concurrency', 0)).toBe(1);
+    expect(sanitizeStoredValue('shortcuts', { a: 'Ctrl+a', b: 3 })).toEqual({ a: 'Ctrl+a' });
   });
 
   it('initializes config watcher and saves on change', async () => {
