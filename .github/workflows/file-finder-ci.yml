@@ -1,0 +1,160 @@
+name: File Finder CI
+
+on:
+  push:
+    branches: [ "main", "master" ]
+    paths:
+      - 'file-finder/**'
+      - '.github/workflows/file-finder-ci.yml'
+      - '.github/actions/file-finder-setup/**'
+  pull_request:
+    branches: [ "main", "master" ]
+    paths:
+      - 'file-finder/**'
+      - '.github/workflows/file-finder-ci.yml'
+      - '.github/actions/file-finder-setup/**'
+
+jobs:
+  lint:
+    name: Lint & Check
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: file-finder
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Environment
+        uses: ./.github/actions/file-finder-setup
+
+      - name: Frontend check
+        run: pnpm -F frontend check
+
+      - name: Frontend lint
+        run: pnpm -F frontend lint
+
+      - name: Rust format check
+        run: cargo fmt --manifest-path backend/Cargo.toml -- --check
+
+      - name: Rust clippy
+        run: cargo clippy --manifest-path backend/Cargo.toml -- -D warnings
+
+  test:
+    name: Test Coverage
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: file-finder
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Environment
+        uses: ./.github/actions/file-finder-setup
+
+      - name: Install cargo-llvm-cov
+        uses: taiki-e/install-action@5683bd45fdac4538ff45e32e352f469334b5c07c # cargo-llvm-cov
+
+      - name: Run tests
+        run: pnpm run test:coverage
+
+  build:
+    name: Build Validation
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: file-finder
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Environment
+        uses: ./.github/actions/file-finder-setup
+
+      - name: Build Application
+        env:
+          CARGO_PROFILE_RELEASE_LTO: false
+        run: pnpm exec tauri build --no-bundle
+
+  test-windows:
+    name: Test on Windows
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: file-finder
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Environment
+        uses: ./.github/actions/file-finder-setup
+
+      - name: Install cargo-llvm-cov
+        uses: taiki-e/install-action@5683bd45fdac4538ff45e32e352f469334b5c07c # cargo-llvm-cov
+
+      - name: Run tests
+        run: pnpm run test:coverage
+
+  test-macos:
+    name: Test on macOS
+    strategy:
+      matrix:
+        os: [macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      RUST_BACKTRACE: "1"
+    defaults:
+      run:
+        working-directory: file-finder
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Environment
+        uses: ./.github/actions/file-finder-setup
+
+      - name: Install cargo-llvm-cov
+        uses: taiki-e/install-action@5683bd45fdac4538ff45e32e352f469334b5c07c # cargo-llvm-cov
+
+      - name: Run tests
+        run: pnpm run test:coverage
+
+  audit:
+    name: Dependency Audit
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: file-finder
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 11
+          run_install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: 'pnpm'
+          cache-dependency-path: file-finder/pnpm-lock.yaml
+
+      - name: Install JS dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Only production dependencies gate the build; dev-tooling advisories are reviewed via Dependabot.
+      - name: pnpm audit (production, high and above)
+        run: pnpm audit --prod --audit-level high
+
+      - name: Install cargo-audit
+        uses: taiki-e/install-action@5683bd45fdac4538ff45e32e352f469334b5c07c # cargo-llvm-cov
+        with:
+          tool: cargo-audit
+
+      - name: cargo audit
+        run: cargo audit --file backend/Cargo.lock

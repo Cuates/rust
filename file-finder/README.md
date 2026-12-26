@@ -84,6 +84,7 @@ Requires Rust 1.95 or newer and Node.js 22.17 or newer (22, 24, or 26 series). R
 * `pnpm run dev`: Start the development environment.
 * `pnpm run build`: Build the app and installers for the current platform.
 * `pnpm test`: Run the frontend and backend tests.
+* `pnpm run test:coverage`: Run the tests with coverage (needs `cargo install cargo-llvm-cov`).
 * `pnpm run check`: Type-check the frontend and backend.
 * `pnpm run audit`: Check dependencies for known vulnerabilities (needs `cargo install cargo-audit`).
 
