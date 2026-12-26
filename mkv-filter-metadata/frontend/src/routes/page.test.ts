@@ -13,11 +13,7 @@ import { sendNotification } from '@tauri-apps/plugin-notification';
 import { UI_STRINGS } from '#lib/constants.ts';
 
 type MockEventPayload =
-  | string
-  | number
-  | boolean
-  | string[]
-  | Record<string, string | number | boolean | string[]>;
+  string | number | boolean | string[] | Record<string, string | number | boolean | string[]>;
 type MockEventHandler = (eventData?: { payload?: MockEventPayload }) => void;
 
 const { eventHandlers, windowHandlers } = vi.hoisted(() => {
@@ -142,6 +138,19 @@ describe('Main Page (+page.svelte)', () => {
     await waitFor(() => {
       expect(container).toBeInTheDocument();
     });
+  });
+
+  it('changes the theme from the header selector', async () => {
+    const { getByRole } = render(Page);
+    for (const [label, value] of [
+      ['Light theme', 'light'],
+      ['System theme', 'system'],
+      ['Dark theme', 'dark']
+    ] as const) {
+      await fireEvent.click(getByRole('radio', { name: label }));
+      expect(config.theme).toBe(value);
+      expect(getByRole('radio', { name: label })).toHaveAttribute('aria-checked', 'true');
+    }
   });
 
   it('handles executePipeline with no directories', async () => {
