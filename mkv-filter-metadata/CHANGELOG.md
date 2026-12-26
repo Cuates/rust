@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Accessibility: keyboard focus is now visible on every control in both themes, queue folders can be reordered with Alt + Up and Alt + Down, the processing log can be focused and scrolled with the keyboard and is announced as a log, and the abort shortcut (Escape by default) asks for confirmation before stopping a run.
 - Output files are now written to a hidden `.processing_tmp` folder beside `processed_files`, verified with `ffprobe` (video stream present, duration within 2 seconds or 1 percent of the source) and then moved into place with an atomic rename. `processed_files` only ever contains complete files.
 - Re-processing a source replaces its earlier output only after the new file is verified. A failed or cancelled run keeps the earlier output. Two different sources that map to the same name get `_1`, `_2` suffixes in a stable order.
 - The processing history database stores the output path of each processed source (new nullable `output_path` column, added automatically).

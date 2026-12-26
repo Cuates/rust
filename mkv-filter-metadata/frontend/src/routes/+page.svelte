@@ -51,6 +51,7 @@
   let terminalComponent: ReturnType<typeof TerminalLog>;
   let isDraggingOS = $state(false);
   let showClearHistoryModal = $state(false);
+  let showAbortConfirmModal = $state(false);
   let showAboutModal = $state(false);
   let initialDirCheckDone = false;
 
@@ -576,6 +577,10 @@
 
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
 
+    // Keys pressed inside a dialog (for example Escape to cancel it) belong to that dialog.
+    if (e.target instanceof Element && e.target.closest('[role="dialog"]')) return;
+    if (showAbortConfirmModal || showClearHistoryModal) return;
+
     const keyCombo = [];
     if (e.ctrlKey) keyCombo.push('Ctrl');
     if (e.shiftKey) keyCombo.push('Shift');
@@ -596,8 +601,9 @@
         executePipeline();
       }
     } else if (comboStr === shortcuts.abortPipeline && pipeline.processingActive) {
+      // A stray key press must not end a long job, so ask first.
       e.preventDefault();
-      abortPipeline();
+      showAbortConfirmModal = true;
     }
   }
 
@@ -735,6 +741,19 @@
     cancelText="Cancel"
     onConfirm={executeClearHistory}
     onCancel={() => (showClearHistoryModal = false)}
+  />
+
+  <ConfirmationModal
+    show={showAbortConfirmModal}
+    title="Stop Processing"
+    message={UI_STRINGS.ABORT_CONFIRMATION}
+    confirmText="Stop"
+    cancelText="Keep Running"
+    onConfirm={() => {
+      showAbortConfirmModal = false;
+      abortPipeline();
+    }}
+    onCancel={() => (showAbortConfirmModal = false)}
   />
 
   <AboutModal show={showAboutModal} onClose={() => (showAboutModal = false)} />

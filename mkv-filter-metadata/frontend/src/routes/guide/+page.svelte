@@ -117,6 +117,11 @@
           You can configure custom keyboard shortcuts for starting or aborting the processing queue.
           To do this, open the <strong>Settings <Settings size={14} class="inline-icon" /></strong> page,
           click on a shortcut input field, and press your desired key combination on your keyboard.
+          Pressing the abort shortcut during a run asks for confirmation before stopping.
+        </li>
+        <li>
+          Folders in the queue can be reordered with the keyboard: focus a folder with
+          <strong>Tab</strong> and press <strong>Alt + Up</strong> or <strong>Alt + Down</strong>.
         </li>
       </ol>
 
