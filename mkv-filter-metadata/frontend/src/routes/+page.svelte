@@ -486,6 +486,7 @@
         pipeline.isAborting = false;
       }
       pipeline.processingActive = false;
+      pipeline.statsRefreshCount++;
       stopPipelineTimer();
 
       pipeline.activeFiles = {};

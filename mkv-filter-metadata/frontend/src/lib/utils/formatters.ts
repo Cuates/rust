@@ -1,4 +1,5 @@
 import type { DirectoryStats } from '../types';
+import { UI_STRINGS } from '../constants';
 
 export function formatBytes(bytes: number) {
   if (bytes === 0) return '0 B';
@@ -26,4 +27,9 @@ export function formatDuration(ms: number): string {
   const s = Math.floor((ms % 60000) / 1000);
   const ms_ = Math.floor(ms % 1000);
   return [h && `${h}h`, m && `${m}m`, s && `${s}s`, `${ms_}ms`].filter(Boolean).join(' ');
+}
+
+/** " file" for exactly one file, " files" otherwise, for the queue pill. */
+export function pillFilesSuffix(count: number): string {
+  return count === 1 ? UI_STRINGS.PILL_FILE_SUFFIX : UI_STRINGS.PILL_FILES_SUFFIX;
 }

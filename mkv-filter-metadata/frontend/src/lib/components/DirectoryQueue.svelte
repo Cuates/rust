@@ -11,7 +11,7 @@
   import { config } from '../stores/config.svelte';
   import { pipeline, emitLog } from '../stores/pipeline.svelte';
   import { addToast } from '../stores/toast.svelte';
-  import { formatBytes } from '../utils/formatters';
+  import { formatBytes, pillFilesSuffix } from '../utils/formatters';
   import { TAURI_COMMANDS, UI_STRINGS, UI_CONSTANTS, DOM_EVENTS } from '../constants';
   import { DirectoryStatsSchema } from '#lib/types.ts';
   import type { DirectoryStats } from '#lib/types.ts';
@@ -228,16 +228,24 @@
   let lastExts = '';
   let lastRec = false;
   let lastHistoryClear = 0;
+  let lastStatsRefresh = 0;
 
   $effect(() => {
     const dirs = config.input_directories;
     const exts = config.file_extensions;
     const rec = config.recursive;
     const historyClear = pipeline.historyClearTimestamp;
+    const statsRefresh = pipeline.statsRefreshCount;
 
     let forceRefetch = false;
-    if (lastExts !== exts || lastRec !== rec || lastHistoryClear !== historyClear) {
+    if (
+      lastExts !== exts ||
+      lastRec !== rec ||
+      lastHistoryClear !== historyClear ||
+      lastStatsRefresh !== statsRefresh
+    ) {
       forceRefetch = true;
+      lastStatsRefresh = statsRefresh;
       lastExts = exts;
       lastRec = rec;
       lastHistoryClear = historyClear;
@@ -515,7 +523,7 @@
                   >
                     <span class="pill-text">
                       {pipeline.completedFilesPerDir[dir] || 0} / {cachedDirectoryStats[dir]
-                        .file_count}{UI_STRINGS.PILL_FILES_SUFFIX}
+                        .file_count}{pillFilesSuffix(cachedDirectoryStats[dir].file_count)}
                     </span>
                   </div>
                 {:else}
@@ -526,7 +534,9 @@
                     }}
                   >
                     <span class="pill-text">
-                      {cachedDirectoryStats[dir].file_count}{UI_STRINGS.PILL_FILES_SUFFIX}
+                      {cachedDirectoryStats[dir].file_count}{pillFilesSuffix(
+                        cachedDirectoryStats[dir].file_count
+                      )}
                     </span>
                   </div>
                 {/if}
