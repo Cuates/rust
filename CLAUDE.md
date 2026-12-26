@@ -23,7 +23,7 @@ All binaries, file paths, and CI pipelines must remain strictly cross-platform (
 
 ### 1. Autonomous Progression
 
-- Once a `/plan` is **Approved** (or when running self-contained commands like `/hygiene`, `/bump`, `/docs-sync`, `/commit`, or `/tag`), execute all tasks continuously from start to finish without pausing between steps.
+- Once a `/plan` is **Approved** (or when running self-contained commands like `/hygiene`, `/build`, `/bump`, `/docs-sync`, `/commit`, `/merge`, or `/tag`), execute all tasks continuously from start to finish without pausing between steps.
 - Track all multi-step work using **Claude's built-in task list** (never create a `task.md` file on disk). Prefix every task title with its logical domain (e.g., `[Config]`, `[Frontend]`, `[Backend]`, `[IPC]`, `[CI/CD]`, `[Cleanup]`) and update task states natively as you work.
 
 ### 2. When to Pause and Prompt the User
@@ -33,19 +33,23 @@ Stop and ask for human input **only** when one of the following occurs:
 1. **Phase 1 Approval:** Before writing application code during planning (Plan Mode or the `/plan` sidebar).
 2. **Circuit Breaker Triggered:** If compilation, linting, or tests fail after **three (3)** fix attempts, halt immediately, state `CIRCUIT BREAKER TRIGGERED`, provide the raw error output, and wait.
 3. **Scope / Architecture Drift:** If execution uncovers a required architectural change, breaking IPC change, or out-of-scope modification not covered by the approved plan, add it to your built-in task list (with its `[Domain]` prefix) and ask before proceeding.
-4. **Destructive Git Actions:** Never force-push branches (`--force`/`-f`), delete branches, or force-reset without explicit approval. Standard `git push` is permitted during `/commit`, and tag creation/updates/deletions are permitted when explicitly invoked via `/tag`.
+4. **Destructive Git Actions:** Never force-push branches (`--force`/`-f`), delete branches, or force-reset without explicit approval. Standard `git push` of a task branch is permitted during `/commit` and `/deps`, `/merge` may delete the branch of the pull request it has just merged, and tag creation/updates/deletions are permitted when explicitly invoked via `/tag`.
 
 ### 3. Track & Destroy (Active Cleanup)
 
 - Always include a final `[Cleanup]` task in your built-in task list.
 - Any temporary scratch files, mock media, test scripts, or untracked coverage/log artifacts created during execution must be deleted immediately after use.
 
-### 4. Git Commit & Zero-Attribution Policy
+### 4. Branches, Commits & Zero-Attribution Policy
 
-- You are authorized to stage, commit, and push changes to the current upstream branch on the user's behalf when executing `/commit` or when explicitly requested.
+- **Never commit or push directly to `main`.** Every change, including documentation, goes on a short-lived branch and reaches `main` through a pull request.
+- **Branch names:** `<type>/<scope>-<short-description>`, where `<type>` is a commit type and `<scope>` is the app folder name or `repo`. Branch from the latest `origin/main`, one branch per task.
+- **Merging:** Squash-merge only, with `/merge` or when the user explicitly asks. Never merge with failing or pending checks.
+- You are authorized to stage, commit, push the task branch, and open a pull request on the user's behalf when executing `/commit` or `/deps`, or when explicitly requested.
 - **Never Commit Working Scratch Plans:** Never stage or commit temporary scratch plan files (such as `task.md` or `implementation_plan.md`) at the root or in any sub-project.
-- **Strictly No AI Attribution:** Never add `Co-Authored-By:` trailers, contributor credits, "Generated with Claude", or any AI/Anthropic verbiage to commit messages, PR descriptions, changelogs, or code comments.
+- **Strictly No AI Attribution:** Never add `Co-Authored-By:` trailers, contributor credits, "Generated with Claude", or any AI/Anthropic verbiage to branch names, commit messages, PR titles and descriptions, changelogs, or code comments.
 - Use Conventional Commits (`feat`, `fix`, `refactor`, `chore`, `docs`, `test`, `ci`) with monorepo scopes: `(frontend)`, `(backend)`, `(ipc)`, `(config)`, `(root)`, or `(ci)`.
+- When a command is added or changed, update `docs/commands.md` in the same pull request.
 
 ### 5. Code Standards
 
