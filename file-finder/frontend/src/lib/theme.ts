@@ -15,3 +15,8 @@ export function resolveTheme(
   if (preference === 'system') return systemPrefersDark ? 'dark' : 'light';
   return preference;
 }
+
+/** Window theme to request from Tauri: `null` hands control back to the operating system. */
+export function toWindowTheme(preference: ThemePreference): ResolvedTheme | null {
+  return preference === 'system' ? null : preference;
+}

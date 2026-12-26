@@ -3,6 +3,7 @@
   import { onMount } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
   import { listen } from '@tauri-apps/api/event';
+  import { getCurrentWindow } from '@tauri-apps/api/window';
   import { open } from '@tauri-apps/plugin-dialog';
   import { revealItemInDir } from '@tauri-apps/plugin-opener';
   import FileJson from '@lucide/svelte/icons/file-json';
@@ -22,6 +23,7 @@
     DEFAULT_THEME,
     parseThemePreference,
     resolveTheme,
+    toWindowTheme,
     type ThemePreference
   } from '../lib/theme';
 
@@ -66,18 +68,31 @@
   }
 
   let resolvedTheme = $derived(resolveTheme(themePref, systemPrefersDark));
+  let themeSyncId = 0;
 
-  async function applyTheme(theme: 'light' | 'dark') {
-    document.documentElement.dataset.theme = theme;
+  // Forcing light or dark pins the window and webview theme, so `prefers-color-scheme` would
+  // only echo the forced value. For System the window theme is reset to null and the operating
+  // system's own theme is read back from the window instead.
+  async function syncWindowTheme(pref: ThemePreference) {
+    const id = ++themeSyncId;
     try {
-      await invoke('set_window_theme', { dark: theme === 'dark' });
+      const appWindow = getCurrentWindow();
+      await appWindow.setTheme(toWindowTheme(pref));
+      if (pref === 'system') {
+        const systemTheme = await appWindow.theme();
+        if (id === themeSyncId) systemPrefersDark = systemTheme === 'dark';
+      }
     } catch (e: unknown) {
       console.error('Failed to sync window theme:', e);
     }
   }
 
   $effect(() => {
-    void applyTheme(resolvedTheme);
+    void syncWindowTheme(themePref);
+  });
+
+  $effect(() => {
+    document.documentElement.dataset.theme = resolvedTheme;
   });
 
   onMount(() => {
@@ -87,15 +102,28 @@
       themePref = DEFAULT_THEME;
     }
 
+    // Outside Tauri (plain browser dev) the window API is missing, so fall back to the media query.
+    let disposed = false;
     const media = window.matchMedia('(prefers-color-scheme: dark)');
     systemPrefersDark = media.matches;
-    const onSystemChange = (event: MediaQueryListEvent) => {
-      systemPrefersDark = event.matches;
+    const onMediaChange = (event: MediaQueryListEvent) => {
+      if (!('__TAURI_INTERNALS__' in window)) systemPrefersDark = event.matches;
     };
-    media.addEventListener('change', onSystemChange);
+    media.addEventListener('change', onMediaChange);
+
+    let unlistenTheme: (() => void) | undefined;
+    if ('__TAURI_INTERNALS__' in window) {
+      getCurrentWindow()
+        .onThemeChanged(({ payload }) => {
+          if (themePref === 'system') systemPrefersDark = payload === 'dark';
+        })
+        .then((fn) => {
+          if (disposed) fn();
+          else unlistenTheme = fn;
+        });
+    }
 
     let unlisten: (() => void) | undefined;
-    let disposed = false;
     listen(
       'search-progress',
       (event: { payload: { files_found: number; dirs_scanned: number } }) => {
@@ -109,7 +137,8 @@
 
     return () => {
       disposed = true;
-      media.removeEventListener('change', onSystemChange);
+      media.removeEventListener('change', onMediaChange);
+      unlistenTheme?.();
       unlisten?.();
     };
   });
