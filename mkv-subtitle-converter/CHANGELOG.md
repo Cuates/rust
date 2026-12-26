@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Damaged settings**: values in `config.json` are now checked when the app starts. An invalid value (for example a mistyped existing-file policy) falls back to its default instead of opening a 500 error page. If an error page does appear, it now offers Reload and Reset settings.
 - **Folder progress**: each file is now counted once per folder, even when an MKV has several subtitle tracks or was skipped. Files that were skipped, had no tracks or failed probing previously never advanced the folder counter.
 - **Folder file counts**: the folder badge read the wrong field names from the backend, so the pre-run file count never appeared. It now shows MKV and SRT counts and refreshes when "Include subfolders" changes.
 
