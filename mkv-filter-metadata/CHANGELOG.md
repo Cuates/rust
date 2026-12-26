@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A damaged `history.db` is now kept as `history.db.corrupt` and replaced with a fresh history, and a warning toast explains what happened (before, history silently stopped working). Recursive scans list files by their relative path, so same-named files in different folders are counted and skipped correctly.
 - Output files are now written to a hidden `.processing_tmp` folder beside `processed_files`, verified with `ffprobe` (video stream present, duration within 2 seconds or 1 percent of the source) and then moved into place with an atomic rename. `processed_files` only ever contains complete files.
 - Re-processing a source replaces its earlier output only after the new file is verified. A failed or cancelled run keeps the earlier output. Two different sources that map to the same name get `_1`, `_2` suffixes in a stable order.
 - The processing history database stores the output path of each processed source (new nullable `output_path` column, added automatically).

@@ -220,7 +220,12 @@ pub(crate) fn scan_directory(
                 size_bytes = meta.len();
                 total_size_bytes += size_bytes;
             }
-            let name = entry.file_name().to_string_lossy().into_owned();
+            // Relative path, so files in sub-folders can be told apart and found again.
+            let name = p
+                .strip_prefix(path)
+                .unwrap_or(p)
+                .to_string_lossy()
+                .into_owned();
             files.push(FileStat { name, size_bytes });
         }
     }
@@ -1550,6 +1555,17 @@ pub async fn clear_processing_history(state: tauri::State<'_, AppState>) -> Resu
     Ok(())
 }
 
+/// Returns the pending message about the history database (damaged and replaced, or
+/// unavailable) once, then clears it, so the page can show it after it has loaded.
+#[tauri::command]
+pub fn take_history_notice(state: tauri::State<'_, AppState>) -> Option<String> {
+    state
+        .history_notice
+        .lock()
+        .ok()
+        .and_then(|mut slot| slot.take())
+}
+
 /// Executes the `get_history_count` operation.
 #[tauri::command]
 pub async fn get_history_count(state: tauri::State<'_, AppState>) -> Result<i64, AppError> {
@@ -1658,6 +1674,39 @@ mod tests {
         payload.conversion_mode = ConversionMode::Remux;
         payload.remux_concurrency = 4;
         assert!(validate_payload(&payload).is_ok());
+    }
+
+    #[test]
+    fn scan_directory_reports_relative_paths_for_nested_files() {
+        let root = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(root.path().join("a")).unwrap();
+        std::fs::create_dir_all(root.path().join("b")).unwrap();
+        std::fs::write(root.path().join("a").join("x.mkv"), b"1").unwrap();
+        std::fs::write(root.path().join("b").join("x.mkv"), b"22").unwrap();
+        std::fs::write(root.path().join("top.mkv"), b"333").unwrap();
+
+        let stats = super::scan_directory(root.path(), &["mkv".to_string()], true);
+        let mut names: Vec<String> = stats.files.iter().map(|f| f.name.clone()).collect();
+        names.sort();
+
+        let expected = |parts: &[&str]| {
+            parts
+                .iter()
+                .collect::<std::path::PathBuf>()
+                .to_string_lossy()
+                .into_owned()
+        };
+        assert_eq!(
+            names,
+            vec![
+                expected(&["a", "x.mkv"]),
+                expected(&["b", "x.mkv"]),
+                "top.mkv".to_string()
+            ]
+        );
+        for file in &stats.files {
+            assert!(root.path().join(&file.name).is_file());
+        }
     }
 
     #[test]
