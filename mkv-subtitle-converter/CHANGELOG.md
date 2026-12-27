@@ -32,6 +32,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Dialog names**: the confirmation dialog now has an accessible name and description for screen readers.
+- **Event listeners**: listeners that finish registering after the window or page has closed are removed immediately instead of staying active.
 - **Shortcuts behind dialogs**: Ctrl+Enter and the other shortcuts no longer work while a confirmation or About dialog is open (F1 still closes About).
 - **Cancelled runs**: a cancelled run no longer shows the green "Done" message.
 - **Queue counts**: the MKV and SRT counts in the queue refresh after a run finishes.
