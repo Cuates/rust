@@ -1,6 +1,51 @@
 import { load, type Store } from '@tauri-apps/plugin-store';
 import type { AppConfig } from '#lib/types.ts';
 import { DEFAULT_CONFIG } from '#lib/types.ts';
+import { CollisionPolicySchema, ConversionModeSchema } from '#lib/types/ipc.ts';
+
+const MIN_CONCURRENCY = 1;
+const MAX_CONCURRENCY = 8;
+const THEMES: readonly AppConfig['theme'][] = ['system', 'light', 'dark'];
+
+/**
+ * Returns the stored value when it is valid for the key, or undefined when it
+ * is not, so a hand-edited or damaged config.json can never reach the backend.
+ */
+export function sanitizeStoredValue(key: keyof AppConfig, val: unknown): unknown {
+  switch (key) {
+    case 'input_directories':
+      return Array.isArray(val) && val.every((v) => typeof v === 'string') ? val : undefined;
+    case 'recursive':
+    case 'save_queue_list':
+    case 'notifications':
+    case 'delete_source_srt':
+      return typeof val === 'boolean' ? val : undefined;
+    case 'concurrency':
+      return typeof val === 'number' && Number.isFinite(val)
+        ? Math.min(MAX_CONCURRENCY, Math.max(MIN_CONCURRENCY, Math.round(val)))
+        : undefined;
+    case 'conversion_mode': {
+      const r = ConversionModeSchema.safeParse(val);
+      return r.success ? r.data : undefined;
+    }
+    case 'collision_policy': {
+      const r = CollisionPolicySchema.safeParse(val);
+      return r.success ? r.data : undefined;
+    }
+    case 'theme':
+      return THEMES.find((t) => t === val);
+    case 'shortcuts': {
+      if (typeof val !== 'object' || val === null || Array.isArray(val)) return undefined;
+      const out: Record<string, string> = {};
+      for (const [k, v] of Object.entries(val)) {
+        if (typeof v === 'string') out[k] = v;
+      }
+      return out;
+    }
+    default:
+      return undefined;
+  }
+}
 
 // Global config state (reactive via Svelte 5 runes)
 export const config = $state<AppConfig>({ ...DEFAULT_CONFIG });
@@ -20,14 +65,15 @@ export const configState = $state({ isLoaded: false });
 export async function loadConfig(): Promise<void> {
   configStore = await load('config.json', { autoSave: false, defaults: {} });
 
-  for (const key of Object.keys(DEFAULT_CONFIG)) {
-    const val = await configStore!.get<unknown>(key);
-    if (val !== null && val !== undefined) {
-      if (key === 'shortcuts' && typeof val === 'object') {
-        config.shortcuts = { ...DEFAULT_CONFIG.shortcuts, ...(val as Record<string, string>) };
-      } else {
-        (config as unknown as Record<string, unknown>)[key] = val;
-      }
+  for (const key of Object.keys(DEFAULT_CONFIG) as (keyof AppConfig)[]) {
+    const raw = await configStore!.get<unknown>(key);
+    if (raw === null || raw === undefined) continue;
+    const val = sanitizeStoredValue(key, raw);
+    if (val === undefined) continue; // invalid: keep the default
+    if (key === 'shortcuts') {
+      config.shortcuts = { ...DEFAULT_CONFIG.shortcuts, ...(val as Record<string, string>) };
+    } else {
+      (config as unknown as Record<string, unknown>)[key] = val;
     }
   }
 

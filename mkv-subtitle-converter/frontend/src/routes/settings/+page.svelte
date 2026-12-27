@@ -184,21 +184,23 @@
         {/each}
       </div>
 
-      <label class="toggle-label" for="delete-source-toggle">
-        <div class="toggle-control">
-          <input
-            id="delete-source-toggle"
-            type="checkbox"
-            bind:checked={config.delete_source_srt}
-            class="toggle-input"
-          />
-          <span class="toggle-track"></span>
-        </div>
-        <span class="toggle-text">
-          <strong>{UI_STRINGS.deleteSource.label}</strong>
-          <span>{UI_STRINGS.deleteSource.description}</span>
-        </span>
-      </label>
+      {#if config.conversion_mode !== 'embedded'}
+        <label class="toggle-label" for="delete-source-toggle">
+          <div class="toggle-control">
+            <input
+              id="delete-source-toggle"
+              type="checkbox"
+              bind:checked={config.delete_source_srt}
+              class="toggle-input"
+            />
+            <span class="toggle-track"></span>
+          </div>
+          <span class="toggle-text">
+            <strong>{UI_STRINGS.deleteSource.label}</strong>
+            <span>{UI_STRINGS.deleteSource.description}</span>
+          </span>
+        </label>
+      {/if}
     </section>
 
     <section class="settings-section">

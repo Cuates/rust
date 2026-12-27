@@ -31,7 +31,9 @@ export const PipelineSummarySchema = z.object({
   message: z.string(),
   original_size_bytes: z.number(),
   output_size_bytes: z.number(),
-  skipped_files: z.number()
+  skipped_files: z.number(),
+  successful_files: z.number(),
+  failed_files: z.number()
 });
 export type PipelineSummary = z.infer<typeof PipelineSummarySchema>;
 
