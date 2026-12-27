@@ -22,7 +22,8 @@ const { eventHandlers, windowHandlers, historyNoticeMock } = vi.hoisted(() => {
     eventHandlers: {} as Record<string, MockEventHandler>,
     windowHandlers: {
       onCloseRequested: null as ((event: { preventDefault: () => void }) => void) | null,
-      setProgressBar: vi.fn().mockResolvedValue(undefined)
+      setProgressBar: vi.fn().mockResolvedValue(undefined),
+      destroy: vi.fn()
     }
   };
 });
@@ -35,7 +36,7 @@ vi.mock('@tauri-apps/api/window', () => ({
     }),
     listen: vi.fn(() => Promise.resolve(vi.fn())),
     setProgressBar: windowHandlers.setProgressBar,
-    destroy: vi.fn()
+    destroy: windowHandlers.destroy
   }))
 }));
 
@@ -110,11 +111,18 @@ describe('Main Page (+page.svelte)', () => {
         if (payload && payload.input_directories.includes('/mock/error-strict')) {
           throw new Error('Strict Type Error Message');
         }
+        const failedFiles = payload?.input_directories.includes('/mock/partial-failure')
+          ? 1
+          : payload?.input_directories.includes('/mock/all-failed')
+            ? 2
+            : 0;
         return {
           message: 'Success',
           original_size_bytes: 2000,
           output_size_bytes: 1000,
-          skipped_files: 0
+          skipped_files: 0,
+          successful_files: payload?.input_directories.includes('/mock/all-failed') ? 0 : 2,
+          failed_files: failedFiles
         };
       }
       if (cmd === TAURI_COMMANDS.TAKE_HISTORY_NOTICE) {
@@ -203,6 +211,25 @@ describe('Main Page (+page.svelte)', () => {
     });
   });
 
+  it('waits for the run to clean up before destroying the window on close', async () => {
+    render(Page);
+    await waitFor(() => expect(windowHandlers.onCloseRequested).not.toBeNull());
+    pipeline.processingActive = true;
+
+    const preventDefault = vi.fn();
+    windowHandlers.onCloseRequested?.({ preventDefault });
+    expect(preventDefault).toHaveBeenCalled();
+
+    await waitFor(() =>
+      expect(toastState.toasts.some((t) => t.message.includes('Aborting execution'))).toBe(true)
+    );
+    await new Promise((r) => setTimeout(r, 150));
+    expect(windowHandlers.destroy).not.toHaveBeenCalled();
+
+    pipeline.processingActive = false;
+    await waitFor(() => expect(windowHandlers.destroy).toHaveBeenCalled());
+  });
+
   it('handles keyboard shortcuts for pipeline', async () => {
     config.input_directories = ['/mock/dir'];
     render(Page);
@@ -284,7 +311,7 @@ describe('Main Page (+page.svelte)', () => {
       }),
       listen: vi.fn(() => Promise.resolve(vi.fn())),
       setProgressBar: windowHandlers.setProgressBar,
-      destroy: vi.fn()
+      destroy: windowHandlers.destroy
     }));
 
     render(Page);
@@ -409,6 +436,38 @@ describe('Main Page (+page.svelte)', () => {
     await waitFor(() => expect(sendNotification).toHaveBeenCalled());
   });
 
+  it('reports a partial failure with a warning toast and counts only successes', async () => {
+    toastState.toasts = [];
+    config.input_directories = ['/mock/partial-failure'];
+
+    const { getByText } = render(Page);
+    await fireEvent.click(getByText('Start Processing'));
+
+    await waitFor(() =>
+      expect(
+        toastState.toasts.some(
+          (t) => t.type === 'warning' && t.message.includes('Pipeline finished with failed files')
+        )
+      ).toBe(true)
+    );
+    expect(toastState.toasts.some((t) => t.message.includes('execution complete'))).toBe(false);
+    expect(pipeline.lastRunSummary?.filesProcessed).toBe(2);
+  });
+
+  it('reports an error toast when every file failed', async () => {
+    config.input_directories = ['/mock/all-failed'];
+
+    const { getByText } = render(Page);
+    await fireEvent.click(getByText('Start Processing'));
+
+    await waitFor(() =>
+      expect(
+        toastState.toasts.some((t) => t.type === 'error' && t.message.includes('every file failed'))
+      ).toBe(true)
+    );
+    expect(pipeline.lastRunSummary?.filesProcessed).toBe(0);
+  });
+
   it('handles executePipeline rejection with strict error parsing', async () => {
     config.input_directories = ['/mock/error-strict'];
 
@@ -531,7 +590,7 @@ describe('Main Page (+page.svelte)', () => {
       }),
       listen: vi.fn(() => Promise.resolve(vi.fn())),
       setProgressBar: windowHandlers.setProgressBar,
-      destroy: vi.fn()
+      destroy: windowHandlers.destroy
     }));
   });
 

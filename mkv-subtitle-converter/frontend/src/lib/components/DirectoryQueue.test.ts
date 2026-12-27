@@ -52,6 +52,24 @@ vi.mock('@tauri-apps/api/core', () => {
 });
 
 describe('DirectoryQueue Component', () => {
+  it('fetches the folder stats again after a run ends', async () => {
+    const statsCalls = () =>
+      vi.mocked(invoke).mock.calls.filter(([cmd]) => cmd === 'get_directory_stats').length;
+    const props = {
+      folders: ['/test/folder_refresh'],
+      onAdd: vi.fn(),
+      onRemove: vi.fn(),
+      onClearAll: vi.fn(),
+      onReorder: vi.fn()
+    };
+    const { rerender } = render(DirectoryQueue, { props: { ...props, disabled: false } });
+    await vi.waitFor(() => expect(statsCalls()).toBeGreaterThan(0));
+    const before = statsCalls();
+    await rerender({ ...props, disabled: true });
+    await rerender({ ...props, disabled: false });
+    await vi.waitFor(() => expect(statsCalls()).toBeGreaterThan(before));
+  });
+
   it('renders empty state correctly', () => {
     render(DirectoryQueue, {
       props: {

@@ -48,6 +48,40 @@ pub fn walk_by_extension(root: &str, recursive: bool, ext: &str) -> Vec<PathBuf>
         .collect()
 }
 
+/// Removes files a killed run left in `.processing_tmp` folders under the queue folders
+/// (`*.part` and `*_extracted.srt` only), then each folder if it is empty. Returns the number of
+/// files removed. Only the app's own intermediate names are touched, never a sweep by wildcard.
+pub fn sweep_stale_tmp(paths: &[String], recursive: bool) -> usize {
+    let mut removed = 0;
+    for root in paths {
+        let mut walker = walkdir::WalkDir::new(root).follow_links(false);
+        if !recursive {
+            walker = walker.max_depth(1);
+        }
+        let tmp_dirs: Vec<PathBuf> = walker
+            .into_iter()
+            .flatten()
+            .filter(|e| e.file_type().is_dir() && e.file_name() == TMP_DIR_NAME)
+            .map(|e| e.into_path())
+            .collect();
+        for dir in tmp_dirs {
+            let Ok(entries) = std::fs::read_dir(&dir) else {
+                continue;
+            };
+            for entry in entries.flatten() {
+                let path = entry.path();
+                let is_ours = entry.file_type().is_ok_and(|t| t.is_file())
+                    && (has_extension(&path, "part") || is_extraction_leftover(&path));
+                if is_ours && std::fs::remove_file(&path).is_ok() {
+                    removed += 1;
+                }
+            }
+            let _ = std::fs::remove_dir(&dir);
+        }
+    }
+    removed
+}
+
 pub fn discover_srt_files(paths: &[String], recursive: bool) -> Vec<(PathBuf, String)> {
     let mut results = Vec::new();
     for root in paths {
@@ -188,6 +222,31 @@ mod tests {
 
     fn paths(dir: &Path) -> Vec<String> {
         vec![dir.to_string_lossy().into_owned()]
+    }
+
+    #[test]
+    fn sweeps_only_our_stale_files_in_tmp_dirs() {
+        let dir = tempfile::tempdir().unwrap();
+        let d = dir.path();
+        let tmp = d.join(".processing_tmp");
+        touch(&tmp.join("a.123-1.part"));
+        touch(&tmp.join("m_track1_x_default0_forced0_extracted.srt"));
+        touch(&tmp.join("keep.txt"));
+        touch(&d.join("outside.part"));
+        touch(&d.join("sub").join(".processing_tmp").join("b.1-2.part"));
+
+        assert_eq!(sweep_stale_tmp(&paths(d), false), 2);
+        assert!(tmp.join("keep.txt").exists());
+        assert!(d.join("outside.part").exists());
+        assert!(
+            d.join("sub")
+                .join(".processing_tmp")
+                .join("b.1-2.part")
+                .exists()
+        );
+
+        assert_eq!(sweep_stale_tmp(&paths(d), true), 1);
+        assert!(!d.join("sub").join(".processing_tmp").exists());
     }
 
     #[test]
