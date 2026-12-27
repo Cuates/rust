@@ -56,6 +56,9 @@ pub const LOG_MSG_ASS_CONVERSION_FAILED: &str = "  | [ERROR] ⚠️ ASS conversi
 pub const LOG_MSG_PIPELINE_ACTIVE: &str =
     "Pipeline is already actively processing. Please wait for operations to conclude.";
 
+/// Pause between launches of sidecar work, so processes do not all start at once.
+pub const LAUNCH_STAGGER_MS: u64 = 250;
+
 #[cfg(test)]
 mod tests {
     use super::*;

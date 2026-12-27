@@ -11,29 +11,9 @@
     "core:window:allow-close",
     "core:window:allow-destroy",
     "core:window:allow-set-theme",
-    "opener:allow-open-path",
     "notification:default",
     "store:default",
     "core:window:allow-show",
     "core:window:allow-set-progress-bar"
-  ],
-  "scopes": {
-    "opener": [
-      {
-        "//": "Wildcard is required: processed_files/ lives under whatever directory the user adds to the queue, which can be anywhere.",
-        "path": "**"
-      }
-    ],
-    "shell": [
-      {
-        "sidecar": "ffmpeg"
-      },
-      {
-        "sidecar": "ffprobe"
-      },
-      {
-        "sidecar": "mkvmerge"
-      }
-    ]
-  }
+  ]
 }

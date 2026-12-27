@@ -536,4 +536,51 @@ describe('DirectoryQueue.svelte', () => {
       expect(tooltip.classList.contains('visible')).toBe(false);
     });
   });
+  it('refetches folder statistics when a run ends', async () => {
+    config.input_directories = ['/path/to/folder'];
+    render(DirectoryQueue);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const callsBefore = vi.mocked(invoke).mock.calls.length;
+
+    pipeline.statsRefreshCount++;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(vi.mocked(invoke).mock.calls.length).toBeGreaterThan(callsBefore);
+  });
+
+  describe('keyboard reordering', () => {
+    const dirs = ['/a', '/b', '/c'];
+
+    async function renderQueue() {
+      config.input_directories = [...dirs];
+      const { container } = render(DirectoryQueue);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      return Array.from(container.querySelectorAll<HTMLElement>('.queue-item'));
+    }
+
+    it('moves an entry down and up with Alt plus the arrow keys', async () => {
+      const items = await renderQueue();
+      expect(items[0]).toHaveAttribute('tabindex', '0');
+
+      await fireEvent.keyDown(items[0], { key: 'ArrowDown', altKey: true });
+      expect(config.input_directories).toEqual(['/b', '/a', '/c']);
+
+      await fireEvent.keyDown(items[2], { key: 'ArrowUp', altKey: true });
+      expect(config.input_directories).toEqual(['/b', '/c', '/a']);
+    });
+
+    it('ignores arrows without Alt, at the ends, and while processing', async () => {
+      const items = await renderQueue();
+
+      await fireEvent.keyDown(items[0], { key: 'ArrowDown' });
+      await fireEvent.keyDown(items[0], { key: 'ArrowUp', altKey: true });
+      await fireEvent.keyDown(items[2], { key: 'ArrowDown', altKey: true });
+      await fireEvent.keyDown(items[1], { key: 'Enter', altKey: true });
+      expect(config.input_directories).toEqual(dirs);
+
+      pipeline.processingActive = true;
+      await fireEvent.keyDown(items[0], { key: 'ArrowDown', altKey: true });
+      expect(config.input_directories).toEqual(dirs);
+    });
+  });
 });

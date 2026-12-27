@@ -11,7 +11,8 @@ export const TAURI_COMMANDS = {
   LOG_MESSAGE: 'log_message',
   OPEN_FOLDER: 'open_folder',
   CLEAR_PROCESSING_HISTORY: 'clear_processing_history',
-  GET_HISTORY_COUNT: 'get_history_count'
+  GET_HISTORY_COUNT: 'get_history_count',
+  TAKE_HISTORY_NOTICE: 'take_history_notice'
 } as const;
 
 export const RESERVED_SHORTCUTS = {
@@ -40,6 +41,7 @@ export const UI_STRINGS = {
   NO_MATCHED_FILES: 'No matched files',
   RECORDING_SHORTCUT: 'Recording...',
   PILL_FILES_SUFFIX: ' files',
+  PILL_FILE_SUFFIX: ' file',
   RESOURCES_RELEASED: 'Resources released. System ready.',
   CLEAR_HISTORY_CONFIRMATION:
     'Are you sure you want to clear the processing history database?\n\nThis will cause any previously completed files to be re-processed if they are queued again.',
@@ -61,6 +63,7 @@ export const UI_STRINGS = {
   PIPELINE_INITIALIZATION_AUTH: 'Pipeline initialization request authenticated...',
   SESSION_STARTED_AT: 'Session started at:',
   PIPELINE_COMPLETED: 'Pipeline completed processing files.',
+  SESSION_LOG_INIT_FAILED: 'Could not start the session log:',
   PIPELINE_EXECUTION_FAILED: 'Pipeline execution failed:',
   PIPELINE_EXECUTION_COMPLETE: 'Pipeline execution complete!',
   PIPELINE_COMPLETED_WITH_FAILURES: 'Pipeline finished with failed files:',
@@ -68,6 +71,8 @@ export const UI_STRINGS = {
   SESSION_FINISHED_AT: 'Session finished at:',
   TOTAL_CONVERSION_TIME: 'Total Conversion Time:',
   HALT_INSTRUCTION_ISSUED: 'Halt instruction issued. Awaiting resource release.',
+  ABORT_CONFIRMATION:
+    'Stop the running job? Files that are still being processed are discarded; finished files are kept.',
   CLEAR_HISTORY_SUCCESS: 'Processing history cleared successfully.',
   CLEAR_HISTORY_FAILED: 'Failed to clear history:',
   TOTAL_SCANNED: 'Total Scanned:',

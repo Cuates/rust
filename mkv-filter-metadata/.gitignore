@@ -21,3 +21,6 @@ lcov.info
 
 # Tauri Backend Sidecars
 backend/sidecars/*
+
+# Local audit output
+audit/

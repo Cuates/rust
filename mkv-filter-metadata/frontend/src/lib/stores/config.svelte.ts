@@ -1,5 +1,7 @@
 import { load, type Store } from '@tauri-apps/plugin-store';
+import { z } from 'zod';
 import { STORE_FILENAMES } from '../constants';
+import { ConversionModeSchema, PresetSchema, VideoCodecSchema } from '../types';
 
 type ConversionMode = 'remux' | 'reencode';
 
@@ -87,6 +89,30 @@ export function isConfigDefault() {
   return JSON.stringify(config) === JSON.stringify(DEFAULT_CONFIG);
 }
 
+const MIN_CONCURRENCY = 1;
+const MAX_CONCURRENCY = 4;
+const MAX_CRF = 51;
+const OUTPUT_EXTENSION_PATTERN = /^\.?[A-Za-z0-9]{1,8}$/;
+
+/** What each saved setting must look like; anything else is ignored in favor of the default. */
+const CONFIG_VALUE_SCHEMAS: { [K in keyof AppConfig]: z.ZodType } = {
+  theme: z.enum(['system', 'light', 'dark']),
+  input_directories: z.array(z.string()),
+  file_extensions: z.string(),
+  recursive: z.boolean(),
+  save_queue_list: z.boolean(),
+  subtitle_tracks: z.string(),
+  output_extension: z.string().regex(OUTPUT_EXTENSION_PATTERN),
+  conversion_mode: ConversionModeSchema,
+  video_codec: VideoCodecSchema,
+  preset: PresetSchema,
+  crf: z.number().int().min(0).max(MAX_CRF),
+  reencode_concurrency: z.number().int().min(MIN_CONCURRENCY).max(MAX_CONCURRENCY),
+  remux_concurrency: z.number().int().min(MIN_CONCURRENCY).max(MAX_CONCURRENCY),
+  storage_type: z.enum(['ssd', 'hdd']),
+  notifications: z.boolean()
+};
+
 // Store instance
 let configStore: Store | null = null;
 export const configState = $state({ isLoaded: false });
@@ -97,8 +123,13 @@ export async function loadConfig() {
   for (const key of Object.keys(DEFAULT_CONFIG) as Array<keyof AppConfig>) {
     const val = await configStore!.get<AppConfig[typeof key]>(key);
     if (val !== null && val !== undefined) {
-      // @ts-expect-error Typescript cannot infer that val matches the specific key type here
-      config[key] = val;
+      const parsed = CONFIG_VALUE_SCHEMAS[key].safeParse(val);
+      if (parsed.success) {
+        // @ts-expect-error Typescript cannot infer that val matches the specific key type here
+        config[key] = parsed.data;
+      } else {
+        console.warn(`Ignoring invalid saved setting "${key}"`);
+      }
     }
   }
 

@@ -146,11 +146,16 @@
       </div>
     {/if}
   </div>
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+  <!-- The log scrolls, so keyboard users need to focus it to read earlier lines. -->
   <div
     bind:this={terminalEl}
     id="terminal-shell"
     class="terminal-shell"
     onscroll={handleScroll}
+    role="log"
+    tabindex="0"
+    aria-label="Processing log"
     aria-live="polite"
     aria-atomic="false"
   >

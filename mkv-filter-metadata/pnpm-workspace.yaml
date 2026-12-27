@@ -2,9 +2,7 @@ packages:
   - 'frontend'
 allowBuilds:
   '@parcel/watcher': true
-  edgedriver: true
   esbuild: true
-  geckodriver: true
 minimumReleaseAgeExclude:
   - '@tauri-apps/cli-darwin-arm64@2.11.3'
   - '@tauri-apps/cli-darwin-x64@2.11.3'

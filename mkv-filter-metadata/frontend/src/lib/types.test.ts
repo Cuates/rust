@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { DirectoryStatsSchema, EncoderCapabilitiesSchema, PipelineSummarySchema } from './types';
+import {
+  DirectoryStatsSchema,
+  EncoderCapabilitiesSchema,
+  HistoryOptionsSchema,
+  PipelineSummarySchema
+} from './types';
 
 describe('Zod Schemas', () => {
   describe('DirectoryStatsSchema', () => {
@@ -74,6 +79,26 @@ describe('Zod Schemas', () => {
 
       const result = EncoderCapabilitiesSchema.safeParse(invalidData);
       expect(result.success).toBe(false);
+    });
+  });
+
+  describe('HistoryOptionsSchema', () => {
+    const valid = {
+      subtitle_tracks: 'eng',
+      output_extension: 'mkv',
+      conversion_mode: 'remux',
+      video_codec: 'libx265',
+      preset: 'faster',
+      crf: '23'
+    };
+
+    it('validates correct history options', () => {
+      expect(HistoryOptionsSchema.safeParse(valid).success).toBe(true);
+    });
+
+    it('rejects an unknown codec or preset', () => {
+      expect(HistoryOptionsSchema.safeParse({ ...valid, video_codec: 'nope' }).success).toBe(false);
+      expect(HistoryOptionsSchema.safeParse({ ...valid, preset: 'nope' }).success).toBe(false);
     });
   });
 
