@@ -1156,7 +1156,7 @@ mod tests {
         initialize_session_log(handle.clone()).unwrap();
 
         // log a message
-        log_message(handle.clone(), "test log message".to_string());
+        append_log(handle, "test log message");
 
         // check log exists
         let exists = check_session_log(handle.clone()).await.unwrap();
