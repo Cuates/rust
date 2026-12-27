@@ -32,6 +32,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- **Release gate**: the release workflow now waits for a passing CI run on the tagged commit before building. Tag a commit that touched this app (the version bump does).
+- **Sidecar hashes**: CI re-checks the SHA-256 of FFmpeg and FFprobe even when they come from the cache, and `cargo-audit` is pinned to a version.
+- **Dependencies**: `chrono` (unmaintained) was replaced by `jiff`; log and report timestamps keep the same format. The remaining three unmaintained crates (`zbus_names`, `zvariant`, `zvariant_derive`) come from Linux-only plugin dependencies and are recorded in `backend/.cargo/audit.toml` with a review date.
 - **Fewer permissions**: removed the unused `shell:allow-execute` (any arguments), `shell:default` and `opener:allow-open-path` permissions from the window capability, and the unused `open_folder`, `show_item_in_folder` and `log_message` commands. FFmpeg and FFprobe still run from the backend as before.
 
 ### Fixed

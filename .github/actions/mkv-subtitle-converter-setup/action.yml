@@ -30,7 +30,7 @@ runs:
 
     - name: Install cargo-audit
       shell: bash
-      run: cargo install cargo-audit --locked
+      run: cargo install cargo-audit --locked --version 0.23.0
 
     - name: Cache Rust dependencies
       uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -49,8 +49,9 @@ runs:
         path: mkv-subtitle-converter/backend/sidecars
         key: sidecars-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('mkv-subtitle-converter/scripts/download-sidecars.mjs') }}
 
-    - name: Download sidecars
-      if: steps.sidecar-cache.outputs.cache-hit != 'true'
+    # Always run: the script skips a file whose SHA-256 matches the pinned hash and re-downloads
+    # one that does not, so a cached or tampered binary is never used unchecked.
+    - name: Download and verify sidecars
       shell: bash
       working-directory: mkv-subtitle-converter
       run: pnpm prebuild
