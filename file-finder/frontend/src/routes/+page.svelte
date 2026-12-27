@@ -18,11 +18,13 @@
   import X from '@lucide/svelte/icons/x';
   import ThemeSwitch from '../lib/ThemeSwitch.svelte';
   import {
-    cleanRootPath,
-    defaultExportName,
-    isRootPathError,
-    parseList
-  } from '../lib/search-input';
+    SEARCH_PROGRESS_EVENT,
+    toSearchError,
+    type SearchError,
+    type SearchProgress,
+    type SearchSummary
+  } from '../lib/ipc';
+  import { cleanRootPath, defaultExportName, parseList } from '../lib/search-input';
   import {
     THEME_STORAGE_KEY,
     readStoredTheme,
@@ -40,15 +42,18 @@
   // The app has no server rendering, so the saved choice is available on the first render.
   let themePref = $state<ThemePreference>(readStoredTheme(localStorage));
   let systemPrefersDark = $state(true);
-  let result = $state<Record<string, unknown> | null>(null);
+  let result = $state<SearchSummary | null>(null);
   let savedTo = $state('');
   let isSearching = $state(false);
   let isCancelled = $state(false);
-  let validationError = $state('');
+  let searchError = $state<SearchError | null>(null);
   let openFolderError = $state('');
 
   let rootDir = $derived(cleanRootPath(rootPath));
   let extensionsMissing = $derived(parseList(fileTypes).length === 0);
+  // Problems with the root folder show under that field; everything else shows in the results card.
+  let rootError = $derived(searchError?.kind === 'invalidRoot' ? searchError.message : '');
+  let otherError = $derived(searchError && searchError.kind !== 'invalidRoot' ? searchError : null);
   let canSearch = $derived(rootDir !== '' && !extensionsMissing);
 
   let liveFilesFound = $state(0);
@@ -59,7 +64,7 @@
       result = null;
       savedTo = '';
       isCancelled = false;
-      validationError = '';
+      searchError = null;
       openFolderError = '';
       liveFilesFound = 0;
       liveDirsScanned = 0;
@@ -132,13 +137,10 @@
     }
 
     let unlisten: (() => void) | undefined;
-    listen(
-      'search-progress',
-      (event: { payload: { files_found: number; dirs_scanned: number } }) => {
-        liveFilesFound = event.payload.files_found;
-        liveDirsScanned = event.payload.dirs_scanned;
-      }
-    ).then((fn) => {
+    listen<SearchProgress>(SEARCH_PROGRESS_EVENT, (event) => {
+      liveFilesFound = event.payload.filesFound;
+      liveDirsScanned = event.payload.dirsScanned;
+    }).then((fn) => {
       if (disposed) fn();
       else unlisten = fn;
     });
@@ -202,15 +204,14 @@
       if (!path) return;
 
       isSearching = true;
-      result = await invoke<Record<string, unknown>>('search_files', request);
+      result = await invoke<SearchSummary>('search_files', request);
       savedTo = path;
     } catch (e: unknown) {
-      const errMsg = typeof e === 'string' ? e : (e as Error)?.message || JSON.stringify(e);
-
-      if (errMsg === 'Operation cancelled by user') {
+      const error = toSearchError(e);
+      if (error.kind === 'cancelled') {
         isCancelled = true;
       } else {
-        validationError = errMsg;
+        searchError = error;
         console.error('Search failed:', e);
       }
     } finally {
@@ -246,8 +247,8 @@
               disabled={isSearching}
               placeholder="Select or paste folder path..."
               autocomplete="off"
-              aria-invalid={isRootPathError(validationError)}
-              class={{ invalid: isRootPathError(validationError) }}
+              aria-invalid={rootError !== ''}
+              class={{ invalid: rootError !== '' }}
             />
             {#if rootPath && !isSearching}
               <button
@@ -265,8 +266,8 @@
             <Folder size={16} class="icon-folder" /> Browse
           </button>
         </div>
-        {#if isRootPathError(validationError)}
-          <span class="error-subtext">{validationError}</span>
+        {#if rootError}
+          <span class="error-subtext">{rootError}</span>
         {/if}
       </div>
 
@@ -366,17 +367,17 @@
     </form>
   </section>
 
-  {#if isCancelled || result || (validationError && !isRootPathError(validationError))}
+  {#if isCancelled || result || otherError}
     <section class="card results-display" aria-live="polite">
       {#if isCancelled}
         <div class="note warn">
           <Square size={16} />
           <span><strong>Generation stopped.</strong> The process was cancelled by the user.</span>
         </div>
-      {:else if validationError && !isRootPathError(validationError)}
+      {:else if otherError}
         <div class="note err">
           <CircleAlert size={16} />
-          <span class="wrap"><strong>{validationError}</strong></span>
+          <span class="wrap"><strong>{otherError.message}</strong></span>
         </div>
       {:else if result}
         <div class="tiles">
