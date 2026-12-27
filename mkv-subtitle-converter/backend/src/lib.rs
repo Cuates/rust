@@ -91,7 +91,6 @@ pub fn app_builder<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Buil
         .invoke_handler(tauri::generate_handler![
             commands::process_mkv_directory,
             commands::abort_mkv_directory_processing,
-            commands::show_item_in_folder,
             commands::check_folder_reports,
             commands::get_directory_stats,
             commands::get_sidecar_version,
@@ -99,11 +98,9 @@ pub fn app_builder<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Buil
             commands::check_session_log,
             commands::read_session_log,
             commands::save_log_file,
-            commands::log_message,
             commands::get_history_count,
             commands::clear_processing_history,
             commands::read_report_file,
-            commands::open_folder,
         ])
 }
 
