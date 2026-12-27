@@ -16,8 +16,9 @@ type MockEventPayload =
   string | number | boolean | string[] | Record<string, string | number | boolean | string[]>;
 type MockEventHandler = (eventData?: { payload?: MockEventPayload }) => void;
 
-const { eventHandlers, windowHandlers, historyNoticeMock } = vi.hoisted(() => {
+const { eventHandlers, windowHandlers, unlistenSpies, historyNoticeMock } = vi.hoisted(() => {
   return {
+    unlistenSpies: [] as Array<() => void>,
     historyNoticeMock: { value: null as string | null },
     eventHandlers: {} as Record<string, MockEventHandler>,
     windowHandlers: {
@@ -43,7 +44,9 @@ vi.mock('@tauri-apps/api/window', () => ({
 vi.mock('@tauri-apps/api/event', () => ({
   listen: vi.fn((event, handler) => {
     eventHandlers[event] = handler;
-    return Promise.resolve(vi.fn());
+    const unlisten = vi.fn();
+    unlistenSpies.push(unlisten);
+    return Promise.resolve(unlisten);
   })
 }));
 
@@ -361,8 +364,8 @@ describe('Main Page (+page.svelte)', () => {
 
     if (eventHandlers['process-log'])
       eventHandlers['process-log']({ payload: ['Test Log Message'] });
-    if (eventHandlers['process-log'])
-      eventHandlers['process-log']({ payload: ['Scanned file total: 10'] });
+    if (eventHandlers['process-progress'])
+      eventHandlers['process-progress']({ payload: { scan_total: 10 } });
 
     if (eventHandlers['process-progress'])
       eventHandlers['process-progress']({
@@ -460,6 +463,37 @@ describe('Main Page (+page.svelte)', () => {
     // Check if notification was sent
     await new Promise((r) => setTimeout(r, 50));
     await waitFor(() => expect(sendNotification).toHaveBeenCalled());
+  });
+
+  it('leaves the processing state when the session log cannot start', async () => {
+    toastState.toasts = [];
+    mockIPC((cmd) => {
+      if (cmd === TAURI_COMMANDS.INITIALIZE_SESSION_LOG) throw new Error('disk full');
+      if (cmd === TAURI_COMMANDS.GET_DIRECTORY_STATS) {
+        return {
+          exists: true,
+          file_count: 1,
+          total_size_bytes: 1,
+          files: [],
+          history_skipped_count: 0,
+          history_skipped_bytes: 0
+        };
+      }
+      return null;
+    });
+    config.input_directories = ['/mock/dir'];
+
+    const { getByText } = render(Page);
+    await fireEvent.click(getByText('Start Processing'));
+
+    await waitFor(() =>
+      expect(
+        toastState.toasts.some(
+          (t) => t.type === 'error' && t.message.includes('Could not start the session log')
+        )
+      ).toBe(true)
+    );
+    expect(pipeline.processingActive).toBe(false);
   });
 
   it('reports a partial failure with a warning toast and counts only successes', async () => {
@@ -723,12 +757,36 @@ describe('Main Page (+page.svelte)', () => {
     await fireEvent.click(getByText('Start Processing'));
 
     // Simulate process events that set totalFilesCount during execution
-    const processLog = eventHandlers['process-log'];
-    if (processLog) processLog({ payload: ['Scanned file total: 10'] });
+    const processProgress = eventHandlers['process-progress'];
+    if (processProgress) processProgress({ payload: { scan_total: 10 } });
 
     // It succeeds, completedFilesCount becomes totalFilesCount, and it sets 'done'
     await waitFor(() => expect(pipeline.directoryStatuses['/mock/dir']).toBe('done'));
     await waitFor(() => expect(pipeline.processingActive).toBe(false));
+  });
+
+  it('removes every listener even when the page is left during start-up', async () => {
+    unlistenSpies.length = 0;
+    const { unmount } = render(Page);
+    unmount(); // leave before the start-up awaits have finished
+
+    await waitFor(() => expect(unlistenSpies.length).toBeGreaterThan(0));
+    await new Promise((r) => setTimeout(r, 200));
+    for (const unlisten of unlistenSpies) {
+      expect(unlisten).toHaveBeenCalled();
+    }
+  });
+
+  it('takes the file total from the scan event, not from log text', async () => {
+    render(Page);
+    await waitFor(() => expect(eventHandlers['process-progress']).toBeDefined());
+
+    eventHandlers['process-log']({ payload: ['Scanned file total: 99'] });
+    expect(pipeline.totalFilesCount).not.toBe(99);
+
+    eventHandlers['process-progress']({ payload: { scan_total: 7 } });
+    expect(pipeline.totalFilesCount).toBe(7);
+    expect(pipeline.completedFilesCount).toBe(0);
   });
 
   it('handles directory cleanup deletion in finally block when aborted', async () => {
@@ -739,8 +797,8 @@ describe('Main Page (+page.svelte)', () => {
     await fireEvent.click(getByText('Start Processing'));
 
     // Simulate process events that set totalFilesCount to 10. Since it throws, completedFilesCount stays 0.
-    const processLog = eventHandlers['process-log'];
-    if (processLog) processLog({ payload: ['Scanned file total: 10'] });
+    const processProgress = eventHandlers['process-progress'];
+    if (processProgress) processProgress({ payload: { scan_total: 10 } });
 
     // Since it threw an error, completedFilesCount (0) < totalFilesCount (10), so it deletes the status
     await waitFor(() => expect(pipeline.directoryStatuses['/mock/error-strict']).toBeUndefined());
