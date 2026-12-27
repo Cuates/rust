@@ -66,6 +66,10 @@ Memory use grows with the number of matching files, because the tree is held in 
 
 The field is left out when nothing was skipped.
 
+## Export Timestamps
+
+`metadata.startTime` and `metadata.endTime` are local time with no offset. `startTimeUtc` and `endTimeUtc` hold the same instants in UTC, ending in `Z` (for example `2026-12-26T20:33:56.925813Z`). Use those when another tool needs an unambiguous time.
+
 ## Key Features (Legacy Parity)
 
 * [x] **Safe Exports**: Writes to a temporary file and renames it, so an export is never left half-written.
