@@ -16,6 +16,9 @@ pub struct SearchState {
     save_path: Mutex<Option<PathBuf>>,
     /// Cancel flag of the running search. Each search gets its own.
     active: Mutex<Option<Arc<AtomicBool>>>,
+    /// The last export written. Only this file can be revealed in the file manager, so the
+    /// webview never passes a path to reveal.
+    last_saved: Mutex<Option<PathBuf>>,
 }
 
 /// Marks a search as running until it is dropped.
@@ -24,7 +27,21 @@ struct ActiveSearch<'a> {
     cancel: Arc<AtomicBool>,
 }
 
+const NO_SAVED_FILE: &str = "No file has been saved yet.";
+const SAVED_FILE_MISSING: &str = "The saved file or its folder no longer exists.";
+
 impl SearchState {
+    /// The last saved export, if it is still there to reveal.
+    fn saved_file(&self) -> Result<PathBuf, SearchError> {
+        let path = lock(&self.last_saved)
+            .clone()
+            .ok_or_else(|| SearchError::RevealFailed(NO_SAVED_FILE.into()))?;
+        if !path.exists() {
+            return Err(SearchError::RevealFailed(SAVED_FILE_MISSING.into()));
+        }
+        Ok(path)
+    }
+
     /// Fails while a search is running, so a second save dialog cannot be opened.
     fn ensure_idle(&self) -> Result<(), SearchError> {
         if lock(&self.active).is_some() {
@@ -123,8 +140,10 @@ async fn search_files(
     let request = SearchRequest::new(root_dir, file_types, exclude_patterns)?;
     let cancel = active.cancel.clone();
 
+    let saved_to = save_path.clone();
+
     // Walking the disk blocks, so keep it off the async runtime's threads.
-    spawn_blocking(move || {
+    let summary = spawn_blocking(move || {
         let output = search::run(request, &cancel, |progress| {
             let _ = window.emit(SEARCH_PROGRESS_EVENT, progress);
         })?;
@@ -139,7 +158,18 @@ async fn search_files(
         })
     })
     .await
-    .map_err(|e| SearchError::Internal(e.to_string()))?
+    .map_err(|e| SearchError::Internal(e.to_string()))??;
+
+    *lock(&state.last_saved) = Some(saved_to);
+    Ok(summary)
+}
+
+/// Shows the last saved export in the system file manager.
+#[tauri::command]
+fn reveal_saved_file(state: State<'_, SearchState>) -> Result<(), SearchError> {
+    let path = state.saved_file()?;
+    tauri_plugin_opener::reveal_item_in_dir(&path)
+        .map_err(|e| SearchError::RevealFailed(format!("Could not open the folder: {e}")))
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -151,7 +181,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             choose_save_path,
             search_files,
-            cancel_search
+            cancel_search,
+            reveal_saved_file
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
@@ -164,6 +195,24 @@ mod tests {
     #[test]
     fn idle_state_allows_a_save_dialog() {
         assert!(SearchState::default().ensure_idle().is_ok());
+    }
+
+    #[test]
+    fn only_an_existing_saved_file_can_be_revealed() {
+        let state = SearchState::default();
+        let none = state.saved_file().unwrap_err();
+        assert_eq!(none, SearchError::RevealFailed(NO_SAVED_FILE.into()));
+
+        let dir = std::env::temp_dir().join(format!("ff-reveal-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("export.json");
+        std::fs::write(&file, "{}").unwrap();
+        *lock(&state.last_saved) = Some(file.clone());
+        assert_eq!(state.saved_file().unwrap(), file);
+
+        std::fs::remove_dir_all(&dir).unwrap();
+        let gone = state.saved_file().unwrap_err();
+        assert_eq!(gone, SearchError::RevealFailed(SAVED_FILE_MISSING.into()));
     }
 
     #[test]

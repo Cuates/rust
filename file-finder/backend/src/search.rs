@@ -71,6 +71,7 @@ pub enum SearchError {
     InvalidRoot(String),
     InvalidPattern(String),
     SaveFailed(String),
+    RevealFailed(String),
     Internal(String),
 }
 
@@ -83,6 +84,7 @@ impl SearchError {
             Self::InvalidRoot(_) => "invalidRoot",
             Self::InvalidPattern(_) => "invalidPattern",
             Self::SaveFailed(_) => "saveFailed",
+            Self::RevealFailed(_) => "revealFailed",
             Self::Internal(_) => "internal",
         }
     }
@@ -97,6 +99,7 @@ impl fmt::Display for SearchError {
             Self::InvalidRoot(message)
             | Self::InvalidPattern(message)
             | Self::SaveFailed(message)
+            | Self::RevealFailed(message)
             | Self::Internal(message) => f.write_str(message),
         }
     }
@@ -560,6 +563,7 @@ mod tests {
                 "y",
             ),
             (SearchError::SaveFailed("z".into()), "saveFailed", "z"),
+            (SearchError::RevealFailed("v".into()), "revealFailed", "v"),
             (SearchError::Internal("w".into()), "internal", "w"),
         ];
         for (error, kind, message) in cases {

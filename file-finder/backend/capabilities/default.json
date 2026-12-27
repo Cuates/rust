@@ -8,7 +8,6 @@
     "core:event:allow-unlisten",
     "core:window:allow-theme",
     "core:window:allow-set-theme",
-    "dialog:allow-open",
-    "opener:allow-reveal-item-in-dir"
+    "dialog:allow-open"
   ]
 }

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- An unhandled error or promise rejection now shows a single plain-text banner instead of rewriting the page, so the interface stays usable and error text can no longer inject markup. The content security policy also blocks `<base>` rewrites and form submissions.
 - A run now reports its real outcome. A file that fails with an error is logged with the cause and listed under Failed Files, the folder shows the warning state, the summary header and end-of-run toast say whether the run succeeded, partly failed or failed, and the Files processed figure counts only successful files. The ffmpeg-to-mkvmerge fallback counter now counts only fallbacks that succeeded, and the duplicated "Output verification failed" prefix is gone.
 - Backend errors now show their actual message in toasts and logs instead of `[object Object]`, and a run stopped by the user no longer shows an error toast.
 - Output files are now written to a hidden `.processing_tmp` folder beside `processed_files`, verified with `ffprobe` (video stream present, duration within 2 seconds or 1 percent of the source) and then moved into place with an atomic rename. `processed_files` only ever contains complete files.

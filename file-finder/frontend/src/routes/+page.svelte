@@ -5,7 +5,6 @@
   import { listen } from '@tauri-apps/api/event';
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import { open } from '@tauri-apps/plugin-dialog';
-  import { revealItemInDir } from '@tauri-apps/plugin-opener';
   import FileJson from '@lucide/svelte/icons/file-json';
   import Folder from '@lucide/svelte/icons/folder';
   import FolderOpen from '@lucide/svelte/icons/folder-open';
@@ -34,8 +33,6 @@
   } from '../lib/theme';
 
   const SCANNING_ANNOUNCEMENT = 'Scanning and writing the export.';
-  const OPEN_FOLDER_ERROR = 'The saved file or its folder no longer exists.';
-
   let rootPath = $state('');
   let fileTypes = $state('.xml');
   let excludes = $state('*temp*, *backup*');
@@ -174,14 +171,14 @@
     await invoke('cancel_search');
   }
 
-  async function openFolder(targetPath: string) {
+  async function openFolder() {
     openFolderError = '';
     try {
-      // revealItemInDir reveals the file in its containing folder
-      await revealItemInDir(targetPath);
+      // The backend reveals the file it saved; the page never passes a path.
+      await invoke('reveal_saved_file');
     } catch (e: unknown) {
       console.error('Failed to open folder:', e);
-      openFolderError = OPEN_FOLDER_ERROR;
+      openFolderError = toSearchError(e).message;
     }
   }
 
@@ -412,7 +409,7 @@
           <div class="note ok">
             <Check size={16} />
             <span class="wrap">Saved to {savedTo}</span>
-            <button type="button" class="btn small" onclick={() => openFolder(savedTo)}>
+            <button type="button" class="btn small" onclick={openFolder}>
               <FolderOpen size={14} class="icon-folder" /> Open folder
             </button>
           </div>
