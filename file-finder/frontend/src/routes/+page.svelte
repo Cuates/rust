@@ -25,8 +25,7 @@
   } from '../lib/search-input';
   import {
     THEME_STORAGE_KEY,
-    DEFAULT_THEME,
-    parseThemePreference,
+    readStoredTheme,
     resolveTheme,
     toWindowTheme,
     type ThemePreference
@@ -37,7 +36,8 @@
   let rootPath = $state('');
   let fileTypes = $state('.xml');
   let excludes = $state('*temp*, *backup*');
-  let themePref = $state<ThemePreference>(DEFAULT_THEME);
+  // The app has no server rendering, so the saved choice is available on the first render.
+  let themePref = $state<ThemePreference>(readStoredTheme(localStorage));
   let systemPrefersDark = $state(true);
   let result = $state<Record<string, unknown> | null>(null);
   let savedTo = $state('');
@@ -109,12 +109,6 @@
   });
 
   onMount(() => {
-    try {
-      themePref = parseThemePreference(localStorage.getItem(THEME_STORAGE_KEY));
-    } catch {
-      themePref = DEFAULT_THEME;
-    }
-
     // Outside Tauri (plain browser dev) the window API is missing, so fall back to the media query.
     let disposed = false;
     const media = window.matchMedia('(prefers-color-scheme: dark)');

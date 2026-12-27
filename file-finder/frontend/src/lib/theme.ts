@@ -20,3 +20,12 @@ export function resolveTheme(
 export function toWindowTheme(preference: ThemePreference): ResolvedTheme | null {
   return preference === 'system' ? null : preference;
 }
+
+/** The saved preference, or the default when nothing is saved or storage cannot be read. */
+export function readStoredTheme(storage: Pick<Storage, 'getItem'>): ThemePreference {
+  try {
+    return parseThemePreference(storage.getItem(THEME_STORAGE_KEY));
+  } catch {
+    return DEFAULT_THEME;
+  }
+}
