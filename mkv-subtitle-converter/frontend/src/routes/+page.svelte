@@ -1,5 +1,4 @@
 <script lang="ts">
-  import Film from '@lucide/svelte/icons/film';
   import CircleQuestionMark from '@lucide/svelte/icons/circle-question-mark';
   import Info from '@lucide/svelte/icons/info';
   import Play from '@lucide/svelte/icons/play';
@@ -360,7 +359,7 @@
   <!-- ===== HEADER ===== -->
   <header class="app-header">
     <div class="header-brand">
-      <span class="header-icon" aria-hidden="true"><Film size={35} strokeWidth={1.75} /></span>
+      <img class="header-icon" src="/app-icon.svg" alt="" width="35" height="35" />
       <div>
         <h1 class="header-title">MKV Subtitle Extractor</h1>
         <p class="header-subtitle">Batch-convert embedded and loose subtitles to ASS format</p>
@@ -571,10 +570,10 @@
   }
 
   .header-icon {
-    display: inline-flex;
-    color: var(--accent-color);
-    font-size: 2.2rem;
-    line-height: 1;
+    display: block;
+    width: 35px;
+    height: 35px;
+    flex-shrink: 0;
   }
 
   .header-title {
