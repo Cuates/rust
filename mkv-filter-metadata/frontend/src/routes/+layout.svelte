@@ -90,6 +90,15 @@
     } else {
       document.documentElement.className = 'light-mode';
     }
+    // Keep the early-paint colour in step with the theme, and remember the choice so the
+    // next launch paints the right theme before the saved settings have loaded.
+    document.documentElement.style.backgroundColor =
+      themeToApply === 'dark' ? '#0f111a' : '#f1f5f9';
+    try {
+      localStorage.setItem('app-theme', config.theme);
+    } catch {
+      // Storage can be unavailable; the system theme is used then.
+    }
     applyThemeWindow(themeToApply as 'light' | 'dark', isSystem);
   });
 

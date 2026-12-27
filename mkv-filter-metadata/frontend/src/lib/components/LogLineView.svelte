@@ -41,11 +41,11 @@
     color: var(--text-secondary);
   }
 
-  .log-icon-error,
-  .log-icon-abort {
+  .log-icon-error {
     color: var(--danger-color);
   }
-  .log-icon-warn {
+  .log-icon-warn,
+  .log-icon-abort {
     color: var(--warning-color);
   }
   .log-icon-success {

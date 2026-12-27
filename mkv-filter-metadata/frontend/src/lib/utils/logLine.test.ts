@@ -8,6 +8,7 @@ describe('parseLogLine', () => {
 
   it.each([
     ['[ERROR] nope', 'error'],
+    ['  | [FATAL] spawn failed', 'error'],
     ['  | [WARNING] FFmpeg stream copy failed', 'warn'],
     ['[SUCCESS] Success!', 'success'],
     ['[SKIPPED] Skipping previously processed file: a.mkv', 'skip'],

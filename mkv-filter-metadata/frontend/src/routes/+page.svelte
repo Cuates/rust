@@ -562,10 +562,14 @@
       };
 
       if (finishedSummary !== null) {
-        const { failed_files: failedFiles, successful_files: succeededFiles } = finishedSummary;
+        const {
+          failed_files: failedFiles,
+          successful_files: succeededFiles,
+          skipped_files: skippedFiles
+        } = finishedSummary;
         if (failedFiles === 0) {
           addToast(`${UI_STRINGS.PIPELINE_EXECUTION_COMPLETE} (${finalTimeStr})`, 'success');
-        } else if (succeededFiles === 0) {
+        } else if (succeededFiles === 0 && skippedFiles === 0) {
           addToast(`${UI_STRINGS.PIPELINE_ALL_FAILED} (${finalTimeStr})`, 'error');
         } else {
           addToast(

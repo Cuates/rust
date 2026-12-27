@@ -6,6 +6,7 @@ const MARKERS: ReadonlyArray<readonly [string, LogIconKey]> = [
   ['[WARNING]', 'warn'],
   ['[SUCCESS]', 'success'],
   ['[ERROR]', 'error'],
+  ['[FATAL]', 'error'],
   ['[SKIPPED]', 'skip'],
   ['[INFO]', 'info'],
   ['[STOPPED]', 'abort'],
