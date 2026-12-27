@@ -27,11 +27,23 @@ export const FileStatSchema = z.object({
 });
 export type FileStat = z.infer<typeof FileStatSchema>;
 
+export const HistoryOptionsSchema = z.object({
+  subtitle_tracks: z.string(),
+  output_extension: z.string(),
+  conversion_mode: ConversionModeSchema,
+  video_codec: z.lazy(() => VideoCodecSchema),
+  preset: z.lazy(() => PresetSchema),
+  crf: z.string()
+});
+export type HistoryOptions = z.infer<typeof HistoryOptionsSchema>;
+
 export const PipelineSummarySchema = z.object({
   message: z.string(),
   original_size_bytes: z.number(),
   output_size_bytes: z.number(),
-  skipped_files: z.number()
+  skipped_files: z.number(),
+  successful_files: z.number(),
+  failed_files: z.number()
 });
 export type PipelineSummary = z.infer<typeof PipelineSummarySchema>;
 

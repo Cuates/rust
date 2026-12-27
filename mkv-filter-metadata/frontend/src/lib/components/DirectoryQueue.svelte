@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { buildHistoryOptions } from '../utils/historyOptions';
   import Check from '@lucide/svelte/icons/check';
   import Folder from '@lucide/svelte/icons/folder';
   import SkipForward from '@lucide/svelte/icons/skip-forward';
@@ -76,6 +77,17 @@
     if (config.input_directories.length === 0) {
       clearAllDirectories();
     }
+  }
+
+  /** Alt+Up and Alt+Down move the focused queue entry, the keyboard way to reorder. */
+  function handleItemKeydown(e: KeyboardEvent, index: number) {
+    if (pipeline.processingActive || !e.altKey) return;
+    const target = e.key === 'ArrowUp' ? index - 1 : e.key === 'ArrowDown' ? index + 1 : -1;
+    if (target < 0 || target >= config.input_directories.length) return;
+    e.preventDefault();
+    const dirs = [...config.input_directories];
+    [dirs[index], dirs[target]] = [dirs[target], dirs[index]];
+    config.input_directories = dirs;
   }
 
   function handlePointerDown(e: PointerEvent, index: number) {
@@ -228,16 +240,26 @@
   let lastExts = '';
   let lastRec = false;
   let lastHistoryClear = 0;
+  let lastOptions = '';
 
   $effect(() => {
     const dirs = config.input_directories;
     const exts = config.file_extensions;
     const rec = config.recursive;
     const historyClear = pipeline.historyClearTimestamp;
+    // Which files count as already processed depends on the processing settings.
+    const options = buildHistoryOptions(config);
+    const optionsKey = JSON.stringify(options);
 
     let forceRefetch = false;
-    if (lastExts !== exts || lastRec !== rec || lastHistoryClear !== historyClear) {
+    if (
+      lastExts !== exts ||
+      lastRec !== rec ||
+      lastHistoryClear !== historyClear ||
+      lastOptions !== optionsKey
+    ) {
       forceRefetch = true;
+      lastOptions = optionsKey;
       lastExts = exts;
       lastRec = rec;
       lastHistoryClear = historyClear;
@@ -248,7 +270,8 @@
         invoke<DirectoryStats>(TAURI_COMMANDS.GET_DIRECTORY_STATS, {
           dirPath: dir,
           fileExtensions: exts,
-          recursive: rec
+          recursive: rec,
+          options
         })
           .then((rawStats) => {
             cachedDirectoryStats[dir] = DirectoryStatsSchema.parse(rawStats);
@@ -426,6 +449,7 @@
       <div class="empty-queue-msg">Drag & drop video folders here or click Add Folder...</div>
     {:else}
       {#each config.input_directories as dir, i (dir)}
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
         <div
           class="queue-item {pointerDraggingIndex === i ? 'dragging-item' : ''} {pipeline
             .directoryStatuses[dir] === 'processing'
@@ -447,7 +471,10 @@
               }px); z-index: 10; position: relative;`
             : ''}
           onpointerdown={(e) => handlePointerDown(e, i)}
+          onkeydown={(e) => handleItemKeydown(e, i)}
           role="listitem"
+          tabindex="0"
+          aria-label="{dir}. Press Alt and the up or down arrow to move it."
         >
           <div class="queue-item-line-1">
             <div class="queue-path-wrapper">

@@ -11,7 +11,8 @@ export const TAURI_COMMANDS = {
   LOG_MESSAGE: 'log_message',
   OPEN_FOLDER: 'open_folder',
   CLEAR_PROCESSING_HISTORY: 'clear_processing_history',
-  GET_HISTORY_COUNT: 'get_history_count'
+  GET_HISTORY_COUNT: 'get_history_count',
+  TAKE_HISTORY_NOTICE: 'take_history_notice'
 } as const;
 
 export const RESERVED_SHORTCUTS = {
@@ -64,9 +65,13 @@ export const UI_STRINGS = {
   SESSION_LOG_INIT_FAILED: 'Could not start the session log:',
   PIPELINE_EXECUTION_FAILED: 'Pipeline execution failed:',
   PIPELINE_EXECUTION_COMPLETE: 'Pipeline execution complete!',
+  PIPELINE_COMPLETED_WITH_FAILURES: 'Pipeline finished with failed files:',
+  PIPELINE_ALL_FAILED: 'Pipeline finished but every file failed.',
   SESSION_FINISHED_AT: 'Session finished at:',
   TOTAL_CONVERSION_TIME: 'Total Conversion Time:',
   HALT_INSTRUCTION_ISSUED: 'Halt instruction issued. Awaiting resource release.',
+  ABORT_CONFIRMATION:
+    'Stop the running job? Files that are still being processed are discarded; finished files are kept.',
   CLEAR_HISTORY_SUCCESS: 'Processing history cleared successfully.',
   CLEAR_HISTORY_FAILED: 'Failed to clear history:',
   TOTAL_SCANNED: 'Total Scanned:',
@@ -120,3 +125,6 @@ export const LOG_MESSAGES = {
   TIMER_TICK_ERROR: 'Timer tick error:',
   TRIMMED_ENTRIES: (overflow: number) => `— [${overflow} entries trimmed – see saved session.log] —`
 } as const;
+
+/** Longest time to wait for a stopped run to clean up before the window closes. */
+export const CLOSE_CLEANUP_TIMEOUT_MS = 10000;
