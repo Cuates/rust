@@ -2,21 +2,66 @@ use crate::error::AppError;
 use rusqlite::Connection;
 use tauri::Manager;
 
+/// Result of opening the history database: the connection plus a message for the user
+/// when the previous database was damaged and had to be replaced.
+pub struct OpenedHistory {
+    pub connection: Connection,
+    pub notice: Option<String>,
+}
+
+/// File name a damaged history database is renamed to.
+const CORRUPT_DB_FILE_NAME: &str = "history.db.corrupt";
+const DB_FILE_NAME: &str = "history.db";
+
 pub fn init_db<R: tauri::Runtime>(
     app: &tauri::AppHandle<R>,
-) -> std::result::Result<Connection, AppError> {
+) -> std::result::Result<OpenedHistory, AppError> {
     let app_dir = app
         .path()
         .app_data_dir()
         .map_err(|e| AppError::Process(format!("Failed to get app data dir: {}", e)))?;
-    init_db_at_path(&app_dir)
+    init_db_with_recovery(&app_dir)
+}
+
+/// Opens the history database. If it cannot be opened (for example the file is not a
+/// database), the damaged file is kept as `history.db.corrupt` and a fresh one is created.
+pub fn init_db_with_recovery(
+    app_dir: &std::path::Path,
+) -> std::result::Result<OpenedHistory, AppError> {
+    match init_db_at_path(app_dir) {
+        Ok(connection) => Ok(OpenedHistory {
+            connection,
+            notice: None,
+        }),
+        Err(first_error) => {
+            let db_path = app_dir.join(DB_FILE_NAME);
+            if !db_path.exists() {
+                return Err(first_error);
+            }
+            let corrupt_path = app_dir.join(CORRUPT_DB_FILE_NAME);
+            let _ = std::fs::remove_file(&corrupt_path);
+            std::fs::rename(&db_path, &corrupt_path).map_err(|_| first_error)?;
+            // Sidecar files of the old database must not be applied to the new one.
+            for suffix in ["-wal", "-shm"] {
+                let _ = std::fs::remove_file(app_dir.join(format!("{DB_FILE_NAME}{suffix}")));
+            }
+            let connection = init_db_at_path(app_dir)?;
+            Ok(OpenedHistory {
+                connection,
+                notice: Some(format!(
+                    "The processing history database could not be read. It was kept as {} and a new history was started.",
+                    CORRUPT_DB_FILE_NAME
+                )),
+            })
+        }
+    }
 }
 
 pub fn init_db_at_path(app_dir: &std::path::Path) -> std::result::Result<Connection, AppError> {
     if !app_dir.exists() {
         std::fs::create_dir_all(app_dir).map_err(AppError::Io)?;
     }
-    let db_path = app_dir.join("history.db");
+    let db_path = app_dir.join(DB_FILE_NAME);
 
     let conn = Connection::open(&db_path)
         .map_err(|e| AppError::Process(format!("Failed to open database: {}", e)))?;
@@ -284,6 +329,28 @@ mod tests {
 
         clear_history(&db).unwrap();
         assert_eq!(get_history_count(&db).unwrap(), 0);
+    }
+
+    #[test]
+    fn damaged_database_is_replaced_and_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("history.db"), vec![7u8; 4096]).unwrap();
+
+        let opened = init_db_with_recovery(dir.path()).expect("recovery should succeed");
+
+        assert!(opened.notice.is_some());
+        assert!(dir.path().join("history.db.corrupt").exists());
+        assert_eq!(get_history_count(&opened.connection).unwrap(), 0);
+        mark_file_processed(&opened.connection, "/a.mkv", 1, 2, None).unwrap();
+        assert_eq!(get_history_count(&opened.connection).unwrap(), 1);
+    }
+
+    #[test]
+    fn healthy_database_opens_without_notice() {
+        let dir = tempfile::tempdir().unwrap();
+        let opened = init_db_with_recovery(dir.path()).unwrap();
+        assert!(opened.notice.is_none());
+        assert!(!dir.path().join("history.db.corrupt").exists());
     }
 
     #[test]

@@ -33,7 +33,15 @@
   import { z } from 'zod';
   import { formatDuration } from '../lib/utils/formatters';
   import { buildHistoryOptions } from '../lib/utils/historyOptions';
-  import { TAURI_COMMANDS, TAURI_EVENTS, UI_STRINGS, LOG_MESSAGES } from '../lib/constants';
+  import { formatError, isAbortError, type BackendError } from '../lib/utils/formatError';
+  import { waitUntil } from '../lib/utils/waitUntil';
+  import {
+    TAURI_COMMANDS,
+    TAURI_EVENTS,
+    UI_STRINGS,
+    LOG_MESSAGES,
+    CLOSE_CLEANUP_TIMEOUT_MS
+  } from '../lib/constants';
 
   import DirectoryQueue from '../lib/components/DirectoryQueue.svelte';
   import ConfigPanel from '../lib/components/ConfigPanel.svelte';
@@ -293,10 +301,24 @@
         }
       );
 
+      let historyFailureShown = false;
       const unlistenDbInit = await listen<string>(TAURI_EVENTS.DB_INIT_FAILED, (event) => {
+        historyFailureShown = true;
         addToast(`History Database failed to initialize: ${event.payload}`, 'error');
         emitLog(`❌ History DB Error: ${event.payload}`);
       });
+
+      // The backend opens the database before this page can listen, so it also keeps the
+      // message for the page to fetch once.
+      try {
+        const historyNotice = await invoke<string | null>(TAURI_COMMANDS.TAKE_HISTORY_NOTICE);
+        if (historyNotice && !historyFailureShown) {
+          addToast(historyNotice, 'warning');
+          emitLog(`⚠️ ${historyNotice}`);
+        }
+      } catch (e) {
+        console.warn('Could not read the history notice', e);
+      }
 
       const unlistenThrottle = await listen<{
         throttled: boolean;
@@ -329,6 +351,9 @@
             addToast(UI_STRINGS.ABORTING_EXECUTION, 'warning');
             emitLog(LOG_MESSAGES.WINDOW_CLOSE_MID_EXECUTION);
             await abortPipeline();
+            // The run removes its temporary output after the children stop; wait for it
+            // so closing the window does not leave partial files behind.
+            await waitUntil(() => !pipeline.processingActive, CLOSE_CLEANUP_TIMEOUT_MS);
             await appWindow.destroy();
           })();
         }
@@ -411,6 +436,7 @@
 
     startPipelineTimer();
     await displaySidecarVersions();
+    let finishedSummary: PipelineSummary | null = null;
     try {
       const tempDirectoryStats: Record<string, DirectoryStats> = {};
       for (const dir of config.input_directories) {
@@ -453,6 +479,7 @@
         payload
       });
       const summary = PipelineSummarySchema.parse(rawSummary);
+      finishedSummary = summary;
 
       pipeline.storageOriginalBytes = summary.original_size_bytes;
       pipeline.storageOutputBytes = summary.output_size_bytes;
@@ -480,9 +507,12 @@
         console.warn('Failed to send desktop notification', e);
       }
     } catch (err) {
-      const errMsg = err instanceof Error ? err.message : String(err);
-      addToast(`${UI_STRINGS.PIPELINE_EXECUTION_FAILED} ${errMsg}`, 'error');
-      emitLog(`${LOG_MESSAGES.PIPELINE_FAILURE} ${errMsg}`);
+      // A user abort is reported by the abort handler; it is not a failure.
+      if (!isAbortError(err as BackendError)) {
+        const errMsg = formatError(err as BackendError);
+        addToast(`${UI_STRINGS.PIPELINE_EXECUTION_FAILED} ${errMsg}`, 'error');
+        emitLog(`${LOG_MESSAGES.PIPELINE_FAILURE} ${errMsg}`);
+      }
     } finally {
       if (pipeline.isAborting) {
         addToast(UI_STRINGS.RESOURCES_RELEASED, 'success');
@@ -522,14 +552,26 @@
             100
           : 0;
       pipeline.lastRunSummary = {
-        filesProcessed: pipeline.completedFilesCount,
+        filesProcessed: finishedSummary?.successful_files ?? 0,
         timeFormatted: finalTimeStr,
         storageSavedPercent: savedPercent,
         originalBytes: pipeline.storageOriginalBytes,
         outputBytes: pipeline.storageOutputBytes
       };
 
-      addToast(`${UI_STRINGS.PIPELINE_EXECUTION_COMPLETE} (${finalTimeStr})`, 'success');
+      if (finishedSummary !== null) {
+        const { failed_files: failedFiles, successful_files: succeededFiles } = finishedSummary;
+        if (failedFiles === 0) {
+          addToast(`${UI_STRINGS.PIPELINE_EXECUTION_COMPLETE} (${finalTimeStr})`, 'success');
+        } else if (succeededFiles === 0) {
+          addToast(`${UI_STRINGS.PIPELINE_ALL_FAILED} (${finalTimeStr})`, 'error');
+        } else {
+          addToast(
+            `${UI_STRINGS.PIPELINE_COMPLETED_WITH_FAILURES} ${failedFiles} (${finalTimeStr})`,
+            'warning'
+          );
+        }
+      }
       emitLog(
         `${UI_STRINGS.SESSION_FINISHED_AT} ${endDate.toLocaleString()}`,
         `${UI_STRINGS.TOTAL_CONVERSION_TIME} ${finalTimeStr}`
@@ -568,7 +610,7 @@
       pipeline.historyClearTimestamp = Date.now();
       addToast(UI_STRINGS.CLEAR_HISTORY_SUCCESS, 'success');
     } catch (e) {
-      const errMsg = e instanceof Error ? e.message : String(e);
+      const errMsg = formatError(e as BackendError);
       addToast(`${UI_STRINGS.CLEAR_HISTORY_FAILED} ${errMsg}`, 'error');
     }
   }

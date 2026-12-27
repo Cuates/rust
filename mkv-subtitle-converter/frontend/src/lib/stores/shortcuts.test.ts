@@ -15,6 +15,36 @@ describe('shortcuts.svelte.ts', () => {
     expect(matchesShortcut(event, 'Alt+ArrowDown')).toBe(false);
   });
 
+  it('ignores shortcuts except the About toggle while a modal dialog is open', () => {
+    const start = vi.fn();
+    const about = vi.fn();
+    const offStart = registerShortcut({
+      id: 'startConversion',
+      pattern: 'Ctrl+Enter',
+      action: start
+    });
+    const offAbout = registerShortcut({ id: 'openAbout', pattern: 'F1', action: about });
+    const dialog = document.createElement('div');
+    dialog.setAttribute('aria-modal', 'true');
+    document.body.appendChild(dialog);
+
+    const press = (init: KeyboardEventInit) => {
+      const e = new KeyboardEvent('keydown', init);
+      Object.defineProperty(e, 'target', { value: document.body });
+      handleKeydown(e);
+    };
+    press({ key: 'Enter', ctrlKey: true });
+    press({ key: 'F1' });
+    expect(start).not.toHaveBeenCalled();
+    expect(about).toHaveBeenCalledTimes(1);
+
+    dialog.remove();
+    press({ key: 'Enter', ctrlKey: true });
+    expect(start).toHaveBeenCalledTimes(1);
+    offStart();
+    offAbout();
+  });
+
   it('registers, triggers, and unregisters shortcuts via handleKeydown', () => {
     const actionMock = vi.fn();
     const unregister = registerShortcut({

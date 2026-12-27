@@ -78,15 +78,17 @@
     class="modal-card"
     role="dialog"
     aria-modal="true"
+    aria-labelledby="confirm-modal-title"
+    aria-describedby="confirm-modal-message"
     tabindex="-1"
     onclick={(e) => e.stopPropagation()}
     bind:this={modalContainer}
   >
     <div class="modal-header">
-      <h2>{title}</h2>
+      <h2 id="confirm-modal-title">{title}</h2>
     </div>
     <div class="modal-body">
-      <p>{message}</p>
+      <p id="confirm-modal-message">{message}</p>
     </div>
     <div class="modal-footer">
       <button

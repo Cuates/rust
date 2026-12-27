@@ -164,6 +164,8 @@ pub struct AppState {
     pub resource_monitor: tokio::sync::Mutex<Option<sysinfo::System>>,
     pub log_tx: std::sync::Mutex<Option<tokio::sync::mpsc::UnboundedSender<String>>>,
     pub is_processing: std::sync::atomic::AtomicBool,
+    /// Message about the history database that the UI shows once after start-up.
+    pub history_notice: std::sync::Mutex<Option<String>>,
 }
 
 pub struct ProcessSession {
@@ -194,6 +196,7 @@ impl Default for AppState {
             resource_monitor: tokio::sync::Mutex::new(sysinfo::System::new().ok()),
             log_tx: std::sync::Mutex::new(None),
             is_processing: std::sync::atomic::AtomicBool::new(false),
+            history_notice: std::sync::Mutex::new(None),
         }
     }
 }
