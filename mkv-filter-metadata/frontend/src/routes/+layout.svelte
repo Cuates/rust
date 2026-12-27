@@ -75,13 +75,23 @@
     });
 
     // Do not await this, let it load in the background so the UI renders instantly
-    Promise.all([loadConfig(), loadShortcuts(), loadPresets()]).catch((e) => {
-      console.error('Failed to load Tauri stores (are plugins registered?):', e);
-      addToast(`Failed to load saved settings: ${e}. Using defaults.`, 'warning');
-    });
+    Promise.all([loadConfig(), loadShortcuts(), loadPresets()])
+      .catch((e) => {
+        console.error('Failed to load Tauri stores (are plugins registered?):', e);
+        addToast(`Failed to load saved settings: ${e}. Using defaults.`, 'warning');
+      })
+      .finally(() => {
+        settingsSettled = true;
+      });
   });
 
+  // Until the saved settings have loaded, config.theme is only the default. Applying it would
+  // flash the wrong theme and overwrite the remembered one, so the early-paint theme from
+  // app.html stays in place until loading has finished (or failed).
+  let settingsSettled = $state(false);
+
   $effect(() => {
+    if (!settingsSettled) return;
     const themeToApply = getResolvedTheme();
     const isSystem = config.theme === 'system';
 
