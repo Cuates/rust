@@ -541,6 +541,8 @@
   .app-header {
     flex-shrink: 0;
     display: flex;
+    flex-wrap: wrap; // buttons drop under the title instead of leaving the window at large zoom
+    gap: 8px 12px;
     align-items: flex-start;
     justify-content: space-between;
     padding-top: 8px;
@@ -564,6 +566,8 @@
     display: flex;
     align-items: center;
     gap: 14px;
+    flex: 1 1 260px;
+    min-width: 0;
   }
 
   .header-icon {
@@ -592,6 +596,7 @@
 
   .header-actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 6px;
   }
