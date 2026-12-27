@@ -83,7 +83,9 @@ describe('Zod Schemas', () => {
         message: 'Completed',
         original_size_bytes: 5000,
         output_size_bytes: 2500,
-        skipped_files: 1
+        skipped_files: 1,
+        successful_files: 0,
+        failed_files: 0
       };
 
       const result = PipelineSummarySchema.safeParse(validData);
@@ -95,7 +97,9 @@ describe('Zod Schemas', () => {
         message: 'Completed',
         original_size_bytes: '5000', // should be number
         output_size_bytes: 2500,
-        skipped_files: 1
+        skipped_files: 1,
+        successful_files: 0,
+        failed_files: 0
       };
 
       const result = PipelineSummarySchema.safeParse(invalidData);

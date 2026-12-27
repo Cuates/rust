@@ -45,18 +45,16 @@ describe('ConversionPanel', () => {
     expect(screen.getByText(/previously converted MKVs run again/)).toBeInTheDocument();
   });
 
-  it('disables the delete toggle in Embedded mode and enables it otherwise', async () => {
+  it('hides the delete toggle in Embedded mode and shows it otherwise', async () => {
     render(ConversionPanel, { props: baseProps });
-    const del = screen.getByTestId('delete-source');
-    expect(del).toBeDisabled();
-    expect(screen.getByText('Only applies to loose .srt files.')).toBeInTheDocument();
+    expect(screen.queryByTestId('delete-source')).not.toBeInTheDocument();
 
     await fireEvent.click(screen.getByRole('radio', { name: /Loose/ }));
-    expect(del).toBeEnabled();
+    expect(screen.getByTestId('delete-source')).toBeEnabled();
     expect(screen.getByText(/Permanent: the .srt is removed/)).toBeInTheDocument();
 
     await fireEvent.click(screen.getByRole('radio', { name: /Both/ }));
-    expect(del).toBeEnabled();
+    expect(screen.getByTestId('delete-source')).toBeEnabled();
   });
 
   it('toggles delete-source and subfolders', async () => {

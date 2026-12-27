@@ -44,7 +44,7 @@ export const UI_STRINGS = {
   deleteSource: {
     label: 'Delete the .srt after a verified conversion',
     description:
-      'Permanent: the .srt is removed (not sent to the recycle bin) only after its .ass was written and checked. It is kept when the encoding was guessed or any cue could not be converted.',
+      'Permanent: the .srt is removed (not sent to the recycle bin) only after its .ass was written and checked. It is kept when the encoding was guessed, any cue could not be converted, any formatting could not be carried over, or the file is read-only.',
     startWarning:
       'Starting will permanently delete each .srt file once its .ass file is written and verified.'
   },

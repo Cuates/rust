@@ -57,13 +57,13 @@ Sidecar update (FFmpeg or MKVToolNix)
 | `/commit` | `[description]` | local changes, `gh` | Creates a branch if you are on `main`, commits, pushes and **opens a pull request**. No AI attribution. |
 | `/merge` | `[pr number]` | clean tree, `gh` | Waits for CI, **squash-merges** into `main`, deletes that branch. Halts on failures. Asks first if CI did not cover the change. |
 | `/bump` | `<version>` (asks if missing) | app folder | Sets the version in manifests, changelog, README and lockfiles. Creates a release branch if on `main`. No commit or tag. |
-| `/tag` | none | app folder, on `main`, clean tree, CI passed | Pushes `<app>-v<version>`. For both MKV apps this **publishes a public GitHub release**. |
+| `/tag` | none | app folder, on `main`, clean tree, CI passed | Pushes `<app>-v<version>`. For every app this **publishes a public GitHub release**. |
 | `/tag update` | `update` | same | Moves the existing tag to the current commit and force-pushes the tag. The release runs again. |
 | `/tag delete` | `delete [version\|tag]` | the tag | Deletes the tag here and on GitHub. A published release is not removed by this command. |
 | `/deps` | `[app]` | clean tree, `gh` | Applies Dependabot updates that pass checks, one branch and pull request per app, asks before major ones. |
 | `/sidecars` | `<ffmpeg\|mkvtoolnix> <version>` (asks if missing) | `gh`, network | Downloads and verifies builds, **asks before publishing** a new release, updates scripts and docs on a new branch. |
 
-Apps: `file-finder`, `mkv-filter-metadata`, `mkv-subtitle-converter`. `/tag` checks CI and publishes a release only where `.github/workflows/` has `<app>-ci.yml` and `<app>-release.yml`. Without a CI file it skips the check, and without a release file the tag publishes nothing. File Finder has no release workflow.
+Apps: `file-finder`, `mkv-filter-metadata`, `mkv-subtitle-converter`. `/tag` checks CI and publishes a release only where `.github/workflows/` has `<app>-ci.yml` and `<app>-release.yml`. Without a CI file it skips the check, and without a release file the tag publishes nothing.
 
 ## If something goes wrong
 

@@ -63,6 +63,8 @@ export const UI_STRINGS = {
   PIPELINE_COMPLETED: 'Pipeline completed processing files.',
   PIPELINE_EXECUTION_FAILED: 'Pipeline execution failed:',
   PIPELINE_EXECUTION_COMPLETE: 'Pipeline execution complete!',
+  PIPELINE_COMPLETED_WITH_FAILURES: 'Pipeline finished with failed files:',
+  PIPELINE_ALL_FAILED: 'Pipeline finished but every file failed.',
   SESSION_FINISHED_AT: 'Session finished at:',
   TOTAL_CONVERSION_TIME: 'Total Conversion Time:',
   HALT_INSTRUCTION_ISSUED: 'Halt instruction issued. Awaiting resource release.',
@@ -119,3 +121,6 @@ export const LOG_MESSAGES = {
   TIMER_TICK_ERROR: 'Timer tick error:',
   TRIMMED_ENTRIES: (overflow: number) => `— [${overflow} entries trimmed – see saved session.log] —`
 } as const;
+
+/** Longest time to wait for a stopped run to clean up before the window closes. */
+export const CLOSE_CLEANUP_TIMEOUT_MS = 10000;
