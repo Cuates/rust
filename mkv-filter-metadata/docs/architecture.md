@@ -155,7 +155,7 @@ frontend/                         # Svelte 5 + SvelteKit + Vite UI Layer
 backend/                          # Rust + Tauri v2 Native System Layer
 ├── capabilities/
 │   └── default.json              # Tauri v2 permission scopes
-├── icons/                        # Application icons across platforms
+├── icons/                        # Application icons across platforms (source/ holds the SVG artwork)
 ├── sidecars/                     # Target-suffixed binaries (FFmpeg/FFprobe/MKVMerge)
 ├── src/
 │   ├── bin/                    # Standalone Rust binaries
