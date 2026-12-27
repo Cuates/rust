@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { DirectoryStatsSchema, EncoderCapabilitiesSchema, PipelineSummarySchema } from './types';
+import {
+  DirectoryStatsSchema,
+  EncoderCapabilitiesSchema,
+  HistoryOptionsSchema,
+  PipelineSummarySchema
+} from './types';
 
 describe('Zod Schemas', () => {
   describe('DirectoryStatsSchema', () => {
@@ -77,13 +82,35 @@ describe('Zod Schemas', () => {
     });
   });
 
+  describe('HistoryOptionsSchema', () => {
+    const valid = {
+      subtitle_tracks: 'eng',
+      output_extension: 'mkv',
+      conversion_mode: 'remux',
+      video_codec: 'libx265',
+      preset: 'faster',
+      crf: '23'
+    };
+
+    it('validates correct history options', () => {
+      expect(HistoryOptionsSchema.safeParse(valid).success).toBe(true);
+    });
+
+    it('rejects an unknown codec or preset', () => {
+      expect(HistoryOptionsSchema.safeParse({ ...valid, video_codec: 'nope' }).success).toBe(false);
+      expect(HistoryOptionsSchema.safeParse({ ...valid, preset: 'nope' }).success).toBe(false);
+    });
+  });
+
   describe('PipelineSummarySchema', () => {
     it('validates a correct PipelineSummary object', () => {
       const validData = {
         message: 'Completed',
         original_size_bytes: 5000,
         output_size_bytes: 2500,
-        skipped_files: 1
+        skipped_files: 1,
+        successful_files: 0,
+        failed_files: 0
       };
 
       const result = PipelineSummarySchema.safeParse(validData);
@@ -95,7 +122,9 @@ describe('Zod Schemas', () => {
         message: 'Completed',
         original_size_bytes: '5000', // should be number
         output_size_bytes: 2500,
-        skipped_files: 1
+        skipped_files: 1,
+        successful_files: 0,
+        failed_files: 0
       };
 
       const result = PipelineSummarySchema.safeParse(invalidData);

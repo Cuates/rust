@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { buildHistoryOptions } from '../utils/historyOptions';
   import Check from '@lucide/svelte/icons/check';
   import Folder from '@lucide/svelte/icons/folder';
   import SkipForward from '@lucide/svelte/icons/skip-forward';
@@ -239,16 +240,26 @@
   let lastExts = '';
   let lastRec = false;
   let lastHistoryClear = 0;
+  let lastOptions = '';
 
   $effect(() => {
     const dirs = config.input_directories;
     const exts = config.file_extensions;
     const rec = config.recursive;
     const historyClear = pipeline.historyClearTimestamp;
+    // Which files count as already processed depends on the processing settings.
+    const options = buildHistoryOptions(config);
+    const optionsKey = JSON.stringify(options);
 
     let forceRefetch = false;
-    if (lastExts !== exts || lastRec !== rec || lastHistoryClear !== historyClear) {
+    if (
+      lastExts !== exts ||
+      lastRec !== rec ||
+      lastHistoryClear !== historyClear ||
+      lastOptions !== optionsKey
+    ) {
       forceRefetch = true;
+      lastOptions = optionsKey;
       lastExts = exts;
       lastRec = rec;
       lastHistoryClear = historyClear;
@@ -259,7 +270,8 @@
         invoke<DirectoryStats>(TAURI_COMMANDS.GET_DIRECTORY_STATS, {
           dirPath: dir,
           fileExtensions: exts,
-          recursive: rec
+          recursive: rec,
+          options
         })
           .then((rawStats) => {
             cachedDirectoryStats[dir] = DirectoryStatsSchema.parse(rawStats);
