@@ -16,8 +16,9 @@ type MockEventPayload =
   string | number | boolean | string[] | Record<string, string | number | boolean | string[]>;
 type MockEventHandler = (eventData?: { payload?: MockEventPayload }) => void;
 
-const { eventHandlers, windowHandlers } = vi.hoisted(() => {
+const { eventHandlers, windowHandlers, historyNoticeMock } = vi.hoisted(() => {
   return {
+    historyNoticeMock: { value: null as string | null },
     eventHandlers: {} as Record<string, MockEventHandler>,
     windowHandlers: {
       onCloseRequested: null as ((event: { preventDefault: () => void }) => void) | null,
@@ -124,6 +125,9 @@ describe('Main Page (+page.svelte)', () => {
           failed_files: failedFiles
         };
       }
+      if (cmd === TAURI_COMMANDS.TAKE_HISTORY_NOTICE) {
+        return historyNoticeMock.value;
+      }
       if (cmd === TAURI_COMMANDS.ABORT_VIDEO_PIPELINE) {
         if (config.crf === 98) throw new Error('Abort Error');
         return null;
@@ -173,6 +177,19 @@ describe('Main Page (+page.svelte)', () => {
         )
       ).toBe(true)
     );
+  });
+
+  it('shows the history notice from the backend as a warning toast', async () => {
+    historyNoticeMock.value = 'History was damaged and replaced';
+    render(Page);
+    await waitFor(() =>
+      expect(
+        toastState.toasts.some(
+          (t) => t.type === 'warning' && t.message.includes('History was damaged')
+        )
+      ).toBe(true)
+    );
+    historyNoticeMock.value = null;
   });
 
   it('handles abortPipeline', async () => {
