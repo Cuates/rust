@@ -87,6 +87,16 @@ impl RunTally {
     }
 }
 
+/// Time format of the session log lines, for example `12/26/2026, 4:50:23 PM`.
+const SESSION_TIME_FORMAT: &str = "%-m/%-d/%Y, %-I:%M:%S %p";
+/// Time format of the report files, for example `2026-12-26 16:50:23`.
+const REPORT_TIME_FORMAT: &str = "%Y-%m-%d %H:%M:%S";
+
+/// The current local time in the given `strftime` format.
+fn local_timestamp(format: &str) -> String {
+    jiff::ZonedDateTime::now().strftime(format).to_string()
+}
+
 /// Removes the given temporary directories, but only the ones that are empty.
 /// A directory with anything in it is left alone: there is no wildcard sweep.
 pub fn remove_empty_tmp_dirs(dirs: &HashSet<PathBuf>) -> usize {
@@ -131,7 +141,7 @@ pub async fn process_mkv_directory<R: tauri::Runtime>(
         &app,
         format!(
             "Session started at: {}",
-            chrono::Local::now().format("%-m/%-d/%Y, %-I:%M:%S %p")
+            local_timestamp(SESSION_TIME_FORMAT)
         ),
     );
     append_log(&app, "🚀 Initializing Core Engine Components...");
@@ -418,10 +428,7 @@ pub async fn process_mkv_directory<R: tauri::Runtime>(
 
                     let mut report = IndexMap::new();
                     report.insert("target_folder", json!(folder_path));
-                    report.insert(
-                        "timestamp",
-                        json!(chrono::Local::now().format("%Y-%m-%d %H:%M:%S").to_string()),
-                    );
+                    report.insert("timestamp", json!(local_timestamp(REPORT_TIME_FORMAT)));
                     report.insert("files", json!(conv_list));
 
                     pending_reports.push((
@@ -438,10 +445,7 @@ pub async fn process_mkv_directory<R: tauri::Runtime>(
 
                     let mut report = IndexMap::new();
                     report.insert("target_folder", json!(folder_path));
-                    report.insert(
-                        "timestamp",
-                        json!(chrono::Local::now().format("%Y-%m-%d %H:%M:%S").to_string()),
-                    );
+                    report.insert("timestamp", json!(local_timestamp(REPORT_TIME_FORMAT)));
                     report.insert("failed_files", json!(fail_list));
 
                     pending_reports.push((
@@ -565,7 +569,7 @@ pub async fn process_mkv_directory<R: tauri::Runtime>(
             } else {
                 String::new()
             },
-            chrono::Local::now().format("%-m/%-d/%Y, %-I:%M:%S %p"),
+            local_timestamp(SESSION_TIME_FORMAT),
             time_parts.join(" ")
         ),
     );
@@ -1329,6 +1333,22 @@ mod tests {
         assert_eq!(s.skipped_existing, 1);
         assert_eq!(s.no_tracks_files, 2);
         assert_eq!(s.not_started_files, 3);
+    }
+
+    #[test]
+    fn test_local_timestamp_formats_are_unchanged() {
+        let report = local_timestamp(REPORT_TIME_FORMAT);
+        // 2026-12-26 16:50:23
+        let b = report.as_bytes();
+        assert_eq!(report.len(), 19, "{report}");
+        assert!(b[4] == b'-' && b[7] == b'-' && b[10] == b' ' && b[13] == b':' && b[16] == b':');
+        assert!(report.chars().filter(|c| c.is_ascii_digit()).count() == 14);
+
+        let session = local_timestamp(SESSION_TIME_FORMAT);
+        // 12/26/2026, 4:50:23 PM  (no zero padding on month, day and hour)
+        let re =
+            regex::Regex::new(r"^\d{1,2}/\d{1,2}/\d{4}, \d{1,2}:\d{2}:\d{2} (AM|PM)$").unwrap();
+        assert!(re.is_match(&session), "{session}");
     }
 
     #[test]

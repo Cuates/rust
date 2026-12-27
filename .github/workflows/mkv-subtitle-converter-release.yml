@@ -6,8 +6,35 @@ on:
       - 'mkv-subtitle-converter-v*'
 
 jobs:
+  ci-gate:
+    name: Require passing CI
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Check CI result for the tagged commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          url="repos/$REPO/actions/workflows/mkv-subtitle-converter-ci.yml/runs?head_sha=$SHA"
+          completed=$(gh api "$url" --jq '[.workflow_runs[] | select(.status == "completed")] | length')
+          passed=$(gh api "$url" --jq '[.workflow_runs[] | select(.conclusion == "success")] | length')
+          echo "CI runs for $SHA: $completed completed, $passed passed"
+          if [ "$completed" -eq 0 ]; then
+            echo "::error::No completed CI run found for $SHA. Tag a commit that has a passing CI run."
+            exit 1
+          fi
+          if [ "$passed" -eq 0 ]; then
+            echo "::error::CI has not passed for $SHA."
+            exit 1
+          fi
+
   build-and-archive:
     name: Build and Archive
+    needs: ci-gate
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
