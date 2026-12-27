@@ -77,6 +77,15 @@ input {
   flex-direction: column;
   gap: 1.1rem;
   overflow-y: auto;
+
+  // Keep the content column readable on wide or maximised windows. 820px is the room inside
+  // the default 900px window, so the normal size looks the same.
+  > * {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 820px;
+    margin-inline: auto;
+  }
 }
 
 .app-header {
