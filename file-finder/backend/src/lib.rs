@@ -1,6 +1,6 @@
 mod search;
 
-use search::{Metadata, SearchRequest};
+use search::{Metadata, SearchError, SearchRequest, SEARCH_PROGRESS_EVENT};
 use serde::Serialize;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -24,23 +24,21 @@ struct ActiveSearch<'a> {
     cancel: Arc<AtomicBool>,
 }
 
-const SEARCH_RUNNING: &str = "A search is already running";
-
 impl SearchState {
     /// Fails while a search is running, so a second save dialog cannot be opened.
-    fn ensure_idle(&self) -> Result<(), String> {
+    fn ensure_idle(&self) -> Result<(), SearchError> {
         if lock(&self.active).is_some() {
-            return Err(SEARCH_RUNNING.into());
+            return Err(SearchError::Busy);
         }
         Ok(())
     }
 }
 
 impl<'a> ActiveSearch<'a> {
-    fn begin(state: &'a SearchState) -> Result<Self, String> {
+    fn begin(state: &'a SearchState) -> Result<Self, SearchError> {
         let mut active = lock(&state.active);
         if active.is_some() {
-            return Err(SEARCH_RUNNING.into());
+            return Err(SearchError::Busy);
         }
         let cancel = Arc::new(AtomicBool::new(false));
         *active = Some(cancel.clone());
@@ -85,7 +83,7 @@ async fn choose_save_path(
     file_types: Vec<String>,
     exclude_patterns: Vec<String>,
     default_name: String,
-) -> Result<Option<String>, String> {
+) -> Result<Option<String>, SearchError> {
     state.ensure_idle()?;
     SearchRequest::new(root_dir, file_types, exclude_patterns)?;
 
@@ -98,8 +96,11 @@ async fn choose_save_path(
         .set_file_name(default_name);
     let chosen = spawn_blocking(move || dialog.blocking_save_file())
         .await
-        .map_err(|e| e.to_string())?
-        .map(|path| path.into_path().map_err(|e| e.to_string()))
+        .map_err(|e| SearchError::Internal(e.to_string()))?
+        .map(|path| {
+            path.into_path()
+                .map_err(|e| SearchError::Internal(e.to_string()))
+        })
         .transpose()?;
 
     let display = chosen.as_ref().map(|p| p.to_string_lossy().into_owned());
@@ -114,22 +115,22 @@ async fn search_files(
     root_dir: String,
     file_types: Vec<String>,
     exclude_patterns: Vec<String>,
-) -> Result<SearchSummary, String> {
+) -> Result<SearchSummary, SearchError> {
     let active = ActiveSearch::begin(&state)?;
     let save_path = lock(&state.save_path)
         .take()
-        .ok_or("No save destination selected")?;
+        .ok_or(SearchError::NoDestination)?;
     let request = SearchRequest::new(root_dir, file_types, exclude_patterns)?;
     let cancel = active.cancel.clone();
 
     // Walking the disk blocks, so keep it off the async runtime's threads.
     spawn_blocking(move || {
         let output = search::run(request, &cancel, |progress| {
-            let _ = window.emit("search-progress", progress);
+            let _ = window.emit(SEARCH_PROGRESS_EVENT, progress);
         })?;
         // Stop pressed after the scan finished still has to win over writing the file.
         if cancel.load(Ordering::SeqCst) {
-            return Err(search::CANCELLED.to_string());
+            return Err(SearchError::Cancelled);
         }
         search::save(&save_path, &output)?;
         Ok(SearchSummary {
@@ -138,7 +139,7 @@ async fn search_files(
         })
     })
     .await
-    .map_err(|e| e.to_string())?
+    .map_err(|e| SearchError::Internal(e.to_string()))?
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -169,8 +170,8 @@ mod tests {
     fn a_running_search_blocks_the_save_dialog_and_a_second_search() {
         let state = SearchState::default();
         let active = ActiveSearch::begin(&state).unwrap();
-        assert_eq!(state.ensure_idle().unwrap_err(), SEARCH_RUNNING);
-        assert_eq!(ActiveSearch::begin(&state).err().unwrap(), SEARCH_RUNNING);
+        assert_eq!(state.ensure_idle().unwrap_err(), SearchError::Busy);
+        assert_eq!(ActiveSearch::begin(&state).err(), Some(SearchError::Busy));
         drop(active);
         assert!(state.ensure_idle().is_ok());
     }
