@@ -18,6 +18,10 @@
   --stop: #ff99a4;
   --icon-folder: #ffb454;
   --icon-found: #6ccb5f;
+  --mark-root: #2dd4bf;
+  --mark-dim: #2f8f88;
+  --mark-lit: #84cc16;
+  --mark-leaf: #ecfccb;
   color-scheme: dark;
 }
 
@@ -40,6 +44,10 @@
   --stop: #c42b1c;
   --icon-folder: #b45f06;
   --icon-found: #0f7b0f;
+  --mark-root: #0f9d8e;
+  --mark-dim: #9cc9c4;
+  --mark-lit: #4d8f0b;
+  --mark-leaf: #3f7a0b;
   color-scheme: light;
 }
 
@@ -105,11 +113,8 @@ input {
   }
 
   .logo {
-    width: 36px;
-    height: 36px;
-    border-radius: 8px;
-    background: var(--accent);
-    color: var(--on-accent);
+    width: 48px;
+    height: 48px;
     display: grid;
     place-items: center;
   }
@@ -191,7 +196,7 @@ input {
   input {
     box-sizing: border-box;
     width: 100%;
-    height: 36px;
+    height: 48px;
     padding: 0 32px 0 12px;
     border-radius: 4px;
     border: 1px solid var(--control-border);
@@ -267,7 +272,7 @@ input {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  height: 36px;
+  height: 48px;
   padding: 0 18px;
   border-radius: 4px;
   border: 1px solid var(--control-border);
