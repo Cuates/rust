@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Closing the window during a run now waits (up to 10 seconds) for the stopped run to delete its temporary output, so no partial file is left in `.processing_tmp`. Stopping a run no longer leaves an empty `.processing_tmp` folder behind.
 - The pipeline now rejects a concurrency outside 1 to 4 (a value of 0 used to hang the run) and an output extension that is not 1 to 8 letters or digits (a value such as `mkv:x` used to be accepted and leave an orphaned file).
 - Software re-encodes (libx264 and libx265) no longer pass `-hwaccel` to ffmpeg, which crashed the bundled ffmpeg on machines where automatic hardware decode failed. When ffmpeg or mkvmerge ends unsuccessfully, the log now shows how it ended (exit code or signal) and its last lines of output.
 - An unhandled error or promise rejection now shows a single plain-text banner instead of rewriting the page, so the interface stays usable and error text can no longer inject markup. The content security policy also blocks `<base>` rewrites and form submissions.

@@ -21,7 +21,8 @@ const { eventHandlers, windowHandlers } = vi.hoisted(() => {
     eventHandlers: {} as Record<string, MockEventHandler>,
     windowHandlers: {
       onCloseRequested: null as ((event: { preventDefault: () => void }) => void) | null,
-      setProgressBar: vi.fn().mockResolvedValue(undefined)
+      setProgressBar: vi.fn().mockResolvedValue(undefined),
+      destroy: vi.fn()
     }
   };
 });
@@ -34,7 +35,7 @@ vi.mock('@tauri-apps/api/window', () => ({
     }),
     listen: vi.fn(() => Promise.resolve(vi.fn())),
     setProgressBar: windowHandlers.setProgressBar,
-    destroy: vi.fn()
+    destroy: windowHandlers.destroy
   }))
 }));
 
@@ -193,6 +194,25 @@ describe('Main Page (+page.svelte)', () => {
     });
   });
 
+  it('waits for the run to clean up before destroying the window on close', async () => {
+    render(Page);
+    await waitFor(() => expect(windowHandlers.onCloseRequested).not.toBeNull());
+    pipeline.processingActive = true;
+
+    const preventDefault = vi.fn();
+    windowHandlers.onCloseRequested?.({ preventDefault });
+    expect(preventDefault).toHaveBeenCalled();
+
+    await waitFor(() =>
+      expect(toastState.toasts.some((t) => t.message.includes('Aborting execution'))).toBe(true)
+    );
+    await new Promise((r) => setTimeout(r, 150));
+    expect(windowHandlers.destroy).not.toHaveBeenCalled();
+
+    pipeline.processingActive = false;
+    await waitFor(() => expect(windowHandlers.destroy).toHaveBeenCalled());
+  });
+
   it('handles keyboard shortcuts for pipeline', async () => {
     config.input_directories = ['/mock/dir'];
     render(Page);
@@ -274,7 +294,7 @@ describe('Main Page (+page.svelte)', () => {
       }),
       listen: vi.fn(() => Promise.resolve(vi.fn())),
       setProgressBar: windowHandlers.setProgressBar,
-      destroy: vi.fn()
+      destroy: windowHandlers.destroy
     }));
 
     render(Page);
@@ -553,7 +573,7 @@ describe('Main Page (+page.svelte)', () => {
       }),
       listen: vi.fn(() => Promise.resolve(vi.fn())),
       setProgressBar: windowHandlers.setProgressBar,
-      destroy: vi.fn()
+      destroy: windowHandlers.destroy
     }));
   });
 

@@ -121,3 +121,6 @@ export const LOG_MESSAGES = {
   TIMER_TICK_ERROR: 'Timer tick error:',
   TRIMMED_ENTRIES: (overflow: number) => `— [${overflow} entries trimmed – see saved session.log] —`
 } as const;
+
+/** Longest time to wait for a stopped run to clean up before the window closes. */
+export const CLOSE_CLEANUP_TIMEOUT_MS = 10000;
