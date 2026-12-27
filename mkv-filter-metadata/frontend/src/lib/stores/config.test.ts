@@ -101,6 +101,44 @@ describe('config.svelte', () => {
     expect(config.remux_concurrency).toBe(1);
   });
 
+  it('loadConfig ignores invalid saved values and keeps the defaults for them', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const saved: Record<string, unknown> = {
+      theme: 'neon',
+      conversion_mode: 'bogus',
+      file_extensions: 5,
+      output_extension: '..\\x',
+      remux_concurrency: 0,
+      crf: 18
+    };
+    const mockStore = {
+      get: vi.fn((key: string) => Promise.resolve(saved[key] ?? null)),
+      set: vi.fn(),
+      save: vi.fn()
+    };
+    vi.mocked(load).mockResolvedValue(
+      mockStore as unknown as import('@tauri-apps/plugin-store').Store
+    );
+    const defaults = {
+      theme: config.theme,
+      conversion_mode: config.conversion_mode,
+      file_extensions: config.file_extensions,
+      output_extension: config.output_extension,
+      remux_concurrency: config.remux_concurrency
+    };
+
+    await loadConfig();
+
+    expect(config.theme).toBe(defaults.theme);
+    expect(config.conversion_mode).toBe(defaults.conversion_mode);
+    expect(config.file_extensions).toBe(defaults.file_extensions);
+    expect(config.output_extension).toBe(defaults.output_extension);
+    expect(config.remux_concurrency).toBe(defaults.remux_concurrency);
+    expect(config.crf).toBe(18);
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
   it('loadConfig should retain input_directories if save_queue_list is true', async () => {
     config.save_queue_list = true;
     config.input_directories = ['/keep/this'];

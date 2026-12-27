@@ -54,6 +54,9 @@
   onMount(() => {
     let unlistenLog: (() => void) | undefined;
     let unlistenDbFail: (() => void) | undefined;
+    // The listeners register asynchronously. If the layout is torn down first, a listener that
+    // resolves late must be removed right away instead of leaking.
+    let destroyed = false;
 
     (async () => {
       if (typeof window !== 'undefined') {
@@ -103,20 +106,25 @@
       }
 
       // Listen for backend log events.
-      unlistenLog = await listen<string>(EVENT_PROCESS_LOG, (event) => {
+      const logUnlisten = await listen<string>(EVENT_PROCESS_LOG, (event) => {
         appendLog(event.payload);
       });
+      if (destroyed) logUnlisten();
+      else unlistenLog = logUnlisten;
 
       // Listen for DB initialization failure.
-      unlistenDbFail = await listen<string>(EVENT_DB_INIT_FAILED, (event) => {
+      const dbUnlisten = await listen<string>(EVENT_DB_INIT_FAILED, (event) => {
         toast.warning(`Processing history unavailable: ${event.payload}`);
       });
+      if (destroyed) dbUnlisten();
+      else unlistenDbFail = dbUnlisten;
     })();
 
     // Keyboard shortcut global listener.
     window.addEventListener('keydown', handleKeydown);
 
     return () => {
+      destroyed = true;
       window.removeEventListener('keydown', handleKeydown);
       if (unlistenLog) unlistenLog();
       if (unlistenDbFail) unlistenDbFail();

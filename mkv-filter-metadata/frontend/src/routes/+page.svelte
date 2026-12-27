@@ -32,7 +32,16 @@
   } from '#lib/types.ts';
   import { z } from 'zod';
   import { formatDuration } from '../lib/utils/formatters';
-  import { TAURI_COMMANDS, TAURI_EVENTS, UI_STRINGS, LOG_MESSAGES } from '../lib/constants';
+  import { buildHistoryOptions } from '../lib/utils/historyOptions';
+  import { formatError, isAbortError, type BackendError } from '../lib/utils/formatError';
+  import { waitUntil } from '../lib/utils/waitUntil';
+  import {
+    TAURI_COMMANDS,
+    TAURI_EVENTS,
+    UI_STRINGS,
+    LOG_MESSAGES,
+    CLOSE_CLEANUP_TIMEOUT_MS
+  } from '../lib/constants';
 
   import DirectoryQueue from '../lib/components/DirectoryQueue.svelte';
   import ConfigPanel from '../lib/components/ConfigPanel.svelte';
@@ -51,6 +60,7 @@
   let terminalComponent: ReturnType<typeof TerminalLog>;
   let isDraggingOS = $state(false);
   let showClearHistoryModal = $state(false);
+  let showAbortConfirmModal = $state(false);
   let showAboutModal = $state(false);
   let initialDirCheckDone = false;
 
@@ -105,7 +115,8 @@
             const rawStats = await invoke<DirectoryStats>(TAURI_COMMANDS.GET_DIRECTORY_STATS, {
               dirPath: dir,
               fileExtensions: config.file_extensions,
-              recursive: config.recursive
+              recursive: config.recursive,
+              options: buildHistoryOptions(config)
             });
             const stats = DirectoryStatsSchema.parse(rawStats);
             if (stats.exists) {
@@ -163,7 +174,17 @@
   });
 
   onMount(() => {
-    let cleanup: (() => void) | undefined;
+    // Every listener is recorded the moment it is registered, so leaving the page while
+    // start-up is still awaiting something cannot leak the ones already registered.
+    const unlisteners: Array<() => void> = [];
+    let disposed = false;
+    const track = (unlisten: () => void): (() => void) => {
+      if (disposed) unlisten();
+      else unlisteners.push(unlisten);
+      return unlisten;
+    };
+    const listenTracked: typeof listen = async (event, handler, options) =>
+      track(await listen(event, handler, options));
     let scrollTimeout: ReturnType<typeof setTimeout> | null = null;
 
     const init = async () => {
@@ -194,34 +215,23 @@
         }
       }
 
-      const unlistenDrag = await listen(TAURI_EVENTS.DRAG_ENTER, () => {
+      await listenTracked(TAURI_EVENTS.DRAG_ENTER, () => {
         if (!pipeline.processingActive) isDraggingOS = true;
       });
 
-      const unlistenDragCancelled = await listen(TAURI_EVENTS.DRAG_LEAVE, () => {
+      await listenTracked(TAURI_EVENTS.DRAG_LEAVE, () => {
         isDraggingOS = false;
       });
 
-      const unlistenDrop = await listen<{ paths: string[] }>(TAURI_EVENTS.DRAG_DROP, (event) => {
+      await listenTracked<{ paths: string[] }>(TAURI_EVENTS.DRAG_DROP, (event) => {
         isDraggingOS = false;
         if (!pipeline.processingActive && event.payload?.paths && queueComponent) {
           queueComponent.handleDragDrop(event.payload.paths);
         }
       });
 
-      const unlistenLogFn = await listen<string[]>(TAURI_EVENTS.PROCESS_LOG, async (event) => {
+      await listenTracked<string[]>(TAURI_EVENTS.PROCESS_LOG, async (event) => {
         addLogs(...event.payload);
-        for (const line of event.payload) {
-          if (line.includes('Scanned file total:')) {
-            const match = line.match(/Scanned file total:\s*(\d+)/);
-            if (match) {
-              pipeline.totalFilesCount = parseInt(match[1], 10);
-              pipeline.completedFilesCount = 0;
-              pipeline.activeFiles = {};
-            }
-          }
-        }
-
         if (!scrollTimeout) {
           scrollTimeout = setTimeout(async () => {
             scrollTimeout = null;
@@ -230,7 +240,7 @@
         }
       });
 
-      const unlistenProgressFn = await listen<{
+      await listenTracked<{
         progress?: number;
         intra_progress?: number;
         current_index?: number;
@@ -240,7 +250,13 @@
         file_completed?: string;
         root_directory?: string;
         success?: boolean;
+        scan_total?: number;
       }>(TAURI_EVENTS.PROCESS_PROGRESS, (event) => {
+        if (event.payload.scan_total !== undefined) {
+          pipeline.totalFilesCount = event.payload.scan_total;
+          pipeline.completedFilesCount = 0;
+          pipeline.activeFiles = {};
+        }
         if (event.payload.file_completed !== undefined) {
           pipeline.completedFilesCount++;
           delete pipeline.activeFiles[event.payload.file_completed];
@@ -281,22 +297,33 @@
         }
       });
 
-      const unlistenLargeBatchFn = await listen<number>(
-        TAURI_EVENTS.LARGE_BATCH_WARNING,
-        (event) => {
-          addToast(
-            `Large batch detected (${event.payload} files). Please ensure sufficient disk space.`,
-            'warning'
-          );
-        }
-      );
+      await listenTracked<number>(TAURI_EVENTS.LARGE_BATCH_WARNING, (event) => {
+        addToast(
+          `Large batch detected (${event.payload} files). Please ensure sufficient disk space.`,
+          'warning'
+        );
+      });
 
-      const unlistenDbInit = await listen<string>(TAURI_EVENTS.DB_INIT_FAILED, (event) => {
+      let historyFailureShown = false;
+      await listenTracked<string>(TAURI_EVENTS.DB_INIT_FAILED, (event) => {
+        historyFailureShown = true;
         addToast(`History Database failed to initialize: ${event.payload}`, 'error');
         emitLog(`❌ History DB Error: ${event.payload}`);
       });
 
-      const unlistenThrottle = await listen<{
+      // The backend opens the database before this page can listen, so it also keeps the
+      // message for the page to fetch once.
+      try {
+        const historyNotice = await invoke<string | null>(TAURI_COMMANDS.TAKE_HISTORY_NOTICE);
+        if (historyNotice && !historyFailureShown) {
+          addToast(historyNotice, 'warning');
+          emitLog(`⚠️ ${historyNotice}`);
+        }
+      } catch (e) {
+        console.warn('Could not read the history notice', e);
+      }
+
+      await listenTracked<{
         throttled: boolean;
         cpu_percent: number;
         available_memory_percent: number;
@@ -318,37 +345,31 @@
 
       const appWindow = getCurrentWindow();
       let isClosing = false;
-      const unlistenCloseFn = await appWindow.onCloseRequested((event) => {
-        if (pipeline.processingActive) {
-          event.preventDefault();
-          if (isClosing) return;
-          isClosing = true;
-          (async () => {
-            addToast(UI_STRINGS.ABORTING_EXECUTION, 'warning');
-            emitLog(LOG_MESSAGES.WINDOW_CLOSE_MID_EXECUTION);
-            await abortPipeline();
-            await appWindow.destroy();
-          })();
-        }
-      });
-
-      cleanup = () => {
-        unlistenLogFn();
-        unlistenProgressFn();
-        unlistenLargeBatchFn();
-        unlistenCloseFn();
-        unlistenDbInit();
-        unlistenThrottle();
-        unlistenDrop();
-        unlistenDrag();
-        unlistenDragCancelled();
-      };
+      track(
+        await appWindow.onCloseRequested((event) => {
+          if (pipeline.processingActive) {
+            event.preventDefault();
+            if (isClosing) return;
+            isClosing = true;
+            (async () => {
+              addToast(UI_STRINGS.ABORTING_EXECUTION, 'warning');
+              emitLog(LOG_MESSAGES.WINDOW_CLOSE_MID_EXECUTION);
+              await abortPipeline();
+              // The run removes its temporary output after the children stop; wait for it
+              // so closing the window does not leave partial files behind.
+              await waitUntil(() => !pipeline.processingActive, CLOSE_CLEANUP_TIMEOUT_MS);
+              await appWindow.destroy();
+            })();
+          }
+        })
+      );
     };
 
     init().catch((e) => console.error('Failed to initialize page:', e));
 
     return () => {
-      if (cleanup) cleanup();
+      disposed = true;
+      for (const unlisten of unlisteners.splice(0)) unlisten();
     };
   });
 
@@ -390,7 +411,14 @@
 
     const startDate = new Date();
     pipeline.consoleLogs = []; // Clear for new run
-    await invoke<void>(TAURI_COMMANDS.INITIALIZE_SESSION_LOG);
+    try {
+      await invoke<void>(TAURI_COMMANDS.INITIALIZE_SESSION_LOG);
+    } catch (err) {
+      // Without this the interface would stay in the processing state forever.
+      pipeline.processingActive = false;
+      addToast(`${UI_STRINGS.SESSION_LOG_INIT_FAILED} ${String(err)}`, 'error');
+      return;
+    }
     emitLog(
       UI_STRINGS.PIPELINE_INITIALIZATION_AUTH,
       `${UI_STRINGS.SESSION_STARTED_AT} ${startDate.toLocaleString()}`
@@ -409,6 +437,7 @@
 
     startPipelineTimer();
     await displaySidecarVersions();
+    let finishedSummary: PipelineSummary | null = null;
     try {
       const tempDirectoryStats: Record<string, DirectoryStats> = {};
       for (const dir of config.input_directories) {
@@ -416,7 +445,8 @@
           const rawStats = await invoke<DirectoryStats>(TAURI_COMMANDS.GET_DIRECTORY_STATS, {
             dirPath: dir,
             fileExtensions: config.file_extensions,
-            recursive: config.recursive
+            recursive: config.recursive,
+            options: buildHistoryOptions(config)
           });
           const stats = DirectoryStatsSchema.parse(rawStats);
           tempDirectoryStats[dir] = stats;
@@ -450,6 +480,7 @@
         payload
       });
       const summary = PipelineSummarySchema.parse(rawSummary);
+      finishedSummary = summary;
 
       pipeline.storageOriginalBytes = summary.original_size_bytes;
       pipeline.storageOutputBytes = summary.output_size_bytes;
@@ -477,9 +508,12 @@
         console.warn('Failed to send desktop notification', e);
       }
     } catch (err) {
-      const errMsg = err instanceof Error ? err.message : String(err);
-      addToast(`${UI_STRINGS.PIPELINE_EXECUTION_FAILED} ${errMsg}`, 'error');
-      emitLog(`${LOG_MESSAGES.PIPELINE_FAILURE} ${errMsg}`);
+      // A user abort is reported by the abort handler; it is not a failure.
+      if (!isAbortError(err as BackendError)) {
+        const errMsg = formatError(err as BackendError);
+        addToast(`${UI_STRINGS.PIPELINE_EXECUTION_FAILED} ${errMsg}`, 'error');
+        emitLog(`${LOG_MESSAGES.PIPELINE_FAILURE} ${errMsg}`);
+      }
     } finally {
       if (pipeline.isAborting) {
         addToast(UI_STRINGS.RESOURCES_RELEASED, 'success');
@@ -520,14 +554,26 @@
             100
           : 0;
       pipeline.lastRunSummary = {
-        filesProcessed: pipeline.completedFilesCount,
+        filesProcessed: finishedSummary?.successful_files ?? 0,
         timeFormatted: finalTimeStr,
         storageSavedPercent: savedPercent,
         originalBytes: pipeline.storageOriginalBytes,
         outputBytes: pipeline.storageOutputBytes
       };
 
-      addToast(`${UI_STRINGS.PIPELINE_EXECUTION_COMPLETE} (${finalTimeStr})`, 'success');
+      if (finishedSummary !== null) {
+        const { failed_files: failedFiles, successful_files: succeededFiles } = finishedSummary;
+        if (failedFiles === 0) {
+          addToast(`${UI_STRINGS.PIPELINE_EXECUTION_COMPLETE} (${finalTimeStr})`, 'success');
+        } else if (succeededFiles === 0) {
+          addToast(`${UI_STRINGS.PIPELINE_ALL_FAILED} (${finalTimeStr})`, 'error');
+        } else {
+          addToast(
+            `${UI_STRINGS.PIPELINE_COMPLETED_WITH_FAILURES} ${failedFiles} (${finalTimeStr})`,
+            'warning'
+          );
+        }
+      }
       emitLog(
         `${UI_STRINGS.SESSION_FINISHED_AT} ${endDate.toLocaleString()}`,
         `${UI_STRINGS.TOTAL_CONVERSION_TIME} ${finalTimeStr}`
@@ -566,7 +612,7 @@
       pipeline.historyClearTimestamp = Date.now();
       addToast(UI_STRINGS.CLEAR_HISTORY_SUCCESS, 'success');
     } catch (e) {
-      const errMsg = e instanceof Error ? e.message : String(e);
+      const errMsg = formatError(e as BackendError);
       addToast(`${UI_STRINGS.CLEAR_HISTORY_FAILED} ${errMsg}`, 'error');
     }
   }
@@ -576,6 +622,10 @@
     if (paletteState.isOpen) return;
 
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+
+    // Keys pressed inside a dialog (for example Escape to cancel it) belong to that dialog.
+    if (e.target instanceof Element && e.target.closest('[role="dialog"]')) return;
+    if (showAbortConfirmModal || showClearHistoryModal) return;
 
     const keyCombo = [];
     if (e.ctrlKey) keyCombo.push('Ctrl');
@@ -597,8 +647,9 @@
         executePipeline();
       }
     } else if (comboStr === shortcuts.abortPipeline && pipeline.processingActive) {
+      // A stray key press must not end a long job, so ask first.
       e.preventDefault();
-      abortPipeline();
+      showAbortConfirmModal = true;
     }
   }
 
@@ -736,6 +787,19 @@
     cancelText="Cancel"
     onConfirm={executeClearHistory}
     onCancel={() => (showClearHistoryModal = false)}
+  />
+
+  <ConfirmationModal
+    show={showAbortConfirmModal}
+    title="Stop Processing"
+    message={UI_STRINGS.ABORT_CONFIRMATION}
+    confirmText="Stop"
+    cancelText="Keep Running"
+    onConfirm={() => {
+      showAbortConfirmModal = false;
+      abortPipeline();
+    }}
+    onCancel={() => (showAbortConfirmModal = false)}
   />
 
   <AboutModal show={showAboutModal} onClose={() => (showAboutModal = false)} />

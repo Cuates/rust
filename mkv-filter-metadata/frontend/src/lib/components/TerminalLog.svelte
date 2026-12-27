@@ -10,6 +10,7 @@
   import { pipeline } from '#lib/stores/pipeline.svelte.ts';
   import { addToast } from '../stores/toast.svelte';
   import { getLogClass } from '../utils/logClassifier';
+  import { formatError, type BackendError } from '../utils/formatError';
   import { TAURI_COMMANDS, UI_STRINGS } from '../constants';
 
   let copiedStatus = $state(false);
@@ -60,7 +61,7 @@
         copiedStatus = false;
       }, 2000);
     } catch (err) {
-      const errMsg = err instanceof Error ? err.message : String(err);
+      const errMsg = formatError(err as BackendError);
       addToast(`${UI_STRINGS.COPY_LOGS_FAILED} ${errMsg}`, 'error');
     }
   }
@@ -107,7 +108,7 @@
         }, 2000);
       }
     } catch (err) {
-      const errMsg = err instanceof Error ? err.message : String(err);
+      const errMsg = formatError(err as BackendError);
       addToast(`${UI_STRINGS.SAVE_LOG_FAILED} ${errMsg}`, 'error');
     }
   }
@@ -145,11 +146,16 @@
       </div>
     {/if}
   </div>
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+  <!-- The log scrolls, so keyboard users need to focus it to read earlier lines. -->
   <div
     bind:this={terminalEl}
     id="terminal-shell"
     class="terminal-shell"
     onscroll={handleScroll}
+    role="log"
+    tabindex="0"
+    aria-label="Processing log"
     aria-live="polite"
     aria-atomic="false"
   >

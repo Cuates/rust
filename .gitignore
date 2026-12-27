@@ -9,3 +9,6 @@ implementation_plan.md
 
 # Local agent worktrees
 .claude/worktrees/
+
+# Local app check folders
+/*/audit/
