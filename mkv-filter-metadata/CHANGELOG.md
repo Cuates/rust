@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Accessibility: keyboard focus is now visible on every control in both themes, queue folders can be reordered with Alt + Up and Alt + Down, the processing log can be focused and scrolled with the keyboard and is announced as a log, and the abort shortcut (Escape by default) asks for confirmation before stopping a run.
 - Saving a session log now only accepts a `.log` file, reads the logs before touching the target (a missing log no longer truncates an existing file), and the capability file no longer carries a `scopes` block that Tauri ignored or the unused `opener:allow-open-path` permission.
 - Runs no longer wait 1.5 seconds per file. Skipped files are checked immediately, and files that start real work are launched 250 ms apart, so a large queue of small or already processed files finishes in a fraction of the time.
 - A file is now skipped as already processed only when it was processed with the same settings (subtitle languages, mode, encoder, preset, CRF and output extension) and its recorded output still exists. Changing the settings or deleting an output makes the file run again. The history database gets one more nullable column (`options_key`), added automatically; older history entries keep their previous behavior until the file is processed again.

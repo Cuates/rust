@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, waitFor, fireEvent } from '@testing-library/svelte';
+import { render, waitFor, fireEvent, screen } from '@testing-library/svelte';
 import { mockIPC } from '@tauri-apps/api/mocks';
 import { TAURI_COMMANDS } from '../lib/constants';
 import Page from './+page.svelte';
@@ -59,6 +59,7 @@ describe('Main Page (+page.svelte)', () => {
     config.input_directories = [];
     config.notifications = true; // Test notification branch
     pipeline.processingActive = false;
+    pipeline.isAborting = false;
     pipeline.hasProcessClicked = false;
     pipeline.directoryStats = {};
     shortcuts.startPipeline = 'Ctrl+Enter';
@@ -231,6 +232,7 @@ describe('Main Page (+page.svelte)', () => {
   });
 
   it('handles keyboard shortcuts for pipeline', async () => {
+    toastState.toasts = [];
     config.input_directories = ['/mock/dir'];
     render(Page);
 
@@ -247,11 +249,35 @@ describe('Main Page (+page.svelte)', () => {
     pipeline.processingActive = true;
     await fireEvent.keyDown(window, { key: 'Escape' });
 
+    // A stray key press only asks; the job stops after the user confirms.
+    const stopButton = await screen.findByRole('button', { name: 'Stop' });
+    expect(toastState.toasts.some((t) => t.message.includes('Halt instruction issued'))).toBe(
+      false
+    );
+    await fireEvent.click(stopButton);
+
     await waitFor(() => {
       expect(toastState.toasts.some((t) => t.message.includes('Halt instruction issued'))).toBe(
         true
       );
     });
+  });
+
+  it('keeps running when the stop confirmation is cancelled', async () => {
+    toastState.toasts = [];
+    render(Page);
+    await waitFor(() => expect(pipeline.processingActive).toBe(false));
+    pipeline.processingActive = true;
+
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    const keepButton = await screen.findByRole('button', { name: 'Keep Running' });
+    await fireEvent.click(keepButton);
+
+    await new Promise((r) => setTimeout(r, 50));
+    expect(toastState.toasts.some((t) => t.message.includes('Halt instruction issued'))).toBe(
+      false
+    );
+    expect(pipeline.processingActive).toBe(true);
   });
 
   it('handles clearHistory execution and errors', async () => {

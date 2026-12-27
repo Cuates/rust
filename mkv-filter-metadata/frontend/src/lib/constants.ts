@@ -69,6 +69,8 @@ export const UI_STRINGS = {
   SESSION_FINISHED_AT: 'Session finished at:',
   TOTAL_CONVERSION_TIME: 'Total Conversion Time:',
   HALT_INSTRUCTION_ISSUED: 'Halt instruction issued. Awaiting resource release.',
+  ABORT_CONFIRMATION:
+    'Stop the running job? Files that are still being processed are discarded; finished files are kept.',
   CLEAR_HISTORY_SUCCESS: 'Processing history cleared successfully.',
   CLEAR_HISTORY_FAILED: 'Failed to clear history:',
   TOTAL_SCANNED: 'Total Scanned:',

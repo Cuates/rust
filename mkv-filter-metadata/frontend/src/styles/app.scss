@@ -179,3 +179,10 @@ html.light-mode {
     overflow-y: auto;
   }
 }
+
+// Keyboard focus must be visible on every theme. Controls that draw their own focus
+// style (inputs with a border change) set `outline: none` on their own selector.
+:focus-visible {
+  outline: 2px solid var(--accent-color);
+  outline-offset: 2px;
+}
