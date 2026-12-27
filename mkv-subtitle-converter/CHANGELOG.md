@@ -30,6 +30,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Licensing**: the bundled FFmpeg and FFprobe builds are GPL on every platform (Windows, Linux and macOS). The About modal and README now say so.
 - **Platforms**: Intel macOS (`x86_64-apple-darwin`) is no longer supported; macOS builds target Apple Silicon only.
 
+### Security
+
+- **Fewer permissions**: removed the unused `shell:allow-execute` (any arguments), `shell:default` and `opener:allow-open-path` permissions from the window capability, and the unused `open_folder`, `show_item_in_folder` and `log_message` commands. FFmpeg and FFprobe still run from the backend as before.
+
 ### Fixed
 
 - **Shortcuts behind dialogs**: Ctrl+Enter and the other shortcuts no longer work while a confirmation or About dialog is open (F1 still closes About).
