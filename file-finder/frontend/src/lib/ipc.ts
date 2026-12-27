@@ -15,6 +15,7 @@ export const SEARCH_ERROR_KINDS = [
   'invalidRoot',
   'invalidPattern',
   'saveFailed',
+  'revealFailed',
   'internal'
 ] as const;
 

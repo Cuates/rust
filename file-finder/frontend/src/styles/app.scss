@@ -68,6 +68,11 @@ input {
   font: inherit;
 }
 
+// Wrapper from app.html. A class, not a style attribute, so the CSP needs no 'unsafe-inline'.
+.app-root {
+  display: contents;
+}
+
 .container {
   box-sizing: border-box;
   width: 100%;
@@ -77,6 +82,15 @@ input {
   flex-direction: column;
   gap: 1.1rem;
   overflow-y: auto;
+
+  // Keep the content column readable on wide or maximised windows. 820px is the room inside
+  // the default 900px window, so the normal size looks the same.
+  > * {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 820px;
+    margin-inline: auto;
+  }
 }
 
 .app-header {
@@ -443,7 +457,10 @@ input {
 }
 
 // Text for screen readers only.
-.sr-only {
+.sr-only,
+// SvelteKit's route announcer styles itself with a style attribute, which the CSP blocks, so
+// the same rules are set here. The CSP then only logs a harmless console warning.
+#svelte-announcer {
   position: absolute;
   width: 1px;
   height: 1px;

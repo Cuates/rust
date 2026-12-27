@@ -30,10 +30,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Licensing**: the bundled FFmpeg and FFprobe builds are GPL on every platform (Windows, Linux and macOS). The About modal and README now say so.
 - **Platforms**: Intel macOS (`x86_64-apple-darwin`) is no longer supported; macOS builds target Apple Silicon only.
 
+### Security
+
+- **Fewer permissions**: removed the unused `shell:allow-execute` (any arguments), `shell:default` and `opener:allow-open-path` permissions from the window capability, and the unused `open_folder`, `show_item_in_folder` and `log_message` commands. FFmpeg and FFprobe still run from the backend as before.
+
 ### Fixed
 
 - **Dialog names**: the confirmation dialog now has an accessible name and description for screen readers.
 - **Event listeners**: listeners that finish registering after the window or page has closed are removed immediately instead of staying active.
+- **Stuck tools**: FFprobe is stopped after 60 seconds and an FFmpeg extraction after 30 minutes, and a cancel now stops FFmpeg even when it prints nothing.
+- **Leftover temporary files**: a run now removes `.part` and `_extracted.srt` files that an earlier killed run left in `.processing_tmp`.
+- **Queue entries**: a file path in the queue is rejected with a clear message instead of being treated as a folder.
 - **Shortcuts behind dialogs**: Ctrl+Enter and the other shortcuts no longer work while a confirmation or About dialog is open (F1 still closes About).
 - **Cancelled runs**: a cancelled run no longer shows the green "Done" message.
 - **Queue counts**: the MKV and SRT counts in the queue refresh after a run finishes.

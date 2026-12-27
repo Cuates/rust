@@ -190,6 +190,11 @@ pub fn parse_ffprobe_output(stdout: &[u8]) -> Result<Vec<SubtitleStream>, AppErr
     Ok(streams)
 }
 
+/// ffprobe only reads headers, so a minute means the file or disk is stuck.
+const FFPROBE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
+/// Longest time one subtitle track extraction may take before it is stopped.
+const FFMPEG_EXTRACT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30 * 60);
+
 pub async fn run_ffprobe_subtitle_streams<R: tauri::Runtime>(
     app: &AppHandle<R>,
     file_path: &Path,
@@ -202,24 +207,31 @@ pub async fn run_ffprobe_subtitle_streams<R: tauri::Runtime>(
             message: e.to_string(),
         })?;
 
-    let output = sidecar
-        .args([
-            "-v",
-            "error",
-            "-select_streams",
-            "s",
-            "-show_entries",
-            "stream=index,codec_name:stream_tags=language,title:disposition=default,forced",
-            "-of",
-            "json",
-            &file_path.to_string_lossy(),
-        ])
-        .output()
-        .await
-        .map_err(|e| AppError::FfprobeFailed {
-            file: file_path.to_string_lossy().into_owned(),
-            message: e.to_string(),
-        })?;
+    let output = tokio::time::timeout(
+        FFPROBE_TIMEOUT,
+        sidecar
+            .args([
+                "-v",
+                "error",
+                "-select_streams",
+                "s",
+                "-show_entries",
+                "stream=index,codec_name:stream_tags=language,title:disposition=default,forced",
+                "-of",
+                "json",
+                &file_path.to_string_lossy(),
+            ])
+            .output(),
+    )
+    .await
+    .map_err(|_| AppError::FfprobeFailed {
+        file: file_path.to_string_lossy().into_owned(),
+        message: format!("timed out after {} seconds", FFPROBE_TIMEOUT.as_secs()),
+    })?
+    .map_err(|e| AppError::FfprobeFailed {
+        file: file_path.to_string_lossy().into_owned(),
+        message: e.to_string(),
+    })?;
 
     // ffprobe prints `{}` and exits non-zero for a corrupt, empty or non-MKV file. Treating that
     // as "no subtitle tracks" would hide a broken file from the failure report.
@@ -283,21 +295,49 @@ pub async fn run_ffmpeg_extract_subtitle<R: tauri::Runtime>(
     }
 
     let mut success = false;
+    let deadline = tokio::time::Instant::now() + FFMPEG_EXTRACT_TIMEOUT;
+    // Why the wait ended early, if it did: the child is stopped below before returning.
+    let mut stopped: Option<AppError> = None;
 
-    while let Some(event) = rx.recv().await {
-        if cancel_token.is_cancelled() {
-            return Err(AppError::Aborted);
-        }
-        if let CommandEvent::Terminated(payload) = event {
-            success = payload.code == Some(0);
-            break;
+    loop {
+        tokio::select! {
+            _ = cancel_token.cancelled() => {
+                stopped = Some(AppError::Aborted);
+                break;
+            }
+            _ = tokio::time::sleep_until(deadline) => {
+                stopped = Some(AppError::Process {
+                    message: format!(
+                        "ffmpeg timed out after {} minutes on {}",
+                        FFMPEG_EXTRACT_TIMEOUT.as_secs() / 60,
+                        input_mkv.display()
+                    ),
+                });
+                break;
+            }
+            event = rx.recv() => match event {
+                Some(CommandEvent::Terminated(payload)) => {
+                    success = payload.code == Some(0);
+                    break;
+                }
+                Some(_) => {}
+                None => break,
+            },
         }
     }
 
     {
         let state = app.state::<AppState>();
         let mut session = state.process.lock().await;
-        session.children.remove(&tracking_path);
+        if let Some(child) = session.children.remove(&tracking_path)
+            && stopped.is_some()
+        {
+            let _ = child.kill();
+        }
+    }
+
+    if let Some(err) = stopped {
+        return Err(err);
     }
 
     Ok(success)
