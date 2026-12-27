@@ -93,6 +93,25 @@ Requires Rust 1.95 or newer and Node.js 22.17 or newer (22, 24, or 26 series). R
 * `pnpm run check`: Type-check the frontend and backend.
 * `pnpm run audit`: Check dependencies for known vulnerabilities (needs `cargo install cargo-audit`).
 
+## Releases
+
+Pushing a `file-finder-v<version>` tag (the `/tag` command) builds the installers and publishes a public GitHub release. Nothing is published unless all three builds succeed.
+
+| Platform | Installers |
+| :- | :- |
+| Linux | `.deb`, `.rpm`, `.AppImage` |
+| macOS (Apple Silicon only) | `.dmg` |
+| Windows | `.msi`, setup `.exe` |
+
+The installers are not code-signed, so Windows and macOS warn on first launch, and macOS may block the app until you allow it.
+
+If a build fails or no runner is assigned, re-run the failed jobs on GitHub. If the code needs a fix, merge it and run `/tag update`.
+
+To withdraw a bad release:
+
+- [ ] Delete the release on GitHub.
+- [ ] Run `/tag delete`.
+
 ## Update Log: 2026-12-24
 
 * Updated all dependencies, including SvelteKit 3, Vite 8, and Tauri 2.13. TypeScript stays on 6.0 and sass-embedded on 1.x until `typescript-eslint` and Vite support newer versions.

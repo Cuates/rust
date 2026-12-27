@@ -12,7 +12,7 @@ Inherits all global laws, code standards, and execution protocols from `../CLAUD
 ## CI/CD & Releases
 
 - CI: `../.github/workflows/file-finder-ci.yml`, with setup in `../.github/actions/file-finder-setup/`.
-- No release workflow or release tag pattern yet.
+- Release: `../.github/workflows/file-finder-release.yml`, run by pushing a `file-finder-v<version>` tag. It publishes a public GitHub release.
 
 ## App-Specific Constraints
 
