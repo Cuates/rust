@@ -36,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Cmd key on macOS**: shortcuts can now use the Meta (Cmd) key, the Settings capture field records it, and on macOS Cmd also triggers the default Ctrl shortcuts. Not tested on a Mac.
 - **Large display scaling**: the header buttons now wrap below the title instead of running off the right edge at 200% zoom.
 - **Dialog names**: the confirmation dialog now has an accessible name and description for screen readers.
 - **Event listeners**: listeners that finish registering after the window or page has closed are removed immediately instead of staying active.

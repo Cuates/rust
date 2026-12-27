@@ -81,6 +81,7 @@
     // Build the string
     let parts = [];
     if (e.ctrlKey) parts.push('Ctrl');
+    if (e.metaKey) parts.push('Meta');
     if (e.shiftKey) parts.push('Shift');
     if (e.altKey) parts.push('Alt');
 
@@ -93,7 +94,14 @@
     const newPattern = parts.join('+');
 
     // Check for Escape to cancel
-    if (e.key === 'Escape' && !e.ctrlKey && !e.shiftKey && !e.altKey && id !== 'stopConversion') {
+    if (
+      e.key === 'Escape' &&
+      !e.ctrlKey &&
+      !e.metaKey &&
+      !e.shiftKey &&
+      !e.altKey &&
+      id !== 'stopConversion'
+    ) {
       editingShortcut = null;
       return;
     }

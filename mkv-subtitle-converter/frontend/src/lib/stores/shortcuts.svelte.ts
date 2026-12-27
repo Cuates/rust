@@ -19,20 +19,32 @@ function parseShortcutPattern(pattern: string) {
   const parts = pattern.toLowerCase().split('+');
   return {
     ctrl: parts.includes('ctrl'),
+    meta: parts.includes('meta') || parts.includes('cmd'),
     shift: parts.includes('shift'),
     alt: parts.includes('alt'),
     key: parts[parts.length - 1]
   };
 }
 
-export function matchesShortcut(event: KeyboardEvent, pattern: string): boolean {
+/** True on macOS, where Cmd is the usual shortcut modifier. */
+function isMacPlatform(): boolean {
+  return typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.test(navigator.platform ?? '');
+}
+
+export function matchesShortcut(
+  event: KeyboardEvent,
+  pattern: string,
+  mac: boolean = isMacPlatform()
+): boolean {
   const parsed = parseShortcutPattern(pattern);
   const keyMatch =
     event.key.toLowerCase() === parsed.key || event.code.toLowerCase() === parsed.key;
-  const ctrlMatch = parsed.ctrl === event.ctrlKey;
+  // On macOS a "Ctrl" pattern is also triggered by Cmd, so the defaults feel native there.
+  const ctrlMatch = parsed.ctrl ? event.ctrlKey || (mac && event.metaKey) : !event.ctrlKey;
+  const metaMatch = parsed.meta ? event.metaKey : mac && parsed.ctrl ? true : !event.metaKey;
   const shiftMatch = parsed.shift === event.shiftKey;
   const altMatch = parsed.alt === event.altKey;
-  return keyMatch && ctrlMatch && shiftMatch && altMatch;
+  return keyMatch && ctrlMatch && metaMatch && shiftMatch && altMatch;
 }
 
 export function registerShortcut(shortcut: Shortcut): () => void {
@@ -73,7 +85,13 @@ export function isConflict(newPattern: string, ignoreId?: string): boolean {
   for (const shortcut of registry) {
     if (shortcut.id === ignoreId) continue;
     const e = parseShortcutPattern(shortcut.pattern);
-    if (e.key === n.key && e.ctrl === n.ctrl && e.shift === n.shift && e.alt === n.alt) {
+    if (
+      e.key === n.key &&
+      e.ctrl === n.ctrl &&
+      e.meta === n.meta &&
+      e.shift === n.shift &&
+      e.alt === n.alt
+    ) {
       return true;
     }
   }
