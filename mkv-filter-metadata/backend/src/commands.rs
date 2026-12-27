@@ -403,6 +403,8 @@ pub struct PipelineSummary {
     pub original_size_bytes: u64,
     pub output_size_bytes: u64,
     pub skipped_files: usize,
+    pub successful_files: usize,
+    pub failed_files: usize,
 }
 
 struct ProcessResult {
@@ -422,6 +424,54 @@ struct ProcessFileContext {
     current_index: usize,
     total_files: usize,
     cancel_token: tokio_util::sync::CancellationToken,
+}
+
+/// Picks the summary header for a finished run from its outcome counts.
+fn summary_header_for(successful: usize, failed: usize, skipped: usize) -> &'static str {
+    if failed == 0 {
+        crate::constants::SUMMARY_HEADER_SUCCESS
+    } else if successful == 0 && skipped == 0 {
+        crate::constants::SUMMARY_HEADER_FAILED
+    } else {
+        crate::constants::SUMMARY_HEADER_PARTIAL
+    }
+}
+
+/// Builds the result for a file whose processing returned an error: logs the
+/// cause, tells the UI the file finished unsuccessfully and records it as failed.
+fn failed_process_result<R: tauri::Runtime>(
+    app: &AppHandle<R>,
+    file_name: &str,
+    root_dir: &str,
+    error: &AppError,
+) -> ProcessResult {
+    append_log(
+        app,
+        format!(
+            "{} {}: {}",
+            crate::constants::LOG_MSG_ERROR_PREFIX,
+            file_name,
+            error
+        ),
+    );
+    let _ = app.emit(
+        crate::constants::EVENT_PROCESS_PROGRESS,
+        serde_json::json!({
+            "file_completed": file_name,
+            "root_directory": root_dir,
+            "success": false
+        }),
+    );
+    ProcessResult {
+        success: false,
+        skipped: false,
+        failed_path: Some(file_name.to_string()),
+        original_size: 0,
+        output_size: 0,
+        ffmpeg_fallback_failures: 0,
+        reencode_subtitle_retry_attempts: 0,
+        reencode_subtitle_retry_successes: 0,
+    }
 }
 
 async fn process_one_file<R: tauri::Runtime>(
@@ -691,7 +741,6 @@ async fn process_one_file<R: tauri::Runtime>(
             }
 
             if !file_success {
-                res.ffmpeg_fallback_failures += 1;
                 file_success = run_mkvmerge_fallback(
                     &app,
                     &state,
@@ -701,6 +750,9 @@ async fn process_one_file<R: tauri::Runtime>(
                     &file_name,
                 )
                 .await?;
+                if file_success {
+                    res.ffmpeg_fallback_failures += 1;
+                }
             }
         }
         Ok(file_success)
@@ -743,7 +795,7 @@ async fn process_one_file<R: tauri::Runtime>(
             Err(e) => {
                 append_log(
                     &app,
-                    format!("{}: {}", crate::constants::LOG_MSG_OUTPUT_VERIFY_FAILED, e),
+                    format!("{} {}", crate::constants::LOG_MSG_ERROR_PREFIX, e),
                 );
                 file_success = false;
             }
@@ -1005,6 +1057,8 @@ pub async fn process_video_pipeline<R: tauri::Runtime>(
             original_size_bytes: 0,
             output_size_bytes: 0,
             skipped_files: 0,
+            successful_files: 0,
+            failed_files: 0,
         });
     }
 
@@ -1072,6 +1126,18 @@ pub async fn process_video_pipeline<R: tauri::Runtime>(
         let payload_clone = payload.clone();
         let cancel_token_clone = cancel_token.clone();
 
+        let failure_root_dir = payload
+            .input_directories
+            .iter()
+            .find(|d| file_path.starts_with(*d))
+            .cloned()
+            .unwrap_or_default();
+        let failure_file_name = file_path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("Unknown")
+            .to_string();
+
         set.spawn(async move {
             let state = app_clone.state::<AppState>();
             let result = process_one_file(
@@ -1088,7 +1154,16 @@ pub async fn process_video_pipeline<R: tauri::Runtime>(
             )
             .await;
             drop(permit);
-            result
+            match result {
+                Err(AppError::Aborted) => Err(AppError::Aborted),
+                Err(e) => Ok(failed_process_result(
+                    &app_clone,
+                    &failure_file_name,
+                    &failure_root_dir,
+                    &e,
+                )),
+                ok => ok,
+            }
         });
 
         tokio::select! {
@@ -1150,7 +1225,7 @@ pub async fn process_video_pipeline<R: tauri::Runtime>(
         append_log(
             &app,
             format!(
-                "📊 Session Metrics -> Primary FFmpeg Stream Copy Failures resolved via fallback: {}",
+                "📊 Session Metrics -> Primary FFmpeg Stream Copy Failures resolved via mkvmerge fallback: {}",
                 ffmpeg_fallback_failures
             ),
         );
@@ -1170,8 +1245,11 @@ pub async fn process_video_pipeline<R: tauri::Runtime>(
         );
     }
 
+    let summary_header = summary_header_for(successful_files, failed_files, skipped_files);
+
     let summary_message = format!(
-        "✅ Success!\n{} Succeeded\n{} Failed\n{} Skipped\nFfmpeg Fallback Subtitle Failures: {}\nRe-encode Retry Successes: {}",
+        "{}\n{} Succeeded\n{} Failed\n{} Skipped\nFfmpeg Failures Resolved via mkvmerge: {}\nRe-encode Retry Successes: {}",
+        summary_header,
         successful_files,
         failed_files,
         skipped_files,
@@ -1197,6 +1275,8 @@ pub async fn process_video_pipeline<R: tauri::Runtime>(
         original_size_bytes: total_original_bytes,
         output_size_bytes: total_output_bytes,
         skipped_files,
+        successful_files,
+        failed_files,
     })
 }
 
@@ -1582,6 +1662,18 @@ fn format_bytes(bytes: u64) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn summary_header_reflects_outcome() {
+        use crate::constants::{
+            SUMMARY_HEADER_FAILED, SUMMARY_HEADER_PARTIAL, SUMMARY_HEADER_SUCCESS,
+        };
+        assert_eq!(summary_header_for(3, 0, 1), SUMMARY_HEADER_SUCCESS);
+        assert_eq!(summary_header_for(0, 0, 0), SUMMARY_HEADER_SUCCESS);
+        assert_eq!(summary_header_for(2, 1, 0), SUMMARY_HEADER_PARTIAL);
+        assert_eq!(summary_header_for(0, 1, 2), SUMMARY_HEADER_PARTIAL);
+        assert_eq!(summary_header_for(0, 3, 0), SUMMARY_HEADER_FAILED);
+    }
+
     use super::*;
 
     #[test]
