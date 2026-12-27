@@ -6,15 +6,15 @@ describe('logClassifier', () => {
     it('identifies errors', () => {
       expect(getLogClass('[ERROR] failed')).toBe('log-error');
       expect(getLogClass('error processing')).toBe('log-error');
-      expect(getLogClass('❌ failed')).toBe('log-error');
+      expect(getLogClass('[ERROR] failed')).toBe('log-error');
     });
 
     it('identifies warnings', () => {
-      expect(getLogClass('⚠️ retrying')).toBe('log-warning');
+      expect(getLogClass('[WARNING] retrying')).toBe('log-warning');
     });
 
     it('identifies success', () => {
-      expect(getLogClass('✅ Done')).toBe('log-success');
+      expect(getLogClass('[SUCCESS] Done')).toBe('log-success');
       expect(getLogClass('Successfully finished')).toBe('log-success');
     });
 

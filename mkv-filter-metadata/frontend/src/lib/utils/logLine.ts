@@ -1,18 +1,15 @@
 /** Icon key a log marker is shown as; the UI maps each key to a Lucide icon. */
 export type LogIconKey = 'warn' | 'success' | 'error' | 'skip' | 'info' | 'abort' | 'metrics';
 
-/** Emoji/symbol markers the backend and UI put in log lines. Longer forms come before their bare symbol. */
+/** Text labels the backend and UI put in log lines; each is drawn as an icon on screen. */
 const MARKERS: ReadonlyArray<readonly [string, LogIconKey]> = [
-  ['⚠\uFE0F', 'warn'],
-  ['⚠', 'warn'],
-  ['✅', 'success'],
-  ['❌', 'error'],
-  ['⏭\uFE0F', 'skip'],
-  ['⏭', 'skip'],
-  ['ℹ\uFE0F', 'info'],
-  ['ℹ', 'info'],
-  ['🛑', 'abort'],
-  ['📊', 'metrics']
+  ['[WARNING]', 'warn'],
+  ['[SUCCESS]', 'success'],
+  ['[ERROR]', 'error'],
+  ['[SKIPPED]', 'skip'],
+  ['[INFO]', 'info'],
+  ['[STOPPED]', 'abort'],
+  ['[METRICS]', 'metrics']
 ];
 
 export interface ParsedLogLine {
@@ -22,9 +19,8 @@ export interface ParsedLogLine {
 }
 
 /**
- * Splits a log line around its first marker so the UI can draw an icon in its place.
- * The raw line is never modified. Saved and copied logs are plain text: the backend writes
- * these markers as labels such as `[SUCCESS]` (see `plain_log_line` in `backend/src/process.rs`).
+ * Splits a log line around its first label so the UI can draw an icon in its place.
+ * The raw line is never modified, so saved and copied logs keep the plain-text labels.
  */
 export function parseLogLine(line: string): ParsedLogLine {
   let best: { index: number; marker: string; icon: LogIconKey } | null = null;

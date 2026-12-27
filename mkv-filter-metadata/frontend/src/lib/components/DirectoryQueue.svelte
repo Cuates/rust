@@ -52,7 +52,7 @@
       }
     } catch (err) {
       addToast('Failed to access directory browser.', 'error');
-      emitLog(`❌ Directory browser access failure: ${err}`);
+      emitLog(`[ERROR] Directory browser access failure: ${err}`);
     }
   }
 
