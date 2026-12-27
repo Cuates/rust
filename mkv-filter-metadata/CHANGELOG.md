@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A file is now skipped as already processed only when it was processed with the same settings (subtitle languages, mode, encoder, preset, CRF and output extension) and its recorded output still exists. Changing the settings or deleting an output makes the file run again. The history database gets one more nullable column (`options_key`), added automatically; older history entries keep their previous behavior until the file is processed again.
 - A damaged `history.db` is now kept as `history.db.corrupt` and replaced with a fresh history, and a warning toast explains what happened (before, history silently stopped working). Recursive scans list files by their relative path, so same-named files in different folders are counted and skipped correctly.
 - Changing the video encoder now moves the encoder preset to one the new encoder accepts (a blank preset list and a failed run after switching to NVENC are fixed) and limits re-encode concurrency to 2 for CPU encoders.
 - Closing the window during a run now waits (up to 10 seconds) for the stopped run to delete its temporary output, so no partial file is left in `.processing_tmp`. Stopping a run no longer leaves an empty `.processing_tmp` folder behind.

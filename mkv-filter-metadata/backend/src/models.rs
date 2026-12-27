@@ -77,6 +77,54 @@ pub struct VideoPipelinePayload {
     pub storage_type: StorageType,
 }
 
+/// The settings that change what a processed file looks like. The processing history
+/// records them so a file is only skipped when it was processed with the same settings.
+#[derive(Debug, Serialize, Deserialize, Clone, specta::Type)]
+pub struct HistoryOptions {
+    pub subtitle_tracks: String,
+    pub output_extension: String,
+    pub conversion_mode: ConversionMode,
+    pub video_codec: VideoCodec,
+    pub preset: Preset,
+    pub crf: String,
+}
+
+impl HistoryOptions {
+    /// Stable text form stored in the history database. Re-encode settings only count in
+    /// re-encode mode; subtitle languages are order-insensitive.
+    pub fn key(&self) -> String {
+        let mut languages = crate::process::parse_comma_list(&self.subtitle_tracks);
+        languages.sort();
+        languages.dedup();
+        let subtitles = languages.join(",");
+        let extension = self.output_extension.trim_start_matches('.').to_lowercase();
+        match self.conversion_mode {
+            ConversionMode::Remux => format!("remux|{}|{}", subtitles, extension),
+            ConversionMode::Reencode => format!(
+                "reencode|{}|{}|{}|{}|{}",
+                subtitles,
+                extension,
+                self.video_codec,
+                self.preset,
+                self.crf.trim()
+            ),
+        }
+    }
+}
+
+impl From<&VideoPipelinePayload> for HistoryOptions {
+    fn from(payload: &VideoPipelinePayload) -> Self {
+        Self {
+            subtitle_tracks: payload.subtitle_tracks.clone(),
+            output_extension: payload.output_extension.clone(),
+            conversion_mode: payload.conversion_mode.clone(),
+            video_codec: payload.video_codec.clone(),
+            preset: payload.preset.clone(),
+            crf: payload.crf.clone(),
+        }
+    }
+}
+
 #[derive(Serialize, Clone, specta::Type)]
 pub struct EncoderCapabilities {
     pub nvenc: bool,

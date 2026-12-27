@@ -94,7 +94,29 @@ pub fn init_db_at_path(app_dir: &std::path::Path) -> std::result::Result<Connect
             .map_err(|e| AppError::Process(format!("Failed to set user_version: {}", e)))?;
     }
 
+    if version < 3 {
+        add_options_key_column(&conn)?;
+        conn.execute_batch("PRAGMA user_version = 3;")
+            .map_err(|e| AppError::Process(format!("Failed to set user_version: {}", e)))?;
+    }
+
     Ok(conn)
+}
+
+/// Adds the nullable `options_key` column if it is not there yet. Safe to run repeatedly.
+/// Rows saved before the column existed have no key and are treated as matching.
+pub fn add_options_key_column(conn: &Connection) -> std::result::Result<(), AppError> {
+    let has_column = conn
+        .prepare("SELECT options_key FROM processed_files LIMIT 0")
+        .is_ok();
+    if !has_column {
+        conn.execute(
+            "ALTER TABLE processed_files ADD COLUMN options_key TEXT",
+            [],
+        )
+        .map_err(|e| AppError::Process(format!("Failed to add options_key column: {}", e)))?;
+    }
+    Ok(())
 }
 
 /// Adds the nullable `output_path` column if it is not there yet. Safe to run repeatedly.
@@ -132,15 +154,19 @@ pub fn find_source_for_output(
     }
 }
 
+/// A file counts as processed when its size and modified time are unchanged, it was
+/// processed with the same settings (`options_key`) and its recorded output still exists.
+/// Rows without a recorded key or output path (older history) are accepted as before.
 pub fn is_file_processed(
     db: &Connection,
     path: &str,
     size: u64,
     modified: u64,
+    options_key: &str,
 ) -> std::result::Result<bool, AppError> {
     let mut stmt = db
         .prepare(
-            "SELECT original_size, modified_timestamp FROM processed_files WHERE file_path = ?1",
+            "SELECT original_size, modified_timestamp, options_key, output_path FROM processed_files WHERE file_path = ?1",
         )
         .map_err(|e| AppError::Process(format!("DB prep error: {}", e)))?;
 
@@ -154,10 +180,16 @@ pub fn is_file_processed(
     {
         let saved_size: u64 = row.get(0).unwrap_or(0);
         let saved_modified: u64 = row.get(1).unwrap_or(0);
+        let saved_key: Option<String> = row.get(2).unwrap_or(None);
+        let saved_output: Option<String> = row.get(3).unwrap_or(None);
 
-        if saved_size == size && saved_modified == modified {
-            return Ok(true);
-        }
+        let same_file = saved_size == size && saved_modified == modified;
+        let same_options = saved_key.as_deref().is_none_or(|key| key == options_key);
+        let output_present = saved_output
+            .as_deref()
+            .is_none_or(|out| std::path::Path::new(out).exists());
+
+        return Ok(same_file && same_options && output_present);
     }
 
     Ok(false)
@@ -169,10 +201,11 @@ pub fn mark_file_processed(
     size: u64,
     modified: u64,
     output_path: Option<&str>,
+    options_key: &str,
 ) -> std::result::Result<(), AppError> {
     db.execute(
-        "INSERT OR REPLACE INTO processed_files (file_path, original_size, modified_timestamp, output_path) VALUES (?1, ?2, ?3, ?4)",
-        rusqlite::params![path, size, modified, output_path],
+        "INSERT OR REPLACE INTO processed_files (file_path, original_size, modified_timestamp, output_path, options_key) VALUES (?1, ?2, ?3, ?4, ?5)",
+        rusqlite::params![path, size, modified, output_path, options_key],
     ).map_err(|e| AppError::Process(format!("DB insert error: {}", e)))?;
     Ok(())
 }
@@ -192,6 +225,7 @@ pub fn get_history_count(db: &Connection) -> std::result::Result<i64, AppError> 
 
 #[cfg(test)]
 mod tests {
+    const KEY: &str = "remux|eng|mkv";
     use super::*;
 
     fn setup_in_memory_db() -> Connection {
@@ -206,6 +240,7 @@ mod tests {
         )
         .unwrap();
         add_output_path_column(&conn).unwrap();
+        add_options_key_column(&conn).unwrap();
         conn
     }
 
@@ -217,19 +252,51 @@ mod tests {
         let modified = 123456789;
 
         // Verify not processed initially
-        let processed = is_file_processed(&db, path, size, modified).unwrap();
+        let processed = is_file_processed(&db, path, size, modified, KEY).unwrap();
         assert!(!processed);
 
         // Mark as processed
-        mark_file_processed(&db, path, size, modified, None).unwrap();
+        mark_file_processed(&db, path, size, modified, None, KEY).unwrap();
 
         // Verify processed
-        let processed = is_file_processed(&db, path, size, modified).unwrap();
+        let processed = is_file_processed(&db, path, size, modified, KEY).unwrap();
         assert!(processed);
 
         // Verify different size or modified time returns false
-        assert!(!is_file_processed(&db, path, size + 1, modified).unwrap());
-        assert!(!is_file_processed(&db, path, size, modified + 1).unwrap());
+        assert!(!is_file_processed(&db, path, size + 1, modified, KEY).unwrap());
+        assert!(!is_file_processed(&db, path, size, modified + 1, KEY).unwrap());
+    }
+
+    #[test]
+    fn changed_options_or_missing_output_are_not_skipped() {
+        let db = setup_in_memory_db();
+        let dir = tempfile::tempdir().unwrap();
+        let output = dir.path().join("a.mkv");
+        std::fs::write(&output, b"x").unwrap();
+        let out = output.to_string_lossy().into_owned();
+
+        mark_file_processed(&db, "/in/a.mkv", 1, 2, Some(&out), KEY).unwrap();
+        assert!(is_file_processed(&db, "/in/a.mkv", 1, 2, KEY).unwrap());
+
+        // Different subtitle languages (or any other option) mean the file must be redone.
+        assert!(!is_file_processed(&db, "/in/a.mkv", 1, 2, "remux|fre|mkv").unwrap());
+
+        // A deleted output means the file must be redone.
+        std::fs::remove_file(&output).unwrap();
+        assert!(!is_file_processed(&db, "/in/a.mkv", 1, 2, KEY).unwrap());
+    }
+
+    #[test]
+    fn rows_without_a_key_still_match() {
+        let db = setup_in_memory_db();
+        db.execute(
+            "INSERT INTO processed_files (file_path, original_size, modified_timestamp) VALUES ('/old.mkv', 5, 6)",
+            [],
+        )
+        .unwrap();
+        assert!(
+            is_file_processed(&db, "/old.mkv", 5, 6, "reencode|eng|mkv|libx265|faster|23").unwrap()
+        );
     }
 
     #[test]
@@ -239,13 +306,13 @@ mod tests {
         let size = 1024;
         let modified = 123456789;
 
-        mark_file_processed(&db, path, size, modified, None).unwrap();
-        assert!(is_file_processed(&db, path, size, modified).unwrap());
+        mark_file_processed(&db, path, size, modified, None, KEY).unwrap();
+        assert!(is_file_processed(&db, path, size, modified, KEY).unwrap());
 
         clear_history(&db).unwrap();
 
         // Verify history is cleared
-        assert!(!is_file_processed(&db, path, size, modified).unwrap());
+        assert!(!is_file_processed(&db, path, size, modified, KEY).unwrap());
     }
 
     #[test]
@@ -254,10 +321,10 @@ mod tests {
 
         assert_eq!(get_history_count(&db).unwrap(), 0);
 
-        mark_file_processed(&db, "/test/video1.mkv", 1024, 123456789, None).unwrap();
+        mark_file_processed(&db, "/test/video1.mkv", 1024, 123456789, None, KEY).unwrap();
         assert_eq!(get_history_count(&db).unwrap(), 1);
 
-        mark_file_processed(&db, "/test/video2.mkv", 2048, 123456789, None).unwrap();
+        mark_file_processed(&db, "/test/video2.mkv", 2048, 123456789, None, KEY).unwrap();
         assert_eq!(get_history_count(&db).unwrap(), 2);
 
         clear_history(&db).unwrap();
@@ -274,7 +341,7 @@ mod tests {
         assert!(opened.notice.is_some());
         assert!(dir.path().join("history.db.corrupt").exists());
         assert_eq!(get_history_count(&opened.connection).unwrap(), 0);
-        mark_file_processed(&opened.connection, "/a.mkv", 1, 2, None).unwrap();
+        mark_file_processed(&opened.connection, "/a.mkv", 1, 2, None, "remux|eng|mkv").unwrap();
         assert_eq!(get_history_count(&opened.connection).unwrap(), 1);
     }
 
@@ -300,7 +367,7 @@ mod tests {
         let version: u32 = conn
             .query_row("PRAGMA user_version", [], |row| row.get(0))
             .unwrap_or(0);
-        assert_eq!(version, 2);
+        assert_eq!(version, 3);
 
         // Clean up
         let _ = std::fs::remove_dir_all(temp_dir);
@@ -309,7 +376,15 @@ mod tests {
     #[test]
     fn test_output_path_lookup() {
         let db = setup_in_memory_db();
-        mark_file_processed(&db, "/in/a.mp4", 1, 1, Some("/in/processed_files/a.mkv")).unwrap();
+        mark_file_processed(
+            &db,
+            "/in/a.mp4",
+            1,
+            1,
+            Some("/in/processed_files/a.mkv"),
+            KEY,
+        )
+        .unwrap();
         assert_eq!(
             find_source_for_output(&db, "/in/processed_files/a.mkv").unwrap(),
             Some("/in/a.mp4".to_string())
@@ -328,8 +403,10 @@ mod tests {
         conn.execute("INSERT INTO processed_files VALUES ('/old.mkv', 5, 6)", [])
             .unwrap();
         add_output_path_column(&conn).unwrap();
+        add_options_key_column(&conn).unwrap();
         add_output_path_column(&conn).unwrap();
-        assert!(is_file_processed(&conn, "/old.mkv", 5, 6).unwrap());
+        add_options_key_column(&conn).unwrap();
+        assert!(is_file_processed(&conn, "/old.mkv", 5, 6, KEY).unwrap());
         assert_eq!(find_source_for_output(&conn, "/x.mkv").unwrap(), None);
     }
 }
