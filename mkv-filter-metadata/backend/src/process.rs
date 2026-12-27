@@ -124,15 +124,17 @@ impl VideoCodec {
         matches!(self, VideoCodec::Libx264 | VideoCodec::Libx265)
     }
 
-    /// Executes the `get_hwaccel_api` operation.
-    pub fn get_hwaccel_api(&self) -> &'static str {
+    /// Returns the hardware decode API to request, or `None` for software encoders.
+    ///
+    /// Software encoders do not need hardware decode. Passing `-hwaccel auto` for them
+    /// crashed the bundled ffmpeg on machines where the auto-selected driver fails.
+    pub fn get_hwaccel_api(&self) -> Option<&'static str> {
         match self {
-            VideoCodec::HevcNvenc | VideoCodec::H264Nvenc | VideoCodec::Av1Nvenc => "cuda",
-            VideoCodec::HevcAmf | VideoCodec::H264Amf | VideoCodec::Av1Amf => "d3d11va",
-            VideoCodec::HevcQsv | VideoCodec::H264Qsv | VideoCodec::Av1Qsv => "qsv",
-            VideoCodec::HevcVideotoolbox | VideoCodec::H264Videotoolbox => "videotoolbox",
-            // Software encoders don't strictly need hardware decode, but auto is a safe fallback
-            VideoCodec::Libx264 | VideoCodec::Libx265 => "auto",
+            VideoCodec::HevcNvenc | VideoCodec::H264Nvenc | VideoCodec::Av1Nvenc => Some("cuda"),
+            VideoCodec::HevcAmf | VideoCodec::H264Amf | VideoCodec::Av1Amf => Some("d3d11va"),
+            VideoCodec::HevcQsv | VideoCodec::H264Qsv | VideoCodec::Av1Qsv => Some("qsv"),
+            VideoCodec::HevcVideotoolbox | VideoCodec::H264Videotoolbox => Some("videotoolbox"),
+            VideoCodec::Libx264 | VideoCodec::Libx265 => None,
         }
     }
 
@@ -291,11 +293,9 @@ pub fn build_ffmpeg_args(config: &FfmpegJobConfig) -> Vec<String> {
     // Dynamically inject the exact hardware acceleration framework needed for decoding
     if let ConversionMode::Reencode = config.mode
         && let Some(reencode) = &config.reencode
+        && let Some(hwaccel) = reencode.video_codec.get_hwaccel_api()
     {
-        args.extend([
-            "-hwaccel".to_string(),
-            reencode.video_codec.get_hwaccel_api().to_string(),
-        ]);
+        args.extend(["-hwaccel".to_string(), hwaccel.to_string()]);
     }
 
     // Prevent FFmpeg from buffering massive amounts of RAM on corrupted inputs (e.g. Invalid NAL unit size)
@@ -447,6 +447,38 @@ pub async fn get_matching_subtitle_maps<R: tauri::Runtime>(
     }
 
     Ok(maps)
+}
+
+/// Log prefix for lines that explain a sidecar failure.
+const FAILURE_LOG_PREFIX: &str = "  | [ERROR]";
+
+/// Number of trailing stderr lines shown when a sidecar fails.
+const FAILURE_STDERR_TAIL_LINES: usize = 5;
+
+/// Builds the log lines that explain why a sidecar process failed: how it ended and
+/// the last lines it wrote to stderr.
+pub fn describe_sidecar_failure(
+    tool: &str,
+    code: Option<i32>,
+    signal: Option<i32>,
+    stderr: &[String],
+) -> Vec<String> {
+    let ended = match (code, signal) {
+        (Some(code), _) => format!("exit code {}", code),
+        (None, Some(signal)) => format!("signal {}", signal),
+        (None, None) => "an unknown status".to_string(),
+    };
+    let mut lines = vec![format!(
+        "{} {} ended with {}",
+        FAILURE_LOG_PREFIX, tool, ended
+    )];
+    let start = stderr.len().saturating_sub(FAILURE_STDERR_TAIL_LINES);
+    lines.extend(
+        stderr[start..]
+            .iter()
+            .map(|line| format!("{}   {}", FAILURE_LOG_PREFIX, line)),
+    );
+    lines
 }
 
 /// Determines whether a log line from FFmpeg or mkvmerge should be classified as [ERROR].
@@ -766,6 +798,16 @@ pub async fn run_sidecar_command<R: tauri::Runtime>(
                 let code = payload.code.unwrap_or(1);
                 if code == 0 || (is_mkvmerge && code == 1) {
                     file_success = true;
+                } else {
+                    let tool_label = if is_mkvmerge { "mkvmerge" } else { "ffmpeg" };
+                    for line in describe_sidecar_failure(
+                        tool_label,
+                        payload.code,
+                        payload.signal,
+                        &collected_stderr,
+                    ) {
+                        append_log(app, line);
+                    }
                 }
             }
             tauri_plugin_shell::process::CommandEvent::Error(err) => {
@@ -875,6 +917,18 @@ mod tests {
     #[test]
     fn test_error_line_detection() {
         assert!(is_error_line("Error opening file"));
+
+        let lines = describe_sidecar_failure(
+            "ffmpeg",
+            None,
+            Some(11),
+            &(1..=8).map(|n| format!("line {}", n)).collect::<Vec<_>>(),
+        );
+        assert_eq!(lines[0], "  | [ERROR] ffmpeg ended with signal 11");
+        assert_eq!(lines.len(), 1 + FAILURE_STDERR_TAIL_LINES);
+        assert_eq!(lines.last().unwrap(), "  | [ERROR]   line 8");
+        let coded = describe_sidecar_failure("mkvmerge", Some(2), None, &[]);
+        assert_eq!(coded, vec!["  | [ERROR] mkvmerge ended with exit code 2"]);
         assert!(!is_error_line("frame= 123 fps=30"));
     }
 
@@ -907,6 +961,26 @@ mod tests {
         let args2 = build_ffmpeg_args(&reencode_config);
         assert!(args2.contains(&"-c:v".to_string()));
         assert!(args2.contains(&"libx265".to_string()));
+        assert!(
+            !args2.contains(&"-hwaccel".to_string()),
+            "software encoders must not request hardware decode"
+        );
+
+        let nvenc_config = FfmpegJobConfig {
+            input: Path::new("in.mkv"),
+            output: Path::new("out.mkv"),
+            subtitle_maps: &[],
+            mode: ConversionMode::Reencode,
+            subtitle_codec: SubtitleCodec::Ass,
+            reencode: Some(ReencodeConfig {
+                video_codec: &crate::models::VideoCodec::HevcNvenc,
+                preset: &crate::models::Preset::P4,
+                crf: "23",
+            }),
+        };
+        let nvenc_args = build_ffmpeg_args(&nvenc_config);
+        let hw_index = nvenc_args.iter().position(|a| a == "-hwaccel").unwrap();
+        assert_eq!(nvenc_args[hw_index + 1], "cuda");
         assert!(args2.contains(&"-preset".to_string()));
         assert!(args2.contains(&"fast".to_string()));
         assert!(args2.contains(&"-crf".to_string()));
@@ -922,14 +996,15 @@ mod tests {
         assert!(!VideoCodec::HevcNvenc.is_software());
 
         // get_hwaccel_api
-        assert_eq!(VideoCodec::HevcNvenc.get_hwaccel_api(), "cuda");
-        assert_eq!(VideoCodec::H264Amf.get_hwaccel_api(), "d3d11va");
-        assert_eq!(VideoCodec::Av1Qsv.get_hwaccel_api(), "qsv");
+        assert_eq!(VideoCodec::HevcNvenc.get_hwaccel_api(), Some("cuda"));
+        assert_eq!(VideoCodec::H264Amf.get_hwaccel_api(), Some("d3d11va"));
+        assert_eq!(VideoCodec::Av1Qsv.get_hwaccel_api(), Some("qsv"));
         assert_eq!(
             VideoCodec::HevcVideotoolbox.get_hwaccel_api(),
-            "videotoolbox"
+            Some("videotoolbox")
         );
-        assert_eq!(VideoCodec::Libx265.get_hwaccel_api(), "auto");
+        assert_eq!(VideoCodec::Libx265.get_hwaccel_api(), None);
+        assert_eq!(VideoCodec::Libx264.get_hwaccel_api(), None);
 
         // get_hardware_args
         let nvenc_args = VideoCodec::HevcNvenc.get_hardware_args(&Preset::P4, "23");

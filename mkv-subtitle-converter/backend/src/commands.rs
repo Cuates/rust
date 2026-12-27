@@ -338,6 +338,9 @@ pub async fn process_mkv_directory<R: tauri::Runtime>(
     let mut any_success_dir = String::new();
     let mut any_failure_dir = String::new();
     let mut folder_statuses: IndexMap<String, &str> = IndexMap::new();
+    // Reports are held back and written only when the run was not cancelled, so a cancelled
+    // run never replaces or removes the reports of an earlier run.
+    let mut pending_reports: Vec<(PathBuf, String)> = Vec::new();
 
     // Handle folders with 0 files immediately
     for path_str in &paths {
@@ -395,12 +398,10 @@ pub async fn process_mkv_directory<R: tauri::Runtime>(
                     );
                     report.insert("files", json!(conv_list));
 
-                    tokio::fs::write(
+                    pending_reports.push((
                         root_path.join("converted_files.json"),
                         serde_json::to_string_pretty(&report).unwrap_or_default(),
-                    )
-                    .await
-                    .ok();
+                    ));
                     if any_success_dir.is_empty() {
                         any_success_dir = folder_path.clone();
                     }
@@ -417,12 +418,10 @@ pub async fn process_mkv_directory<R: tauri::Runtime>(
                     );
                     report.insert("failed_files", json!(fail_list));
 
-                    tokio::fs::write(
+                    pending_reports.push((
                         root_path.join("failed_files.json"),
                         serde_json::to_string_pretty(&report).unwrap_or_default(),
-                    )
-                    .await
-                    .ok();
+                    ));
                     if any_failure_dir.is_empty() {
                         any_failure_dir = folder_path.clone();
                     }
@@ -460,6 +459,12 @@ pub async fn process_mkv_directory<R: tauri::Runtime>(
     let cancelled = cancel_token.is_cancelled();
     let delta = start_instant.elapsed();
 
+    if !cancelled {
+        for (path, text) in pending_reports {
+            tokio::fs::write(path, text).await.ok();
+        }
+    }
+
     // --- Post-processing ---
     {
         let mut session = state.process.lock().await;
@@ -468,11 +473,6 @@ pub async fn process_mkv_directory<R: tauri::Runtime>(
                 if path.exists() {
                     let _ = std::fs::remove_file(&path);
                 }
-            }
-            for path_str in &session.active_paths.clone() {
-                let dir = Path::new(path_str);
-                let _ = std::fs::remove_file(dir.join("converted_files.json"));
-                let _ = std::fs::remove_file(dir.join("failed_files.json"));
             }
         }
         // Temporary folders are removed after every run, but only when they are empty.
@@ -565,56 +565,6 @@ pub async fn abort_mkv_directory_processing(
 
     for (_, child) in session.children.drain() {
         let _ = child.kill();
-    }
-
-    Ok(())
-}
-
-// =============================================================================
-// FILE REVEAL COMMAND
-// =============================================================================
-
-#[tauri::command]
-pub fn show_item_in_folder(path: String) -> Result<(), AppError> {
-    let path_buf = std::path::PathBuf::from(&path);
-    if !path_buf.exists() {
-        return Err(AppError::Process {
-            message: format!("The target path does not exist: {}", path),
-        });
-    }
-
-    #[cfg(target_os = "windows")]
-    {
-        use std::os::windows::process::CommandExt;
-        let win_path = path_buf.to_string_lossy().replace('/', "\\");
-        std::process::Command::new("explorer.exe")
-            .raw_arg(format!("/select,\"{}\"", win_path))
-            .spawn()
-            .map_err(|e| AppError::Process {
-                message: format!("Windows Explorer failed: {}", e),
-            })?;
-    }
-
-    #[cfg(target_os = "macos")]
-    {
-        std::process::Command::new("open")
-            .args(["-R", &path_buf.to_string_lossy()])
-            .spawn()
-            .map_err(|e| AppError::Process {
-                message: e.to_string(),
-            })?;
-    }
-
-    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
-    {
-        if let Some(parent) = path_buf.parent() {
-            std::process::Command::new("xdg-open")
-                .arg(parent.to_string_lossy().as_ref())
-                .spawn()
-                .map_err(|e| AppError::Process {
-                    message: e.to_string(),
-                })?;
-        }
     }
 
     Ok(())
@@ -863,11 +813,6 @@ pub async fn save_log_file<R: tauri::Runtime>(
     Ok(())
 }
 
-#[tauri::command]
-pub fn log_message<R: tauri::Runtime>(app: AppHandle<R>, message: String) {
-    append_log(&app, &message);
-}
-
 // =============================================================================
 // PROCESSING HISTORY
 // =============================================================================
@@ -906,20 +851,6 @@ pub async fn clear_processing_history<R: tauri::Runtime>(
     .map_err(|e| AppError::Process {
         message: format!("Task join error: {}", e),
     })?
-}
-
-// =============================================================================
-// OPEN FOLDER
-// =============================================================================
-
-#[tauri::command]
-pub fn open_folder<R: tauri::Runtime>(app: AppHandle<R>, path: String) -> Result<(), AppError> {
-    use tauri_plugin_opener::OpenerExt;
-    app.opener()
-        .open_path(&path, None::<&str>)
-        .map_err(|e| AppError::Process {
-            message: e.to_string(),
-        })
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -1225,7 +1156,7 @@ mod tests {
         initialize_session_log(handle.clone()).unwrap();
 
         // log a message
-        log_message(handle.clone(), "test log message".to_string());
+        append_log(handle, "test log message");
 
         // check log exists
         let exists = check_session_log(handle.clone()).await.unwrap();

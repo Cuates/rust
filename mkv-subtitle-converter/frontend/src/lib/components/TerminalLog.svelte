@@ -18,10 +18,12 @@
 
   interface Props {
     logs: string[];
+    /** Number of lines trimmed before logs[0]; keeps each row's key stable. */
+    logsDropped?: number;
     maxHeight?: string;
   }
 
-  let { logs, maxHeight = '300px' }: Props = $props();
+  let { logs, logsDropped = 0, maxHeight = '300px' }: Props = $props();
 
   const ffmpegShort = $derived(shortToolVersion(appState.ffmpegVersion));
   const ffprobeShort = $derived(shortToolVersion(appState.ffprobeVersion));
@@ -184,7 +186,7 @@
     {#if logs.length === 0}
       <span class="log-placeholder">Output will appear here once processing starts…</span>
     {:else}
-      {#each logs as line, i (i)}
+      {#each logs as line, i (logsDropped + i)}
         <div class="log-line {getLogClass(line)}"><LogLineView {line} /></div>
       {/each}
     {/if}

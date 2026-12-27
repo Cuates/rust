@@ -63,6 +63,8 @@ export const UI_STRINGS = {
   PIPELINE_COMPLETED: 'Pipeline completed processing files.',
   PIPELINE_EXECUTION_FAILED: 'Pipeline execution failed:',
   PIPELINE_EXECUTION_COMPLETE: 'Pipeline execution complete!',
+  PIPELINE_COMPLETED_WITH_FAILURES: 'Pipeline finished with failed files:',
+  PIPELINE_ALL_FAILED: 'Pipeline finished but every file failed.',
   SESSION_FINISHED_AT: 'Session finished at:',
   TOTAL_CONVERSION_TIME: 'Total Conversion Time:',
   HALT_INSTRUCTION_ISSUED: 'Halt instruction issued. Awaiting resource release.',
