@@ -3,7 +3,7 @@
     size?: number;
   }
 
-  let { size = 36 }: Props = $props();
+  let { size = 48 }: Props = $props();
 </script>
 
 <svg
