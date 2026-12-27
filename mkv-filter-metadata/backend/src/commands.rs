@@ -354,6 +354,28 @@ fn validate_preset_codec_compat(
     }
 }
 
+/// Smallest and largest number of files processed at the same time.
+const MIN_CONCURRENCY: usize = 1;
+const MAX_CONCURRENCY: usize = 4;
+/// Longest output extension accepted, without the leading dot.
+const MAX_OUTPUT_EXTENSION_LEN: usize = 8;
+
+/// Accepts a short alphanumeric extension with an optional leading dot. Anything else
+/// (separators, drive or stream markers such as `:`, spaces) is rejected.
+fn validate_output_extension(extension: &str) -> Result<(), AppError> {
+    let name = extension.strip_prefix('.').unwrap_or(extension);
+    if name.is_empty() {
+        return Err(AppError::Process("Output extension is required".into()));
+    }
+    if name.len() > MAX_OUTPUT_EXTENSION_LEN || !name.chars().all(|c| c.is_ascii_alphanumeric()) {
+        return Err(AppError::Process(format!(
+            "Invalid output extension: use 1 to {} letters or digits",
+            MAX_OUTPUT_EXTENSION_LEN
+        )));
+    }
+    Ok(())
+}
+
 fn validate_payload(payload: &VideoPipelinePayload) -> Result<(), AppError> {
     validate_character_list(&payload.file_extensions, "file extension", false)?;
     validate_character_list(&payload.subtitle_tracks, "subtitle track", true)?;
@@ -385,14 +407,19 @@ fn validate_payload(payload: &VideoPipelinePayload) -> Result<(), AppError> {
         ));
     }
 
-    if payload.output_extension.is_empty() {
-        return Err(AppError::Process("Output extension is required".into()));
+    let active_concurrency = if payload.conversion_mode == ConversionMode::Reencode {
+        payload.reencode_concurrency
+    } else {
+        payload.remux_concurrency
+    };
+    if !(MIN_CONCURRENCY..=MAX_CONCURRENCY).contains(&active_concurrency) {
+        return Err(AppError::Process(format!(
+            "Concurrency must be between {} and {}",
+            MIN_CONCURRENCY, MAX_CONCURRENCY
+        )));
     }
-    if payload.output_extension.contains('/') || payload.output_extension.contains('\\') {
-        return Err(AppError::Process(
-            "Invalid output extension: Path separators not allowed".into(),
-        ));
-    }
+
+    validate_output_extension(&payload.output_extension)?;
 
     Ok(())
 }
@@ -1749,6 +1776,53 @@ mod tests {
         payload.storage_type = StorageType::Ssd;
         payload.conversion_mode = ConversionMode::Remux;
         payload.remux_concurrency = 4;
+        assert!(validate_payload(&payload).is_ok());
+    }
+
+    #[test]
+    fn output_extension_is_restricted() {
+        for ok in ["mkv", ".mp4", "MKV", "webm", "a1b2c3d4"] {
+            assert!(validate_output_extension(ok).is_ok(), "{ok}");
+        }
+        for bad in [
+            "",
+            ".",
+            "mkv:x",
+            "a/b",
+            "a\\b",
+            "m kv",
+            "toolongext",
+            "mk.v",
+            "mkv\u{e9}",
+        ] {
+            assert!(validate_output_extension(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn concurrency_must_be_in_range() {
+        use crate::models::{Preset, StorageType, VideoCodec};
+        let mut payload = VideoPipelinePayload {
+            input_directories: vec!["/dummy".into()],
+            file_extensions: "mkv".into(),
+            recursive: false,
+            subtitle_tracks: "eng".into(),
+            output_extension: "mkv".into(),
+            conversion_mode: ConversionMode::Remux,
+            video_codec: VideoCodec::Libx264,
+            preset: Preset::Default,
+            crf: "23".into(),
+            reencode_concurrency: 0,
+            remux_concurrency: 0,
+            storage_type: StorageType::Ssd,
+        };
+        // Remux validates remux_concurrency only; the unused reencode value is ignored.
+        assert!(validate_payload(&payload).is_err());
+        payload.remux_concurrency = 1;
+        assert!(validate_payload(&payload).is_ok());
+        payload.remux_concurrency = MAX_CONCURRENCY + 1;
+        assert!(validate_payload(&payload).is_err());
+        payload.remux_concurrency = MAX_CONCURRENCY;
         assert!(validate_payload(&payload).is_ok());
     }
 
