@@ -31,6 +31,7 @@
     type ThemePreference
   } from '../lib/theme';
 
+  const SCANNING_ANNOUNCEMENT = 'Scanning and writing the export.';
   const OPEN_FOLDER_ERROR = 'The saved file or its folder no longer exists.';
 
   let rootPath = $state('');
@@ -344,8 +345,11 @@
         {/if}
       </div>
 
+      <!-- Announced once when scanning starts. The counters change often, so they are not read out. -->
+      <span class="sr-only" role="status">{isSearching ? SCANNING_ANNOUNCEMENT : ''}</span>
+
       {#if isSearching}
-        <div class="monitor-bar" role="status" aria-live="polite">
+        <div class="monitor-bar">
           <div class="progress-track">
             <div class="indeterminate-thumb"></div>
           </div>
