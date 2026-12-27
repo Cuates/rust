@@ -470,6 +470,8 @@ struct ProcessFileContext {
     current_index: usize,
     total_files: usize,
     cancel_token: tokio_util::sync::CancellationToken,
+    /// Held while waiting out the launch stagger, so sidecar launches are spaced apart.
+    launch_gate: std::sync::Arc<tokio::sync::Mutex<()>>,
 }
 
 /// Picks the summary header for a finished run from its outcome counts.
@@ -532,6 +534,7 @@ async fn process_one_file<R: tauri::Runtime>(
         current_index,
         total_files,
         cancel_token,
+        launch_gate,
     } = context;
     let mut res = ProcessResult {
         success: false,
@@ -607,6 +610,18 @@ async fn process_one_file<R: tauri::Runtime>(
             current_index, total_files, file_name
         ),
     );
+
+    // Space out launches of real work so sidecars do not all start at once. Skipped files
+    // returned above and never wait here.
+    {
+        let _gate = launch_gate.lock().await;
+        tokio::select! {
+            _ = tokio::time::sleep(std::time::Duration::from_millis(
+                crate::constants::LAUNCH_STAGGER_MS,
+            )) => {}
+            _ = cancel_token.cancelled() => return Err(AppError::Aborted),
+        }
+    }
 
     let current_progress = ((current_index as f32 / total_files as f32) * 100.0) as u32;
     let _ = app.emit(
@@ -1135,6 +1150,7 @@ pub async fn process_video_pipeline<R: tauri::Runtime>(
 
     let sem = std::sync::Arc::new(tokio::sync::Semaphore::new(concurrency_limit));
     let mut set = tokio::task::JoinSet::new();
+    let launch_gate = std::sync::Arc::new(tokio::sync::Mutex::new(()));
 
     let resource_thresholds = ResourceThresholds::default();
 
@@ -1180,6 +1196,7 @@ pub async fn process_video_pipeline<R: tauri::Runtime>(
         let app_clone = app.clone();
         let payload_clone = payload.clone();
         let cancel_token_clone = cancel_token.clone();
+        let launch_gate_clone = launch_gate.clone();
 
         let failure_root_dir = payload
             .input_directories
@@ -1205,6 +1222,7 @@ pub async fn process_video_pipeline<R: tauri::Runtime>(
                     current_index: index + 1,
                     total_files,
                     cancel_token: cancel_token_clone,
+                    launch_gate: launch_gate_clone,
                 },
             )
             .await;
@@ -1221,11 +1239,8 @@ pub async fn process_video_pipeline<R: tauri::Runtime>(
             }
         });
 
-        tokio::select! {
-            _ = tokio::time::sleep(std::time::Duration::from_millis(1500)) => {}
-            _ = cancel_token.cancelled() => {
-                break;
-            }
+        if cancel_token.is_cancelled() {
+            break;
         }
     }
 
