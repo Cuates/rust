@@ -1,49 +1,25 @@
 <script lang="ts">
   import { config, appState } from '../stores/config.svelte';
   import { pipeline } from '../stores/pipeline.svelte';
+  import type { VideoCodec } from '../types';
+  import {
+    compatiblePreset,
+    isSoftwareCodec,
+    MAX_SOFTWARE_REENCODE_CONCURRENCY
+  } from '../utils/presets';
 
   let { onclearhistory }: { onclearhistory?: () => void } = $props();
 
-  /*
-  $effect(() => {
-    const codec = config.video_codec;
-    untrack(() => {
-      // Clamp concurrency for software codecs
-      if (codec === 'libx264' || codec === 'libx265') {
-        if (config.reencode_concurrency > 2) config.reencode_concurrency = 2;
-      }
-
-      // Reactively update the preset if the current preset is incompatible with the new video_codec
-      if (codec.includes('nvenc') && !config.preset.match(/^p[1-7]$/)) {
-        config.preset = 'p4';
-      } else if (
-        codec.includes('amf') &&
-        !['speed', 'balanced', 'quality'].includes(config.preset)
-      ) {
-        config.preset = 'balanced';
-      } else if (codec.includes('videotoolbox') && config.preset !== 'default') {
-        config.preset = 'default';
-      } else if (
-        !codec.includes('nvenc') &&
-        !codec.includes('amf') &&
-        !codec.includes('videotoolbox') &&
-        ![
-          'ultrafast',
-          'superfast',
-          'veryfast',
-          'faster',
-          'fast',
-          'medium',
-          'slow',
-          'slower',
-          'veryslow'
-        ].includes(config.preset)
-      ) {
-        config.preset = 'faster';
-      }
-    });
-  });
-  */
+  /**
+   * Keep dependent settings valid when the encoder changes: the preset must belong to the
+   * new encoder and CPU encoders allow at most two parallel re-encodes.
+   */
+  function applyCodecDefaults(codec: VideoCodec) {
+    config.preset = compatiblePreset(codec, config.preset);
+    if (isSoftwareCodec(codec) && config.reencode_concurrency > MAX_SOFTWARE_REENCODE_CONCURRENCY) {
+      config.reencode_concurrency = MAX_SOFTWARE_REENCODE_CONCURRENCY;
+    }
+  }
 
   const conversionModes = [
     { value: 'remux' as const, label: 'Remux', desc: 'Fast container swap, no re-encode' },
@@ -114,7 +90,12 @@
     <div class="grid-layout-2" style="container-type: inline-size;">
       <div class="row">
         <label for="v-codec">Video Encoder</label>
-        <select id="v-codec" bind:value={config.video_codec} disabled={pipeline.processingActive}>
+        <select
+          id="v-codec"
+          bind:value={config.video_codec}
+          onchange={(event) => applyCodecDefaults(event.currentTarget.value as VideoCodec)}
+          disabled={pipeline.processingActive}
+        >
           <option value="libx265">libx265 (CPU)</option>
           <option value="libx264">libx264 (CPU)</option>
           {#if appState /* v8 ignore next 25 */.hardwareEncoders.nvenc}

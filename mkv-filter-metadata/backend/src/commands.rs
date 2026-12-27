@@ -5,7 +5,9 @@ use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_shell::ShellExt;
 
 use crate::error::AppError;
-use crate::models::{AppState, ConversionMode, DirectoryStats, FileStat, VideoPipelinePayload};
+use crate::models::{
+    AppState, ConversionMode, DirectoryStats, FileStat, HistoryOptions, VideoPipelinePayload,
+};
 use crate::process::{
     FfmpegJobConfig, ReencodeConfig, SubtitleCodec, append_log, build_ffmpeg_args,
     flush_log_writer, get_matching_subtitle_maps, parse_comma_list, run_sidecar_command,
@@ -36,14 +38,21 @@ async fn check_file_processed<R: tauri::Runtime>(
     path_str: String,
     original_size: u64,
     modified_timestamp: u64,
+    options_key: String,
 ) -> bool {
     let app_clone = app.clone();
     tokio::task::spawn_blocking(move || {
         let state = app_clone.state::<AppState>();
         let db_guard = state.db.blocking_lock();
         if let Some(db) = db_guard.as_ref() {
-            crate::history::is_file_processed(db, &path_str, original_size, modified_timestamp)
-                .unwrap_or(false)
+            crate::history::is_file_processed(
+                db,
+                &path_str,
+                original_size,
+                modified_timestamp,
+                &options_key,
+            )
+            .unwrap_or(false)
         } else {
             false
         }
@@ -58,6 +67,7 @@ async fn mark_file_processed_async<R: tauri::Runtime>(
     original_size: u64,
     modified_timestamp: u64,
     output_path: String,
+    options_key: String,
 ) {
     let app_clone = app.clone();
     let _ = tokio::task::spawn_blocking(move || {
@@ -70,6 +80,7 @@ async fn mark_file_processed_async<R: tauri::Runtime>(
                 original_size,
                 modified_timestamp,
                 Some(&output_path),
+                &options_key,
             );
         }
     })
@@ -220,7 +231,12 @@ pub(crate) fn scan_directory(
                 size_bytes = meta.len();
                 total_size_bytes += size_bytes;
             }
-            let name = entry.file_name().to_string_lossy().into_owned();
+            // Relative path, so files in sub-folders can be told apart and found again.
+            let name = p
+                .strip_prefix(path)
+                .unwrap_or(p)
+                .to_string_lossy()
+                .into_owned();
             files.push(FileStat { name, size_bytes });
         }
     }
@@ -241,8 +257,10 @@ pub async fn get_directory_stats(
     dir_path: String,
     file_extensions: String,
     recursive: bool,
+    options: HistoryOptions,
     state: tauri::State<'_, AppState>,
 ) -> Result<DirectoryStats, AppError> {
+    let options_key = options.key();
     let dir_path_cloned = dir_path.clone();
     let mut stats = tokio::task::spawn_blocking(move || {
         let path = Path::new(&dir_path_cloned);
@@ -273,6 +291,7 @@ pub async fn get_directory_stats(
                         &path_str,
                         f.size_bytes,
                         modified_timestamp,
+                        &options_key,
                     ) {
                         skipped_count += 1;
                         skipped_bytes += f.size_bytes;
@@ -354,6 +373,28 @@ fn validate_preset_codec_compat(
     }
 }
 
+/// Smallest and largest number of files processed at the same time.
+const MIN_CONCURRENCY: usize = 1;
+const MAX_CONCURRENCY: usize = 4;
+/// Longest output extension accepted, without the leading dot.
+const MAX_OUTPUT_EXTENSION_LEN: usize = 8;
+
+/// Accepts a short alphanumeric extension with an optional leading dot. Anything else
+/// (separators, drive or stream markers such as `:`, spaces) is rejected.
+fn validate_output_extension(extension: &str) -> Result<(), AppError> {
+    let name = extension.strip_prefix('.').unwrap_or(extension);
+    if name.is_empty() {
+        return Err(AppError::Process("Output extension is required".into()));
+    }
+    if name.len() > MAX_OUTPUT_EXTENSION_LEN || !name.chars().all(|c| c.is_ascii_alphanumeric()) {
+        return Err(AppError::Process(format!(
+            "Invalid output extension: use 1 to {} letters or digits",
+            MAX_OUTPUT_EXTENSION_LEN
+        )));
+    }
+    Ok(())
+}
+
 fn validate_payload(payload: &VideoPipelinePayload) -> Result<(), AppError> {
     validate_character_list(&payload.file_extensions, "file extension", false)?;
     validate_character_list(&payload.subtitle_tracks, "subtitle track", true)?;
@@ -385,14 +426,19 @@ fn validate_payload(payload: &VideoPipelinePayload) -> Result<(), AppError> {
         ));
     }
 
-    if payload.output_extension.is_empty() {
-        return Err(AppError::Process("Output extension is required".into()));
+    let active_concurrency = if payload.conversion_mode == ConversionMode::Reencode {
+        payload.reencode_concurrency
+    } else {
+        payload.remux_concurrency
+    };
+    if !(MIN_CONCURRENCY..=MAX_CONCURRENCY).contains(&active_concurrency) {
+        return Err(AppError::Process(format!(
+            "Concurrency must be between {} and {}",
+            MIN_CONCURRENCY, MAX_CONCURRENCY
+        )));
     }
-    if payload.output_extension.contains('/') || payload.output_extension.contains('\\') {
-        return Err(AppError::Process(
-            "Invalid output extension: Path separators not allowed".into(),
-        ));
-    }
+
+    validate_output_extension(&payload.output_extension)?;
 
     Ok(())
 }
@@ -403,6 +449,8 @@ pub struct PipelineSummary {
     pub original_size_bytes: u64,
     pub output_size_bytes: u64,
     pub skipped_files: usize,
+    pub successful_files: usize,
+    pub failed_files: usize,
 }
 
 struct ProcessResult {
@@ -424,6 +472,54 @@ struct ProcessFileContext {
     cancel_token: tokio_util::sync::CancellationToken,
     /// Held while waiting out the launch stagger, so sidecar launches are spaced apart.
     launch_gate: std::sync::Arc<tokio::sync::Mutex<()>>,
+}
+
+/// Picks the summary header for a finished run from its outcome counts.
+fn summary_header_for(successful: usize, failed: usize, skipped: usize) -> &'static str {
+    if failed == 0 {
+        crate::constants::SUMMARY_HEADER_SUCCESS
+    } else if successful == 0 && skipped == 0 {
+        crate::constants::SUMMARY_HEADER_FAILED
+    } else {
+        crate::constants::SUMMARY_HEADER_PARTIAL
+    }
+}
+
+/// Builds the result for a file whose processing returned an error: logs the
+/// cause, tells the UI the file finished unsuccessfully and records it as failed.
+fn failed_process_result<R: tauri::Runtime>(
+    app: &AppHandle<R>,
+    file_name: &str,
+    root_dir: &str,
+    error: &AppError,
+) -> ProcessResult {
+    append_log(
+        app,
+        format!(
+            "{} {}: {}",
+            crate::constants::LOG_MSG_ERROR_PREFIX,
+            file_name,
+            error
+        ),
+    );
+    let _ = app.emit(
+        crate::constants::EVENT_PROCESS_PROGRESS,
+        serde_json::json!({
+            "file_completed": file_name,
+            "root_directory": root_dir,
+            "success": false
+        }),
+    );
+    ProcessResult {
+        success: false,
+        skipped: false,
+        failed_path: Some(file_name.to_string()),
+        original_size: 0,
+        output_size: 0,
+        ffmpeg_fallback_failures: 0,
+        reencode_subtitle_retry_attempts: 0,
+        reencode_subtitle_retry_successes: 0,
+    }
 }
 
 async fn process_one_file<R: tauri::Runtime>(
@@ -485,9 +581,17 @@ async fn process_one_file<R: tauri::Runtime>(
     };
     res.original_size = original_size;
 
+    let options_key = HistoryOptions::from(&payload).key();
+
     {
-        let is_processed =
-            check_file_processed(&app, path_str.clone(), original_size, modified_timestamp).await;
+        let is_processed = check_file_processed(
+            &app,
+            path_str.clone(),
+            original_size,
+            modified_timestamp,
+            options_key.clone(),
+        )
+        .await;
 
         if is_processed {
             append_log(
@@ -706,7 +810,6 @@ async fn process_one_file<R: tauri::Runtime>(
             }
 
             if !file_success {
-                res.ffmpeg_fallback_failures += 1;
                 file_success = run_mkvmerge_fallback(
                     &app,
                     &state,
@@ -716,6 +819,9 @@ async fn process_one_file<R: tauri::Runtime>(
                     &file_name,
                 )
                 .await?;
+                if file_success {
+                    res.ffmpeg_fallback_failures += 1;
+                }
             }
         }
         Ok(file_success)
@@ -752,13 +858,14 @@ async fn process_one_file<R: tauri::Runtime>(
                     original_size,
                     modified_timestamp,
                     output_file_path.to_string_lossy().into_owned(),
+                    options_key.clone(),
                 )
                 .await;
             }
             Err(e) => {
                 append_log(
                     &app,
-                    format!("{}: {}", crate::constants::LOG_MSG_OUTPUT_VERIFY_FAILED, e),
+                    format!("{} {}", crate::constants::LOG_MSG_ERROR_PREFIX, e),
                 );
                 file_success = false;
             }
@@ -1020,6 +1127,8 @@ pub async fn process_video_pipeline<R: tauri::Runtime>(
             original_size_bytes: 0,
             output_size_bytes: 0,
             skipped_files: 0,
+            successful_files: 0,
+            failed_files: 0,
         });
     }
 
@@ -1089,6 +1198,18 @@ pub async fn process_video_pipeline<R: tauri::Runtime>(
         let cancel_token_clone = cancel_token.clone();
         let launch_gate_clone = launch_gate.clone();
 
+        let failure_root_dir = payload
+            .input_directories
+            .iter()
+            .find(|d| file_path.starts_with(*d))
+            .cloned()
+            .unwrap_or_default();
+        let failure_file_name = file_path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("Unknown")
+            .to_string();
+
         set.spawn(async move {
             let state = app_clone.state::<AppState>();
             let result = process_one_file(
@@ -1106,7 +1227,16 @@ pub async fn process_video_pipeline<R: tauri::Runtime>(
             )
             .await;
             drop(permit);
-            result
+            match result {
+                Err(AppError::Aborted) => Err(AppError::Aborted),
+                Err(e) => Ok(failed_process_result(
+                    &app_clone,
+                    &failure_file_name,
+                    &failure_root_dir,
+                    &e,
+                )),
+                ok => ok,
+            }
         });
 
         if cancel_token.is_cancelled() {
@@ -1165,7 +1295,7 @@ pub async fn process_video_pipeline<R: tauri::Runtime>(
         append_log(
             &app,
             format!(
-                "📊 Session Metrics -> Primary FFmpeg Stream Copy Failures resolved via fallback: {}",
+                "📊 Session Metrics -> Primary FFmpeg Stream Copy Failures resolved via mkvmerge fallback: {}",
                 ffmpeg_fallback_failures
             ),
         );
@@ -1185,8 +1315,11 @@ pub async fn process_video_pipeline<R: tauri::Runtime>(
         );
     }
 
+    let summary_header = summary_header_for(successful_files, failed_files, skipped_files);
+
     let summary_message = format!(
-        "✅ Success!\n{} Succeeded\n{} Failed\n{} Skipped\nFfmpeg Fallback Subtitle Failures: {}\nRe-encode Retry Successes: {}",
+        "{}\n{} Succeeded\n{} Failed\n{} Skipped\nFfmpeg Failures Resolved via mkvmerge: {}\nRe-encode Retry Successes: {}",
+        summary_header,
         successful_files,
         failed_files,
         skipped_files,
@@ -1212,6 +1345,8 @@ pub async fn process_video_pipeline<R: tauri::Runtime>(
         original_size_bytes: total_original_bytes,
         output_size_bytes: total_output_bytes,
         skipped_files,
+        successful_files,
+        failed_files,
     })
 }
 
@@ -1375,7 +1510,9 @@ pub async fn abort_video_pipeline<R: tauri::Runtime>(
         dirs
     };
 
-    remove_empty_tmp_dirs(&state).await;
+    // The running pipeline removes its own empty .processing_tmp folders once its children
+    // have stopped and their temporary files are gone. Removing them here would race that
+    // cleanup, take the folder list away from it and leave an empty folder behind.
 
     for dir in dirs_to_check {
         if dir.exists()
@@ -1565,6 +1702,17 @@ pub async fn clear_processing_history(state: tauri::State<'_, AppState>) -> Resu
     Ok(())
 }
 
+/// Returns the pending message about the history database (damaged and replaced, or
+/// unavailable) once, then clears it, so the page can show it after it has loaded.
+#[tauri::command]
+pub fn take_history_notice(state: tauri::State<'_, AppState>) -> Option<String> {
+    state
+        .history_notice
+        .lock()
+        .ok()
+        .and_then(|mut slot| slot.take())
+}
+
 /// Executes the `get_history_count` operation.
 #[tauri::command]
 pub async fn get_history_count(state: tauri::State<'_, AppState>) -> Result<i64, AppError> {
@@ -1597,6 +1745,18 @@ fn format_bytes(bytes: u64) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn summary_header_reflects_outcome() {
+        use crate::constants::{
+            SUMMARY_HEADER_FAILED, SUMMARY_HEADER_PARTIAL, SUMMARY_HEADER_SUCCESS,
+        };
+        assert_eq!(summary_header_for(3, 0, 1), SUMMARY_HEADER_SUCCESS);
+        assert_eq!(summary_header_for(0, 0, 0), SUMMARY_HEADER_SUCCESS);
+        assert_eq!(summary_header_for(2, 1, 0), SUMMARY_HEADER_PARTIAL);
+        assert_eq!(summary_header_for(0, 1, 2), SUMMARY_HEADER_PARTIAL);
+        assert_eq!(summary_header_for(0, 3, 0), SUMMARY_HEADER_FAILED);
+    }
+
     use super::*;
 
     #[test]
@@ -1672,6 +1832,86 @@ mod tests {
         payload.storage_type = StorageType::Ssd;
         payload.conversion_mode = ConversionMode::Remux;
         payload.remux_concurrency = 4;
+        assert!(validate_payload(&payload).is_ok());
+    }
+
+    #[test]
+    fn scan_directory_reports_relative_paths_for_nested_files() {
+        let root = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(root.path().join("a")).unwrap();
+        std::fs::create_dir_all(root.path().join("b")).unwrap();
+        std::fs::write(root.path().join("a").join("x.mkv"), b"1").unwrap();
+        std::fs::write(root.path().join("b").join("x.mkv"), b"22").unwrap();
+        std::fs::write(root.path().join("top.mkv"), b"333").unwrap();
+
+        let stats = super::scan_directory(root.path(), &["mkv".to_string()], true);
+        let mut names: Vec<String> = stats.files.iter().map(|f| f.name.clone()).collect();
+        names.sort();
+
+        let expected = |parts: &[&str]| {
+            parts
+                .iter()
+                .collect::<std::path::PathBuf>()
+                .to_string_lossy()
+                .into_owned()
+        };
+        assert_eq!(
+            names,
+            vec![
+                expected(&["a", "x.mkv"]),
+                expected(&["b", "x.mkv"]),
+                "top.mkv".to_string()
+            ]
+        );
+        for file in &stats.files {
+            assert!(root.path().join(&file.name).is_file());
+        }
+    }
+
+    #[test]
+    fn output_extension_is_restricted() {
+        for ok in ["mkv", ".mp4", "MKV", "webm", "a1b2c3d4"] {
+            assert!(validate_output_extension(ok).is_ok(), "{ok}");
+        }
+        for bad in [
+            "",
+            ".",
+            "mkv:x",
+            "a/b",
+            "a\\b",
+            "m kv",
+            "toolongext",
+            "mk.v",
+            "mkv\u{e9}",
+        ] {
+            assert!(validate_output_extension(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn concurrency_must_be_in_range() {
+        use crate::models::{Preset, StorageType, VideoCodec};
+        let mut payload = VideoPipelinePayload {
+            input_directories: vec!["/dummy".into()],
+            file_extensions: "mkv".into(),
+            recursive: false,
+            subtitle_tracks: "eng".into(),
+            output_extension: "mkv".into(),
+            conversion_mode: ConversionMode::Remux,
+            video_codec: VideoCodec::Libx264,
+            preset: Preset::Default,
+            crf: "23".into(),
+            reencode_concurrency: 0,
+            remux_concurrency: 0,
+            storage_type: StorageType::Ssd,
+        };
+        // Remux validates remux_concurrency only; the unused reencode value is ignored.
+        assert!(validate_payload(&payload).is_err());
+        payload.remux_concurrency = 1;
+        assert!(validate_payload(&payload).is_ok());
+        payload.remux_concurrency = MAX_CONCURRENCY + 1;
+        assert!(validate_payload(&payload).is_err());
+        payload.remux_concurrency = MAX_CONCURRENCY;
         assert!(validate_payload(&payload).is_ok());
     }
 

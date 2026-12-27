@@ -15,13 +15,15 @@
         "title": "File Finder",
         "width": 900,
         "height": 900,
+        "minWidth": 480,
+        "minHeight": 480,
         "resizable": true,
         "decorations": true,
         "transparent": false
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost"
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost"
     }
   },
   "bundle": {

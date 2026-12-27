@@ -28,7 +28,10 @@ pub const RENAME_RETRY_DELAY_MS: u64 = 200;
 /// Allowed duration difference between source and output: the larger of the two limits applies.
 pub const VERIFY_DURATION_TOLERANCE_SECS: f64 = 2.0;
 pub const VERIFY_DURATION_TOLERANCE_RATIO: f64 = 0.01;
-pub const LOG_MSG_OUTPUT_VERIFY_FAILED: &str = "  | [ERROR] Output verification failed";
+pub const LOG_MSG_ERROR_PREFIX: &str = "  | [ERROR]";
+pub const SUMMARY_HEADER_SUCCESS: &str = "✅ Success!";
+pub const SUMMARY_HEADER_PARTIAL: &str = "⚠️ Completed with failures!";
+pub const SUMMARY_HEADER_FAILED: &str = "❌ All files failed!";
 pub const LOG_MSG_OUTPUT_REPLACED: &str = "  | [INFO] Replaced earlier output";
 pub const LOG_MSG_STALE_TMP_REMOVED: &str = "[INFO] Removed stale temporary file";
 

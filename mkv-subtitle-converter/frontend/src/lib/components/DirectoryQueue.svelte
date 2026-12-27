@@ -79,6 +79,14 @@
   const statsFor = (folder: string): FolderStats | undefined =>
     statsCache[statsKey(folder, config.recursive)];
 
+  // Files change while a run is in progress, so counts fetched before it are stale afterwards.
+  let wasDisabled = false;
+  $effect(() => {
+    const isDisabled = disabled;
+    if (wasDisabled && !isDisabled) statsCache = {};
+    wasDisabled = isDisabled;
+  });
+
   let activeReportFolder = $state<string | null>(null);
   let activeReportData = $state<{
     converted: ReportItem[];

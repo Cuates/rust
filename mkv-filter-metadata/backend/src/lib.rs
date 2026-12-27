@@ -97,7 +97,14 @@ pub fn run() {
             });
 
             match crate::history::init_db(&handle) {
-                Ok(conn) => {
+                Ok(opened) => {
+                    if let Some(notice) = opened.notice {
+                        tracing::warn!("{}", notice);
+                        if let Ok(mut slot) = state.history_notice.lock() {
+                            *slot = Some(notice);
+                        }
+                    }
+                    let conn = opened.connection;
                     if let Ok(mut guard) = state.db.try_lock() {
                         *guard = Some(conn);
                     } else {
@@ -107,6 +114,14 @@ pub fn run() {
                 }
                 Err(e) => {
                     tracing::error!("Failed to initialize history database: {:?}", e);
+                    // The page may not be listening yet, so also keep the message for
+                    // `take_history_notice`.
+                    if let Ok(mut slot) = state.history_notice.lock() {
+                        *slot = Some(format!(
+                            "The processing history could not be opened and is turned off: {}",
+                            e
+                        ));
+                    }
                     let _ = handle.emit(crate::constants::EVENT_DB_INIT_FAILED, e.to_string());
                 }
             }
@@ -125,7 +140,8 @@ pub fn run() {
             commands::log_message,
             commands::open_folder,
             commands::clear_processing_history,
-            commands::get_history_count
+            commands::get_history_count,
+            commands::take_history_notice
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
