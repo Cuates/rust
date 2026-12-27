@@ -23,6 +23,14 @@ describe('ConfirmationModal Component', () => {
     expect(screen.getByText('Cancel')).toBeInTheDocument();
   });
 
+  it('gives the dialog an accessible name and description', () => {
+    render(ConfirmationModal, {
+      props: { title: 'Clear it?', message: 'All gone.', onConfirm: vi.fn(), onCancel: vi.fn() }
+    });
+    const dialog = screen.getByRole('dialog', { name: 'Clear it?' });
+    expect(dialog).toHaveAccessibleDescription('All gone.');
+  });
+
   it('renders custom button labels', () => {
     const onConfirm = vi.fn();
     const onCancel = vi.fn();

@@ -36,6 +36,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Dialog names**: the confirmation dialog now has an accessible name and description for screen readers.
+- **Event listeners**: listeners that finish registering after the window or page has closed are removed immediately instead of staying active.
 - **Stuck tools**: FFprobe is stopped after 60 seconds and an FFmpeg extraction after 30 minutes, and a cancel now stops FFmpeg even when it prints nothing.
 - **Leftover temporary files**: a run now removes `.part` and `_extracted.srt` files that an earlier killed run left in `.processing_tmp`.
 - **Queue entries**: a file path in the queue is rejected with a clear message instead of being treated as a folder.

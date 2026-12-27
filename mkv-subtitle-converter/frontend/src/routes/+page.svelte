@@ -122,13 +122,14 @@
   onMount(() => {
     let unlistenDragEnter: (() => void) | undefined;
     let unlistenBatch: (() => void) | undefined;
+    let destroyed = false; // a listener that resolves after teardown is removed at once
 
     (async () => {
       try {
         const { getCurrentWebview } = await import('@tauri-apps/api/webview');
         const webview = getCurrentWebview();
 
-        unlistenDragEnter = await webview.onDragDropEvent((event) => {
+        const dragUnlisten = await webview.onDragDropEvent((event) => {
           if (event.payload.type === 'enter' || event.payload.type === 'over') {
             if (!isProcessing) isDragging = true;
           } else if (event.payload.type === 'leave') {
@@ -150,19 +151,25 @@
           }
         });
 
+        if (destroyed) dragUnlisten();
+        else unlistenDragEnter = dragUnlisten;
+
         // Large-batch warning event.
-        unlistenBatch = await listen<number>(EVENT_LARGE_BATCH_WARNING, (e) => {
+        const batchUnlisten = await listen<number>(EVENT_LARGE_BATCH_WARNING, (e) => {
           toast.warning(
             `Large batch detected: ${e.payload} files. This may take a while.`,
             0 // sticky
           );
         });
+        if (destroyed) batchUnlisten();
+        else unlistenBatch = batchUnlisten;
       } catch {
         /* not in Tauri context */
       }
     })();
 
     return () => {
+      destroyed = true;
       if (unlistenDragEnter) unlistenDragEnter();
       if (unlistenBatch) unlistenBatch();
     };
