@@ -108,6 +108,13 @@ pub async fn process_mkv_directory<R: tauri::Runtime>(
     delete_source_srt: bool,
     on_progress: Channel<IpcPayloadData>,
 ) -> Result<RunSummary, AppError> {
+    // A queue entry must be a folder. A file path would be walked as a one-item folder.
+    if let Some(bad) = paths.iter().find(|p| !Path::new(p).is_dir()) {
+        return Err(AppError::Process {
+            message: format!("Not a folder: {}", bad),
+        });
+    }
+
     // --- Reset session state ---
     let cancel_token = {
         let mut session = state.process.lock().await;
@@ -156,6 +163,25 @@ pub async fn process_mkv_directory<R: tauri::Runtime>(
             }
         ),
     );
+
+    // A run killed earlier can leave intermediate files behind; remove ours before starting.
+    {
+        let sweep_paths = paths.clone();
+        let swept = tokio::task::spawn_blocking(move || {
+            crate::work::sweep_stale_tmp(&sweep_paths, recursive)
+        })
+        .await
+        .unwrap_or(0);
+        if swept > 0 {
+            append_log(
+                &app,
+                format!(
+                    "  ℹ Removed {} leftover temporary file(s) from an earlier run",
+                    swept
+                ),
+            );
+        }
+    }
 
     // --- Discover work (C-3: Wrap in spawn_blocking) ---
     let paths_clone = paths.clone();
