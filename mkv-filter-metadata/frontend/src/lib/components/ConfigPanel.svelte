@@ -396,19 +396,29 @@
   }
 
   /* ─── Collapsible Re-encode Settings ─── */
+  /* The collapsed wrapper must take no space at all: padding on the clipped panel and
+     the card's flex gap would otherwise leave a visible blank band in Remux mode. */
   .advanced-wrapper {
     display: grid;
     grid-template-rows: 0fr;
-    transition: grid-template-rows 0.25s ease-out;
+    margin-top: -0.75rem;
+    transition:
+      grid-template-rows 0.25s ease-out,
+      margin-top 0.25s ease-out;
     overflow: hidden;
 
     &.expanded {
       grid-template-rows: 1fr;
+      margin-top: 0;
     }
   }
   .reencode-advanced-panel {
     min-height: 0;
-    padding-top: 0.5rem;
+    overflow: hidden;
+
+    > .grid-layout-2 {
+      padding-top: 0.5rem;
+    }
   }
 
   .clear-history-btn {

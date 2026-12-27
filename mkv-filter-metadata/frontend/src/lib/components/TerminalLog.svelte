@@ -198,6 +198,13 @@
     height: 350px;
     flex-shrink: 0;
     position: relative;
+
+    /* With side-by-side columns the log fills the column height instead of leaving it empty. */
+    @media (min-width: 800px) {
+      height: auto;
+      min-height: 350px;
+      flex: 1 1 auto;
+    }
   }
 
   .terminal-header-row {
