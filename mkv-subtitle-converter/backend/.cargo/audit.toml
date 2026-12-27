@@ -1,10 +1,14 @@
 # cargo-audit settings for the backend.
 #
-# These three crates are unmaintained and have no fixed version. They are pulled in only on
+# The three crates marked unmaintained below are unmaintained and have no fixed version. They are pulled in only on
 # Linux, through zbus, which `tauri-plugin-notification` and `tauri-plugin-opener` depend on, so this
 # app cannot replace them. Review again when those plugins update zbus, or by 2027-06-30.
+# RUSTSEC-2026-0724 (zbus: a message with an unknown header field can cut a program off from D-Bus)
+# is fixed only in zbus 6.9.0 and later. The plugins above still depend on zbus 5, and no patched
+# 5.x release exists. Review again when they move to zbus 6, or by 2027-06-30.
 [advisories]
 ignore = [
+  "RUSTSEC-2026-0724", # zbus 5.x has no fixed version
   "RUSTSEC-2026-0370", # zvariant is unmaintained
   "RUSTSEC-2026-0371", # zbus_names is unmaintained
   "RUSTSEC-2026-0372", # zvariant_derive is unmaintained
