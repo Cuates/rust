@@ -32,6 +32,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Shortcuts behind dialogs**: Ctrl+Enter and the other shortcuts no longer work while a confirmation or About dialog is open (F1 still closes About).
+- **Cancelled runs**: a cancelled run no longer shows the green "Done" message.
+- **Queue counts**: the MKV and SRT counts in the queue refresh after a run finishes.
+- **Large batch message**: the warning now says "files" instead of "MKV files", since SRT files are counted too.
 - **Cancel keeps your reports**: cancelling a run no longer deletes `converted_files.json` and `failed_files.json` from an earlier run. Reports are now written only when a run finishes.
 - **Broken MKV files are reported**: a corrupt, empty or non-MKV file that FFprobe cannot read is now listed as failed with the FFprobe message, instead of being counted as "No tracks".
 - **Retry after a partial failure**: a file with a failed subtitle track is no longer recorded in the history, so the next run tries it again.
