@@ -32,6 +32,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Stuck tools**: FFprobe is stopped after 60 seconds and an FFmpeg extraction after 30 minutes, and a cancel now stops FFmpeg even when it prints nothing.
+- **Leftover temporary files**: a run now removes `.part` and `_extracted.srt` files that an earlier killed run left in `.processing_tmp`.
+- **Queue entries**: a file path in the queue is rejected with a clear message instead of being treated as a folder.
 - **Shortcuts behind dialogs**: Ctrl+Enter and the other shortcuts no longer work while a confirmation or About dialog is open (F1 still closes About).
 - **Cancelled runs**: a cancelled run no longer shows the green "Done" message.
 - **Queue counts**: the MKV and SRT counts in the queue refresh after a run finishes.
