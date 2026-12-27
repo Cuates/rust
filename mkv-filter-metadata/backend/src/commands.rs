@@ -5,7 +5,9 @@ use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_shell::ShellExt;
 
 use crate::error::AppError;
-use crate::models::{AppState, ConversionMode, DirectoryStats, FileStat, VideoPipelinePayload};
+use crate::models::{
+    AppState, ConversionMode, DirectoryStats, FileStat, HistoryOptions, VideoPipelinePayload,
+};
 use crate::process::{
     FfmpegJobConfig, ReencodeConfig, SubtitleCodec, append_log, build_ffmpeg_args,
     flush_log_writer, get_matching_subtitle_maps, parse_comma_list, run_sidecar_command,
@@ -36,14 +38,21 @@ async fn check_file_processed<R: tauri::Runtime>(
     path_str: String,
     original_size: u64,
     modified_timestamp: u64,
+    options_key: String,
 ) -> bool {
     let app_clone = app.clone();
     tokio::task::spawn_blocking(move || {
         let state = app_clone.state::<AppState>();
         let db_guard = state.db.blocking_lock();
         if let Some(db) = db_guard.as_ref() {
-            crate::history::is_file_processed(db, &path_str, original_size, modified_timestamp)
-                .unwrap_or(false)
+            crate::history::is_file_processed(
+                db,
+                &path_str,
+                original_size,
+                modified_timestamp,
+                &options_key,
+            )
+            .unwrap_or(false)
         } else {
             false
         }
@@ -58,6 +67,7 @@ async fn mark_file_processed_async<R: tauri::Runtime>(
     original_size: u64,
     modified_timestamp: u64,
     output_path: String,
+    options_key: String,
 ) {
     let app_clone = app.clone();
     let _ = tokio::task::spawn_blocking(move || {
@@ -70,6 +80,7 @@ async fn mark_file_processed_async<R: tauri::Runtime>(
                 original_size,
                 modified_timestamp,
                 Some(&output_path),
+                &options_key,
             );
         }
     })
@@ -220,7 +231,12 @@ pub(crate) fn scan_directory(
                 size_bytes = meta.len();
                 total_size_bytes += size_bytes;
             }
-            let name = entry.file_name().to_string_lossy().into_owned();
+            // Relative path, so files in sub-folders can be told apart and found again.
+            let name = p
+                .strip_prefix(path)
+                .unwrap_or(p)
+                .to_string_lossy()
+                .into_owned();
             files.push(FileStat { name, size_bytes });
         }
     }
@@ -241,8 +257,10 @@ pub async fn get_directory_stats(
     dir_path: String,
     file_extensions: String,
     recursive: bool,
+    options: HistoryOptions,
     state: tauri::State<'_, AppState>,
 ) -> Result<DirectoryStats, AppError> {
+    let options_key = options.key();
     let dir_path_cloned = dir_path.clone();
     let mut stats = tokio::task::spawn_blocking(move || {
         let path = Path::new(&dir_path_cloned);
@@ -273,6 +291,7 @@ pub async fn get_directory_stats(
                         &path_str,
                         f.size_bytes,
                         modified_timestamp,
+                        &options_key,
                     ) {
                         skipped_count += 1;
                         skipped_bytes += f.size_bytes;
@@ -451,6 +470,8 @@ struct ProcessFileContext {
     current_index: usize,
     total_files: usize,
     cancel_token: tokio_util::sync::CancellationToken,
+    /// Held while waiting out the launch stagger, so sidecar launches are spaced apart.
+    launch_gate: std::sync::Arc<tokio::sync::Mutex<()>>,
 }
 
 /// Picks the summary header for a finished run from its outcome counts.
@@ -513,6 +534,7 @@ async fn process_one_file<R: tauri::Runtime>(
         current_index,
         total_files,
         cancel_token,
+        launch_gate,
     } = context;
     let mut res = ProcessResult {
         success: false,
@@ -559,9 +581,17 @@ async fn process_one_file<R: tauri::Runtime>(
     };
     res.original_size = original_size;
 
+    let options_key = HistoryOptions::from(&payload).key();
+
     {
-        let is_processed =
-            check_file_processed(&app, path_str.clone(), original_size, modified_timestamp).await;
+        let is_processed = check_file_processed(
+            &app,
+            path_str.clone(),
+            original_size,
+            modified_timestamp,
+            options_key.clone(),
+        )
+        .await;
 
         if is_processed {
             append_log(
@@ -580,6 +610,18 @@ async fn process_one_file<R: tauri::Runtime>(
             current_index, total_files, file_name
         ),
     );
+
+    // Space out launches of real work so sidecars do not all start at once. Skipped files
+    // returned above and never wait here.
+    {
+        let _gate = launch_gate.lock().await;
+        tokio::select! {
+            _ = tokio::time::sleep(std::time::Duration::from_millis(
+                crate::constants::LAUNCH_STAGGER_MS,
+            )) => {}
+            _ = cancel_token.cancelled() => return Err(AppError::Aborted),
+        }
+    }
 
     let current_progress = ((current_index as f32 / total_files as f32) * 100.0) as u32;
     let _ = app.emit(
@@ -816,6 +858,7 @@ async fn process_one_file<R: tauri::Runtime>(
                     original_size,
                     modified_timestamp,
                     output_file_path.to_string_lossy().into_owned(),
+                    options_key.clone(),
                 )
                 .await;
             }
@@ -1107,6 +1150,7 @@ pub async fn process_video_pipeline<R: tauri::Runtime>(
 
     let sem = std::sync::Arc::new(tokio::sync::Semaphore::new(concurrency_limit));
     let mut set = tokio::task::JoinSet::new();
+    let launch_gate = std::sync::Arc::new(tokio::sync::Mutex::new(()));
 
     let resource_thresholds = ResourceThresholds::default();
 
@@ -1152,6 +1196,7 @@ pub async fn process_video_pipeline<R: tauri::Runtime>(
         let app_clone = app.clone();
         let payload_clone = payload.clone();
         let cancel_token_clone = cancel_token.clone();
+        let launch_gate_clone = launch_gate.clone();
 
         let failure_root_dir = payload
             .input_directories
@@ -1177,6 +1222,7 @@ pub async fn process_video_pipeline<R: tauri::Runtime>(
                     current_index: index + 1,
                     total_files,
                     cancel_token: cancel_token_clone,
+                    launch_gate: launch_gate_clone,
                 },
             )
             .await;
@@ -1193,11 +1239,8 @@ pub async fn process_video_pipeline<R: tauri::Runtime>(
             }
         });
 
-        tokio::select! {
-            _ = tokio::time::sleep(std::time::Duration::from_millis(1500)) => {}
-            _ = cancel_token.cancelled() => {
-                break;
-            }
+        if cancel_token.is_cancelled() {
+            break;
         }
     }
 
@@ -1659,6 +1702,17 @@ pub async fn clear_processing_history(state: tauri::State<'_, AppState>) -> Resu
     Ok(())
 }
 
+/// Returns the pending message about the history database (damaged and replaced, or
+/// unavailable) once, then clears it, so the page can show it after it has loaded.
+#[tauri::command]
+pub fn take_history_notice(state: tauri::State<'_, AppState>) -> Option<String> {
+    state
+        .history_notice
+        .lock()
+        .ok()
+        .and_then(|mut slot| slot.take())
+}
+
 /// Executes the `get_history_count` operation.
 #[tauri::command]
 pub async fn get_history_count(state: tauri::State<'_, AppState>) -> Result<i64, AppError> {
@@ -1779,6 +1833,39 @@ mod tests {
         payload.conversion_mode = ConversionMode::Remux;
         payload.remux_concurrency = 4;
         assert!(validate_payload(&payload).is_ok());
+    }
+
+    #[test]
+    fn scan_directory_reports_relative_paths_for_nested_files() {
+        let root = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(root.path().join("a")).unwrap();
+        std::fs::create_dir_all(root.path().join("b")).unwrap();
+        std::fs::write(root.path().join("a").join("x.mkv"), b"1").unwrap();
+        std::fs::write(root.path().join("b").join("x.mkv"), b"22").unwrap();
+        std::fs::write(root.path().join("top.mkv"), b"333").unwrap();
+
+        let stats = super::scan_directory(root.path(), &["mkv".to_string()], true);
+        let mut names: Vec<String> = stats.files.iter().map(|f| f.name.clone()).collect();
+        names.sort();
+
+        let expected = |parts: &[&str]| {
+            parts
+                .iter()
+                .collect::<std::path::PathBuf>()
+                .to_string_lossy()
+                .into_owned()
+        };
+        assert_eq!(
+            names,
+            vec![
+                expected(&["a", "x.mkv"]),
+                expected(&["b", "x.mkv"]),
+                "top.mkv".to_string()
+            ]
+        );
+        for file in &stats.files {
+            assert!(root.path().join(&file.name).is_file());
+        }
     }
 
     #[test]

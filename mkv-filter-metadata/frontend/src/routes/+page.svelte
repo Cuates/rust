@@ -32,6 +32,7 @@
   } from '#lib/types.ts';
   import { z } from 'zod';
   import { formatDuration } from '../lib/utils/formatters';
+  import { buildHistoryOptions } from '../lib/utils/historyOptions';
   import { formatError, isAbortError, type BackendError } from '../lib/utils/formatError';
   import { waitUntil } from '../lib/utils/waitUntil';
   import {
@@ -113,7 +114,8 @@
             const rawStats = await invoke<DirectoryStats>(TAURI_COMMANDS.GET_DIRECTORY_STATS, {
               dirPath: dir,
               fileExtensions: config.file_extensions,
-              recursive: config.recursive
+              recursive: config.recursive,
+              options: buildHistoryOptions(config)
             });
             const stats = DirectoryStatsSchema.parse(rawStats);
             if (stats.exists) {
@@ -299,10 +301,24 @@
         }
       );
 
+      let historyFailureShown = false;
       const unlistenDbInit = await listen<string>(TAURI_EVENTS.DB_INIT_FAILED, (event) => {
+        historyFailureShown = true;
         addToast(`History Database failed to initialize: ${event.payload}`, 'error');
         emitLog(`❌ History DB Error: ${event.payload}`);
       });
+
+      // The backend opens the database before this page can listen, so it also keeps the
+      // message for the page to fetch once.
+      try {
+        const historyNotice = await invoke<string | null>(TAURI_COMMANDS.TAKE_HISTORY_NOTICE);
+        if (historyNotice && !historyFailureShown) {
+          addToast(historyNotice, 'warning');
+          emitLog(`⚠️ ${historyNotice}`);
+        }
+      } catch (e) {
+        console.warn('Could not read the history notice', e);
+      }
 
       const unlistenThrottle = await listen<{
         throttled: boolean;
@@ -428,7 +444,8 @@
           const rawStats = await invoke<DirectoryStats>(TAURI_COMMANDS.GET_DIRECTORY_STATS, {
             dirPath: dir,
             fileExtensions: config.file_extensions,
-            recursive: config.recursive
+            recursive: config.recursive,
+            options: buildHistoryOptions(config)
           });
           const stats = DirectoryStatsSchema.parse(rawStats);
           tempDirectoryStats[dir] = stats;

@@ -11,7 +11,8 @@ export const TAURI_COMMANDS = {
   LOG_MESSAGE: 'log_message',
   OPEN_FOLDER: 'open_folder',
   CLEAR_PROCESSING_HISTORY: 'clear_processing_history',
-  GET_HISTORY_COUNT: 'get_history_count'
+  GET_HISTORY_COUNT: 'get_history_count',
+  TAKE_HISTORY_NOTICE: 'take_history_notice'
 } as const;
 
 export const RESERVED_SHORTCUTS = {
