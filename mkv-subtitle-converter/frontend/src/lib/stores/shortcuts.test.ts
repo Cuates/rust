@@ -45,6 +45,21 @@ describe('shortcuts.svelte.ts', () => {
     offAbout();
   });
 
+  it('matches Meta patterns and, on macOS only, lets Cmd trigger Ctrl patterns', () => {
+    const cmdO = new KeyboardEvent('keydown', { key: 'o', metaKey: true });
+    const ctrlO = new KeyboardEvent('keydown', { key: 'o', ctrlKey: true });
+    // Explicit Meta pattern.
+    expect(matchesShortcut(cmdO, 'Meta+o', false)).toBe(true);
+    expect(matchesShortcut(ctrlO, 'Meta+o', false)).toBe(false);
+    // A Ctrl pattern: Cmd works only on macOS, Ctrl always works.
+    expect(matchesShortcut(cmdO, 'Ctrl+o', true)).toBe(true);
+    expect(matchesShortcut(cmdO, 'Ctrl+o', false)).toBe(false);
+    expect(matchesShortcut(ctrlO, 'Ctrl+o', true)).toBe(true);
+    // A pattern without modifiers must not fire while Cmd is held.
+    expect(matchesShortcut(cmdO, 'o', true)).toBe(false);
+    expect(isConflict('Meta+o')).toBe(false);
+  });
+
   it('registers, triggers, and unregisters shortcuts via handleKeydown', () => {
     const actionMock = vi.fn();
     const unregister = registerShortcut({
