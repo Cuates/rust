@@ -1,5 +1,4 @@
 <script lang="ts">
-  import Film from '@lucide/svelte/icons/film';
   import Package from '@lucide/svelte/icons/package';
   import Flame from '@lucide/svelte/icons/flame';
   import Hexagon from '@lucide/svelte/icons/hexagon';
@@ -89,7 +88,7 @@
 
     <div class="modal-body">
       <div class="app-info">
-        <div class="app-icon" aria-hidden="true"><Film size={40} strokeWidth={1.75} /></div>
+        <img class="app-icon" src="/app-icon.svg" alt="" width="40" height="40" />
         <div>
           <h3 class="app-name">MKV Subtitle Extractor Converter</h3>
           <p class="app-desc">
@@ -291,11 +290,10 @@
   }
 
   .app-icon {
-    display: inline-flex;
-    color: var(--accent-color);
-    font-size: 2.5rem;
+    display: block;
+    width: 40px;
+    height: 40px;
     flex-shrink: 0;
-    line-height: 1;
   }
 
   .app-name {
