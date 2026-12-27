@@ -55,7 +55,8 @@ Memory use grows with the number of matching files, because the tree is held in 
 ## Search Rules
 
 - **Extensions** match in any letter case, with or without the leading dot.
-- **Exclusions** are glob patterns matched against file and folder names, ignoring letter case. They never apply to the chosen folder itself. Note that `*temp*` also excludes names such as `templates`.
+- **File names that are not matched:** a file whose whole name is the extension (such as `.xml`) has no extension in the operating system's sense, so it is never matched. A name that ends in a dot (such as `report.xml.`) is not matched either.
+- **Exclusions** are glob patterns matched against file and folder names, ignoring letter case. They never apply to the chosen folder itself. Note that `*temp*` also excludes names such as `templates`. Case is folded by simple lowercasing, so `straße` and `STRASSE` count as different names.
 - **Unreadable paths** are skipped, and the export lists them in `skippedPaths`:
 
 ```json

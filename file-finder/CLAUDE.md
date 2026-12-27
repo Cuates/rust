@@ -19,5 +19,6 @@ Inherits all global laws, code standards, and execution protocols from `../CLAUD
 - Only the Rust save dialog may set the export path. Never accept a write path from the frontend.
 - Exports may be read by other tools. Add optional fields only; do not rename or remove existing ones.
 - Skip unreadable paths, record the reason in `skippedPaths`, and continue the scan.
-- Exclusions are case-insensitive on every OS and never apply to the chosen folder.
+- Exclusions are case-insensitive on every OS (simple lowercasing, so `ß` is not folded to `ss`) and never apply to the chosen folder.
+- A file named only `.xml`, or ending in a dot, has no extension and is never matched. This is documented behaviour in the README.
 - Keep TypeScript on 6.0 until `typescript-eslint` supports newer versions, and `sass-embedded` on 1.x until Vite does.
