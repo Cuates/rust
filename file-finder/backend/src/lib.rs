@@ -1,12 +1,12 @@
 mod search;
 
-use search::{Metadata, SearchRequest};
+use search::{Metadata, SearchError, SearchRequest, SEARCH_PROGRESS_EVENT};
 use serde::Serialize;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use tauri::async_runtime::spawn_blocking;
-use tauri::{AppHandle, Emitter, State, Theme, Window};
+use tauri::{AppHandle, Emitter, State, Window};
 use tauri_plugin_dialog::DialogExt;
 
 #[derive(Default)]
@@ -24,11 +24,21 @@ struct ActiveSearch<'a> {
     cancel: Arc<AtomicBool>,
 }
 
+impl SearchState {
+    /// Fails while a search is running, so a second save dialog cannot be opened.
+    fn ensure_idle(&self) -> Result<(), SearchError> {
+        if lock(&self.active).is_some() {
+            return Err(SearchError::Busy);
+        }
+        Ok(())
+    }
+}
+
 impl<'a> ActiveSearch<'a> {
-    fn begin(state: &'a SearchState) -> Result<Self, String> {
+    fn begin(state: &'a SearchState) -> Result<Self, SearchError> {
         let mut active = lock(&state.active);
         if active.is_some() {
-            return Err("A search is already running".into());
+            return Err(SearchError::Busy);
         }
         let cancel = Arc::new(AtomicBool::new(false));
         *active = Some(cancel.clone());
@@ -56,12 +66,6 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 #[tauri::command]
-fn set_window_theme(window: Window, dark: bool) {
-    let theme = if dark { Theme::Dark } else { Theme::Light };
-    let _ = window.set_theme(Some(theme));
-}
-
-#[tauri::command]
 fn cancel_search(state: State<'_, SearchState>) {
     if let Some(cancel) = lock(&state.active).as_ref() {
         cancel.store(true, Ordering::SeqCst);
@@ -79,7 +83,8 @@ async fn choose_save_path(
     file_types: Vec<String>,
     exclude_patterns: Vec<String>,
     default_name: String,
-) -> Result<Option<String>, String> {
+) -> Result<Option<String>, SearchError> {
+    state.ensure_idle()?;
     SearchRequest::new(root_dir, file_types, exclude_patterns)?;
 
     let dialog = app
@@ -91,8 +96,11 @@ async fn choose_save_path(
         .set_file_name(default_name);
     let chosen = spawn_blocking(move || dialog.blocking_save_file())
         .await
-        .map_err(|e| e.to_string())?
-        .map(|path| path.into_path().map_err(|e| e.to_string()))
+        .map_err(|e| SearchError::Internal(e.to_string()))?
+        .map(|path| {
+            path.into_path()
+                .map_err(|e| SearchError::Internal(e.to_string()))
+        })
         .transpose()?;
 
     let display = chosen.as_ref().map(|p| p.to_string_lossy().into_owned());
@@ -107,19 +115,23 @@ async fn search_files(
     root_dir: String,
     file_types: Vec<String>,
     exclude_patterns: Vec<String>,
-) -> Result<SearchSummary, String> {
+) -> Result<SearchSummary, SearchError> {
     let active = ActiveSearch::begin(&state)?;
     let save_path = lock(&state.save_path)
         .take()
-        .ok_or("No save destination selected")?;
+        .ok_or(SearchError::NoDestination)?;
     let request = SearchRequest::new(root_dir, file_types, exclude_patterns)?;
     let cancel = active.cancel.clone();
 
     // Walking the disk blocks, so keep it off the async runtime's threads.
     spawn_blocking(move || {
         let output = search::run(request, &cancel, |progress| {
-            let _ = window.emit("search-progress", progress);
+            let _ = window.emit(SEARCH_PROGRESS_EVENT, progress);
         })?;
+        // Stop pressed after the scan finished still has to win over writing the file.
+        if cancel.load(Ordering::SeqCst) {
+            return Err(SearchError::Cancelled);
+        }
         search::save(&save_path, &output)?;
         Ok(SearchSummary {
             skipped_count: output.skipped_paths.len(),
@@ -127,7 +139,7 @@ async fn search_files(
         })
     })
     .await
-    .map_err(|e| e.to_string())?
+    .map_err(|e| SearchError::Internal(e.to_string()))?
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -139,9 +151,28 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             choose_save_path,
             search_files,
-            cancel_search,
-            set_window_theme
+            cancel_search
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn idle_state_allows_a_save_dialog() {
+        assert!(SearchState::default().ensure_idle().is_ok());
+    }
+
+    #[test]
+    fn a_running_search_blocks_the_save_dialog_and_a_second_search() {
+        let state = SearchState::default();
+        let active = ActiveSearch::begin(&state).unwrap();
+        assert_eq!(state.ensure_idle().unwrap_err(), SearchError::Busy);
+        assert_eq!(ActiveSearch::begin(&state).err(), Some(SearchError::Busy));
+        drop(active);
+        assert!(state.ensure_idle().is_ok());
+    }
 }

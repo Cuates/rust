@@ -17,26 +17,44 @@
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import X from '@lucide/svelte/icons/x';
   import ThemeSwitch from '../lib/ThemeSwitch.svelte';
-  import { defaultExportName, isRootPathError, parseList } from '../lib/search-input';
+  import {
+    SEARCH_PROGRESS_EVENT,
+    toSearchError,
+    type SearchError,
+    type SearchProgress,
+    type SearchSummary
+  } from '../lib/ipc';
+  import { cleanRootPath, defaultExportName, parseList } from '../lib/search-input';
   import {
     THEME_STORAGE_KEY,
-    DEFAULT_THEME,
-    parseThemePreference,
+    readStoredTheme,
     resolveTheme,
     toWindowTheme,
     type ThemePreference
   } from '../lib/theme';
 
+  const SCANNING_ANNOUNCEMENT = 'Scanning and writing the export.';
+  const OPEN_FOLDER_ERROR = 'The saved file or its folder no longer exists.';
+
   let rootPath = $state('');
   let fileTypes = $state('.xml');
   let excludes = $state('*temp*, *backup*');
-  let themePref = $state<ThemePreference>(DEFAULT_THEME);
+  // The app has no server rendering, so the saved choice is available on the first render.
+  let themePref = $state<ThemePreference>(readStoredTheme(localStorage));
   let systemPrefersDark = $state(true);
-  let result = $state<Record<string, unknown> | null>(null);
+  let result = $state<SearchSummary | null>(null);
   let savedTo = $state('');
   let isSearching = $state(false);
   let isCancelled = $state(false);
-  let validationError = $state('');
+  let searchError = $state<SearchError | null>(null);
+  let openFolderError = $state('');
+
+  let rootDir = $derived(cleanRootPath(rootPath));
+  let extensionsMissing = $derived(parseList(fileTypes).length === 0);
+  // Problems with the root folder show under that field; everything else shows in the results card.
+  let rootError = $derived(searchError?.kind === 'invalidRoot' ? searchError.message : '');
+  let otherError = $derived(searchError && searchError.kind !== 'invalidRoot' ? searchError : null);
+  let canSearch = $derived(rootDir !== '' && !extensionsMissing);
 
   let liveFilesFound = $state(0);
   let liveDirsScanned = $state(0);
@@ -46,7 +64,8 @@
       result = null;
       savedTo = '';
       isCancelled = false;
-      validationError = '';
+      searchError = null;
+      openFolderError = '';
       liveFilesFound = 0;
       liveDirsScanned = 0;
     }
@@ -96,12 +115,6 @@
   });
 
   onMount(() => {
-    try {
-      themePref = parseThemePreference(localStorage.getItem(THEME_STORAGE_KEY));
-    } catch {
-      themePref = DEFAULT_THEME;
-    }
-
     // Outside Tauri (plain browser dev) the window API is missing, so fall back to the media query.
     let disposed = false;
     const media = window.matchMedia('(prefers-color-scheme: dark)');
@@ -124,13 +137,10 @@
     }
 
     let unlisten: (() => void) | undefined;
-    listen(
-      'search-progress',
-      (event: { payload: { files_found: number; dirs_scanned: number } }) => {
-        liveFilesFound = event.payload.files_found;
-        liveDirsScanned = event.payload.dirs_scanned;
-      }
-    ).then((fn) => {
+    listen<SearchProgress>(SEARCH_PROGRESS_EVENT, (event) => {
+      liveFilesFound = event.payload.filesFound;
+      liveDirsScanned = event.payload.dirsScanned;
+    }).then((fn) => {
       if (disposed) fn();
       else unlisten = fn;
     });
@@ -165,18 +175,19 @@
   }
 
   async function openFolder(targetPath: string) {
+    openFolderError = '';
     try {
       // revealItemInDir reveals the file in its containing folder
       await revealItemInDir(targetPath);
     } catch (e: unknown) {
       console.error('Failed to open folder:', e);
-      validationError = "Could not open folder. Check your system's default file manager.";
+      openFolderError = OPEN_FOLDER_ERROR;
     }
   }
 
   async function runSearch() {
-    const rootDir = rootPath.trim();
-    if (!rootDir) return;
+    if (isSearching || !canSearch) return;
+    rootPath = rootDir;
 
     const request = {
       rootDir,
@@ -193,15 +204,14 @@
       if (!path) return;
 
       isSearching = true;
-      result = await invoke<Record<string, unknown>>('search_files', request);
+      result = await invoke<SearchSummary>('search_files', request);
       savedTo = path;
     } catch (e: unknown) {
-      const errMsg = typeof e === 'string' ? e : (e as Error)?.message || JSON.stringify(e);
-
-      if (errMsg === 'Operation cancelled by user') {
+      const error = toSearchError(e);
+      if (error.kind === 'cancelled') {
         isCancelled = true;
       } else {
-        validationError = errMsg;
+        searchError = error;
         console.error('Search failed:', e);
       }
     } finally {
@@ -220,138 +230,154 @@
   </header>
 
   <section class="card">
-    <div class="field">
-      <label for="root-path">Root search directory</label>
-      <div class="input-row">
-        <div class="input-wrapper">
-          <input
-            id="root-path"
-            bind:value={rootPath}
-            oninput={clearResults}
-            disabled={isSearching}
-            placeholder="Select or paste folder path..."
-            autocomplete="off"
-            aria-invalid={isRootPathError(validationError)}
-            class={{ invalid: isRootPathError(validationError) }}
-          />
-          {#if rootPath && !isSearching}
-            <button
-              class="clear-btn"
-              onclick={clearRootPath}
-              title="Clear"
-              aria-label="Clear root directory"
-            >
-              <X size={14} />
-            </button>
-          {/if}
-        </div>
-        <button class="btn" onclick={pickFolder} disabled={isSearching}>
-          <Folder size={16} class="icon-folder" /> Browse
-        </button>
-      </div>
-      {#if isRootPathError(validationError)}
-        <span class="error-subtext">{validationError}</span>
-      {/if}
-    </div>
-
-    <div class="field-row">
+    <form
+      onsubmit={(event) => {
+        event.preventDefault();
+        void runSearch();
+      }}
+    >
       <div class="field">
-        <label for="ext-input">Extensions</label>
-        <div class="input-wrapper">
-          <input
-            id="ext-input"
-            bind:value={fileTypes}
-            oninput={clearResults}
-            disabled={isSearching}
-            placeholder=".txt, .json"
-            autocomplete="off"
-          />
-          {#if fileTypes && !isSearching}
-            <button
-              class="clear-btn"
-              onclick={clearFileTypes}
-              title="Clear"
-              aria-label="Clear extensions"
-            >
-              <X size={14} />
-            </button>
-          {/if}
+        <label for="root-path">Root search directory</label>
+        <div class="input-row">
+          <div class="input-wrapper">
+            <input
+              id="root-path"
+              bind:value={rootPath}
+              oninput={clearResults}
+              disabled={isSearching}
+              placeholder="Select or paste folder path..."
+              autocomplete="off"
+              aria-invalid={rootError !== ''}
+              class={{ invalid: rootError !== '' }}
+            />
+            {#if rootPath && !isSearching}
+              <button
+                type="button"
+                class="clear-btn"
+                onclick={clearRootPath}
+                title="Clear"
+                aria-label="Clear root directory"
+              >
+                <X size={14} />
+              </button>
+            {/if}
+          </div>
+          <button type="button" class="btn" onclick={pickFolder} disabled={isSearching}>
+            <Folder size={16} class="icon-folder" /> Browse
+          </button>
         </div>
-      </div>
-
-      <div class="field">
-        <label for="exclude-input">Exclusion patterns</label>
-        <div class="input-wrapper">
-          <input
-            id="exclude-input"
-            bind:value={excludes}
-            oninput={clearResults}
-            disabled={isSearching}
-            placeholder="*temp*, *backup*"
-            autocomplete="off"
-          />
-          {#if excludes && !isSearching}
-            <button
-              class="clear-btn"
-              onclick={clearExcludes}
-              title="Clear"
-              aria-label="Clear exclusion patterns"
-            >
-              <X size={14} />
-            </button>
-          {/if}
-        </div>
-      </div>
-    </div>
-
-    <div class="actions">
-      <button
-        class={{ btn: true, primary: true, busy: isSearching }}
-        onclick={runSearch}
-        disabled={!rootPath || isSearching}
-      >
-        {#if isSearching}
-          <LoaderCircle size={16} class="spin" /> Scanning &amp; writing...
-        {:else}
-          <FileJson size={16} /> Generate JSON
+        {#if rootError}
+          <span class="error-subtext">{rootError}</span>
         {/if}
-      </button>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label for="ext-input">Extensions</label>
+          <div class="input-wrapper">
+            <input
+              id="ext-input"
+              bind:value={fileTypes}
+              oninput={clearResults}
+              disabled={isSearching}
+              placeholder=".txt, .json"
+              autocomplete="off"
+            />
+            {#if fileTypes && !isSearching}
+              <button
+                type="button"
+                class="clear-btn"
+                onclick={clearFileTypes}
+                title="Clear"
+                aria-label="Clear extensions"
+              >
+                <X size={14} />
+              </button>
+            {/if}
+          </div>
+          {#if extensionsMissing}
+            <span class="error-subtext">Enter at least one extension, such as .xml</span>
+          {/if}
+        </div>
+
+        <div class="field">
+          <label for="exclude-input">Exclusion patterns</label>
+          <div class="input-wrapper">
+            <input
+              id="exclude-input"
+              bind:value={excludes}
+              oninput={clearResults}
+              disabled={isSearching}
+              placeholder="*temp*, *backup*"
+              autocomplete="off"
+            />
+            {#if excludes && !isSearching}
+              <button
+                type="button"
+                class="clear-btn"
+                onclick={clearExcludes}
+                title="Clear"
+                aria-label="Clear exclusion patterns"
+              >
+                <X size={14} />
+              </button>
+            {/if}
+          </div>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button
+          type="submit"
+          class={{ btn: true, primary: true, busy: isSearching }}
+          disabled={!canSearch || isSearching}
+        >
+          {#if isSearching}
+            <LoaderCircle size={16} class="spin" /> Scanning &amp; writing...
+          {:else}
+            <FileJson size={16} /> Generate JSON
+          {/if}
+        </button>
+
+        {#if isSearching}
+          <button type="button" class="btn stop" onclick={stopSearch}>
+            <Square size={14} fill="currentColor" /> Stop
+          </button>
+        {/if}
+      </div>
+
+      <!-- Announced once when scanning starts. The counters change often, so they are not read out. -->
+      <span class="sr-only" role="status">{isSearching ? SCANNING_ANNOUNCEMENT : ''}</span>
 
       {#if isSearching}
-        <button class="btn stop" onclick={stopSearch}>
-          <Square size={14} fill="currentColor" /> Stop
-        </button>
+        <div class="monitor-bar">
+          <div class="progress-track">
+            <div class="indeterminate-thumb"></div>
+          </div>
+          <div class="monitor-stats">
+            <span>
+              <Folder size={16} class="icon-folder" /> Scanned <strong>{liveDirsScanned}</strong>
+            </span>
+            <span>
+              <Search size={16} class="icon-found" /> Found <strong>{liveFilesFound}</strong>
+            </span>
+          </div>
+        </div>
       {/if}
-    </div>
-
-    {#if isSearching}
-      <div class="monitor-bar" role="status" aria-live="polite">
-        <div class="progress-track">
-          <div class="indeterminate-thumb"></div>
-        </div>
-        <div class="monitor-stats">
-          <span>
-            <Folder size={16} class="icon-folder" /> Scanned <strong>{liveDirsScanned}</strong>
-          </span>
-          <span>
-            <Search size={16} class="icon-found" /> Found <strong>{liveFilesFound}</strong>
-          </span>
-        </div>
-      </div>
-    {/if}
+    </form>
   </section>
 
-  {#if isCancelled || result || (validationError && !isRootPathError(validationError))}
+  {#if isCancelled || result || otherError}
     <section class="card results-display" aria-live="polite">
       {#if isCancelled}
         <div class="note warn">
           <Square size={16} />
           <span><strong>Generation stopped.</strong> The process was cancelled by the user.</span>
         </div>
-      {:else if validationError && !isRootPathError(validationError)}
+      {:else if otherError}
         <div class="note err">
           <CircleAlert size={16} />
-          <span class="wrap"><strong>{validationError}</strong></span>
+          <span class="wrap"><strong>{otherError.message}</strong></span>
         </div>
       {:else if result}
         <div class="tiles">
@@ -386,9 +412,16 @@
           <div class="note ok">
             <Check size={16} />
             <span class="wrap">Saved to {savedTo}</span>
-            <button class="btn small" onclick={() => openFolder(savedTo)}>
+            <button type="button" class="btn small" onclick={() => openFolder(savedTo)}>
               <FolderOpen size={14} class="icon-folder" /> Open folder
             </button>
+          </div>
+        {/if}
+
+        {#if openFolderError}
+          <div class="note err">
+            <CircleAlert size={16} />
+            <span>{openFolderError}</span>
           </div>
         {/if}
       {/if}
