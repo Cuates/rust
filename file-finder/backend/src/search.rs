@@ -12,6 +12,7 @@ use walkdir::WalkDir;
 
 pub const CANCELLED: &str = "Operation cancelled by user";
 const PROGRESS_INTERVAL: usize = 100;
+const TEMP_PATH_MARKER: &str = " at path \"";
 const TIMESTAMP_FORMAT: &str = "%Y-%m-%dT%H:%M:%S%.6f";
 
 #[derive(Debug, Serialize, Default)]
@@ -77,6 +78,9 @@ impl SearchRequest {
         exclude_patterns: Vec<String>,
     ) -> Result<Self, String> {
         let root = PathBuf::from(&root_dir);
+        if !root.is_absolute() {
+            return Err(format!("Path is not absolute: {root_dir}"));
+        }
         if !root.exists() {
             return Err(format!("Path does not exist: {root_dir}"));
         }
@@ -215,14 +219,22 @@ pub fn save(path: &Path, output: &OutputData) -> Result<(), String> {
         Some(parent) if !parent.as_os_str().is_empty() => parent,
         _ => Path::new("."),
     };
-    let mut file = temp_file_in(folder).map_err(|e| format!("File creation failed: {e}"))?;
-    write_json(&mut file, output).map_err(|e| format!("Writing the JSON failed: {e}"))?;
-    file.as_file()
-        .sync_all()
-        .map_err(|e| format!("Writing the JSON failed: {e}"))?;
-    file.persist(path)
-        .map_err(|e| format!("Saving the JSON failed: {}", e.error))?;
+    let failed = |e: &io::Error| format!("Could not save to {}: {}", path.display(), reason(e));
+    let mut file = temp_file_in(folder).map_err(|e| failed(&e))?;
+    write_json(&mut file, output).map_err(|e| failed(&e))?;
+    file.as_file().sync_all().map_err(|e| failed(&e))?;
+    file.persist(path).map_err(|e| failed(&e.error))?;
     Ok(())
+}
+
+/// The operating system's message for an error. `tempfile` appends ` at path "<temp file>"`
+/// to its errors, which would leak the temporary name, so that suffix is cut off.
+fn reason(error: &io::Error) -> String {
+    let text = error.to_string();
+    match text.rfind(TEMP_PATH_MARKER) {
+        Some(end) => text[..end].to_owned(),
+        None => text,
+    }
 }
 
 fn temp_file_in(folder: &Path) -> io::Result<tempfile::NamedTempFile> {
@@ -343,6 +355,17 @@ mod tests {
     }
 
     #[test]
+    fn relative_roots_are_rejected() {
+        for relative in [".", "..", "some/folder"] {
+            let error = request(Path::new(relative), &[], &[]).unwrap_err();
+            assert!(
+                error.starts_with("Path is not absolute"),
+                "{relative}: {error}"
+            );
+        }
+    }
+
+    #[test]
     fn cancelling_stops_the_scan() {
         let dir = tree(&["a.xml"]);
         let request = request(dir.path(), &[".xml"], &[]).unwrap();
@@ -404,6 +427,17 @@ mod tests {
         let json: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
         assert!(json["metadata"].is_object());
         assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn save_errors_name_the_destination_without_temporary_files() {
+        let dir = tree(&[]);
+        let path = dir.path().join("missing").join("export.json");
+        let error = save(&path, &search(dir.path(), &[], &[])).unwrap_err();
+        let expected = format!("Could not save to {}: ", path.display());
+        assert!(error.starts_with(&expected), "{error}");
+        assert!(!error.contains(" at path"), "{error}");
+        assert!(error.contains("(os error"), "{error}");
     }
 
     #[test]

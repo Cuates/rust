@@ -8,6 +8,7 @@ import {
   handleFinished,
   handleCancelled,
   appendLog,
+  flushLogs,
   handleStartedScanned,
   handleFileProcessed,
   handleFolderStatusUpdate
@@ -122,21 +123,39 @@ describe('Pipeline Store Timer', () => {
     expect(pipeline.elapsedSeconds).toBe(1);
   });
 
-  it('appends logs and caps at 2000 lines', () => {
+  it('appends logs in batches and caps at 2000 lines', () => {
+    vi.useFakeTimers();
     appendLog('Test log 1');
-    expect(pipeline.logs.length).toBe(1);
-    expect(pipeline.logs[0]).toBe('Test log 1');
+    // Buffered until the flush timer fires.
+    expect(pipeline.logs.length).toBe(0);
+    vi.advanceTimersByTime(150);
+    expect(pipeline.logs).toEqual(['Test log 1']);
 
-    // Add 2001 more logs
     for (let i = 0; i < 2001; i++) {
       appendLog(`Log ${i}`);
     }
+    flushLogs();
 
-    // Should cap at exactly 2000 lines
     expect(pipeline.logs.length).toBe(2000);
-    // The first one "Test log 1" should have been pushed out
+    // "Test log 1" and "Log 0" were pushed out.
     expect(pipeline.logs[0]).toBe('Log 1');
     expect(pipeline.logs[1999]).toBe('Log 2000');
+    expect(pipeline.logsDropped).toBe(2);
+    vi.useRealTimers();
+  });
+
+  it('keeps only the newest lines of a single huge burst', () => {
+    for (let i = 0; i < 5000; i++) appendLog(`L${i}`);
+    flushLogs();
+    expect(pipeline.logs.length).toBe(2000);
+    expect(pipeline.logs[0]).toBe('L3000');
+    expect(pipeline.logsDropped).toBe(3000);
+  });
+
+  it('flushes buffered lines when the run finishes', () => {
+    appendLog('last line');
+    handleFinished({});
+    expect(pipeline.logs).toEqual(['last line']);
   });
 
   it('handles started scanned events', () => {

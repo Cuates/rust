@@ -292,6 +292,25 @@ pub async fn run_ffmpeg_extract_subtitle<R: tauri::Runtime>(
 // Single-File Processing
 // -----------------------------------------------------------------------------
 
+/// Longest language tag kept in an output file name.
+const MAX_LANGUAGE_TAG_LEN: usize = 12;
+/// Language tag used when the stream's own tag is empty or unsafe.
+const UNDETERMINED_LANGUAGE: &str = "und";
+
+/// Reduces a language tag read from a file to a safe file-name component.
+/// The tag is untrusted: it may contain path separators or `..`.
+fn sanitize_language_tag(language: &str) -> String {
+    let tag = language.trim();
+    let is_safe = !tag.is_empty()
+        && tag.len() <= MAX_LANGUAGE_TAG_LEN
+        && tag.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
+    if is_safe {
+        tag.to_string()
+    } else {
+        UNDETERMINED_LANGUAGE.to_string()
+    }
+}
+
 /// File names for one embedded track: the intermediate SRT and the final ASS.
 /// These names are part of the app's output and must not change between releases.
 pub fn embedded_track_filenames(file_stem: &str, stream: &SubtitleStream) -> (String, String) {
@@ -308,7 +327,11 @@ pub fn embedded_track_filenames(file_stem: &str, stream: &SubtitleStream) -> (St
     );
     (
         format!("{}_extracted.srt", base_name),
-        format!("{}.{}.ass", base_name, stream.language),
+        format!(
+            "{}.{}.ass",
+            base_name,
+            sanitize_language_tag(&stream.language)
+        ),
     )
 }
 
@@ -983,6 +1006,37 @@ mod tests {
                 .1
                 .starts_with("M_track3_unnamed_")
         );
+    }
+
+    #[test]
+    fn test_language_tag_cannot_escape_output_folder() {
+        for evil in [
+            "..\\..\\x",
+            "../x",
+            "a/b",
+            "a\\b",
+            "..",
+            "",
+            "  ",
+            "waytoolonglanguage",
+            "e\u{301}n",
+        ] {
+            let stream = SubtitleStream {
+                index: 1,
+                codec: "subrip".into(),
+                language: evil.into(),
+                title: "t".into(),
+                default_flag: 0,
+                forced_flag: 0,
+            };
+            let (srt, ass) = embedded_track_filenames("M", &stream);
+            for name in [srt, ass.clone()] {
+                assert!(!name.contains('/') && !name.contains('\\'), "{name}");
+            }
+            assert!(ass.ends_with(".und.ass"), "{ass}");
+        }
+        assert_eq!(sanitize_language_tag("pt-BR"), "pt-BR");
+        assert_eq!(sanitize_language_tag(" eng "), "eng");
     }
 
     #[test]
