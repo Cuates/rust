@@ -15,6 +15,7 @@
   import CircleAlert from '@lucide/svelte/icons/circle-alert';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import X from '@lucide/svelte/icons/x';
+  import BrandMark from '../lib/BrandMark.svelte';
   import ThemeSwitch from '../lib/ThemeSwitch.svelte';
   import {
     SEARCH_PROGRESS_EVENT,
@@ -220,7 +221,7 @@
 <main class="container">
   <header class="app-header">
     <div class="brand">
-      <div class="logo"><Search size={20} /></div>
+      <div class="logo"><BrandMark /></div>
       <h1>File Finder</h1>
     </div>
     <ThemeSwitch value={themePref} disabled={isSearching} onchange={setTheme} />
