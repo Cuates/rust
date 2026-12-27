@@ -32,6 +32,7 @@
   } from '#lib/types.ts';
   import { z } from 'zod';
   import { formatDuration } from '../lib/utils/formatters';
+  import { formatError, isAbortError, type BackendError } from '../lib/utils/formatError';
   import { TAURI_COMMANDS, TAURI_EVENTS, UI_STRINGS, LOG_MESSAGES } from '../lib/constants';
 
   import DirectoryQueue from '../lib/components/DirectoryQueue.svelte';
@@ -479,9 +480,12 @@
         console.warn('Failed to send desktop notification', e);
       }
     } catch (err) {
-      const errMsg = err instanceof Error ? err.message : String(err);
-      addToast(`${UI_STRINGS.PIPELINE_EXECUTION_FAILED} ${errMsg}`, 'error');
-      emitLog(`${LOG_MESSAGES.PIPELINE_FAILURE} ${errMsg}`);
+      // A user abort is reported by the abort handler; it is not a failure.
+      if (!isAbortError(err as BackendError)) {
+        const errMsg = formatError(err as BackendError);
+        addToast(`${UI_STRINGS.PIPELINE_EXECUTION_FAILED} ${errMsg}`, 'error');
+        emitLog(`${LOG_MESSAGES.PIPELINE_FAILURE} ${errMsg}`);
+      }
     } finally {
       if (pipeline.isAborting) {
         addToast(UI_STRINGS.RESOURCES_RELEASED, 'success');
@@ -579,7 +583,7 @@
       pipeline.historyClearTimestamp = Date.now();
       addToast(UI_STRINGS.CLEAR_HISTORY_SUCCESS, 'success');
     } catch (e) {
-      const errMsg = e instanceof Error ? e.message : String(e);
+      const errMsg = formatError(e as BackendError);
       addToast(`${UI_STRINGS.CLEAR_HISTORY_FAILED} ${errMsg}`, 'error');
     }
   }

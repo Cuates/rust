@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_THEME, parseThemePreference, resolveTheme, toWindowTheme } from './theme';
+import {
+  DEFAULT_THEME,
+  parseThemePreference,
+  readStoredTheme,
+  resolveTheme,
+  THEME_STORAGE_KEY,
+  toWindowTheme
+} from './theme';
 
 describe('parseThemePreference', () => {
   it.each(['light', 'system', 'dark'])('keeps the saved value %s', (value) => {
@@ -35,5 +42,21 @@ describe('toWindowTheme', () => {
   it('forces the window for an explicit choice', () => {
     expect(toWindowTheme('light')).toBe('light');
     expect(toWindowTheme('dark')).toBe('dark');
+  });
+});
+
+describe('readStoredTheme', () => {
+  it('reads the saved preference', () => {
+    const storage = { getItem: (key: string) => (key === THEME_STORAGE_KEY ? 'light' : null) };
+    expect(readStoredTheme(storage)).toBe('light');
+  });
+
+  it('falls back to the default when storage throws', () => {
+    const storage = {
+      getItem: () => {
+        throw new Error('blocked');
+      }
+    };
+    expect(readStoredTheme(storage)).toBe(DEFAULT_THEME);
   });
 });
