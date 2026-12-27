@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The queue pill reads "1 file" for a single file, and the queue refreshes its folder figures when a run ends instead of keeping stale sizes.
 - Front-end hardening: page listeners are removed even when the page is left while it is still starting, the scanned file total arrives as event data instead of being parsed from log text, a failing session log start shows an error and leaves the processing state, and saved settings are validated one by one (an invalid value falls back to its default instead of breaking the interface).
 - Accessibility: keyboard focus is now visible on every control in both themes, queue folders can be reordered with Alt + Up and Alt + Down, the processing log can be focused and scrolled with the keyboard and is announced as a log, and the abort shortcut (Escape by default) asks for confirmation before stopping a run.
 - Saving a session log now only accepts a `.log` file, reads the logs before touching the target (a missing log no longer truncates an existing file), and the capability file no longer carries a `scopes` block that Tauri ignored or the unused `opener:allow-open-path` permission.

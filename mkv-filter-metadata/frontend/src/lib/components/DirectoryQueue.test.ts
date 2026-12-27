@@ -536,6 +536,17 @@ describe('DirectoryQueue.svelte', () => {
       expect(tooltip.classList.contains('visible')).toBe(false);
     });
   });
+  it('refetches folder statistics when a run ends', async () => {
+    config.input_directories = ['/path/to/folder'];
+    render(DirectoryQueue);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const callsBefore = vi.mocked(invoke).mock.calls.length;
+
+    pipeline.statsRefreshCount++;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(vi.mocked(invoke).mock.calls.length).toBeGreaterThan(callsBefore);
+  });
 
   describe('keyboard reordering', () => {
     const dirs = ['/a', '/b', '/c'];

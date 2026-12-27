@@ -14,6 +14,8 @@ export const pipeline = $state({
     outputBytes: number;
   } | null,
   historyClearTimestamp: 0,
+  /** Bumped when a run ends so the queue refetches its folder statistics. */
+  statsRefreshCount: 0,
 
   // Layout Metric Sync Parameters
   totalFilesCount: 0,

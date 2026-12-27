@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatBytes, formatDuration, buildTooltip } from './formatters';
+import { formatBytes, formatDuration, buildTooltip, pillFilesSuffix } from './formatters';
 
 describe('formatters', () => {
   describe('formatBytes', () => {
@@ -76,5 +76,13 @@ describe('formatters', () => {
       expect(tooltip).toContain('video2.mkv (2 KB)');
       expect(tooltip).toContain('Total: 2 media files, 3 KB');
     });
+  });
+});
+
+describe('pillFilesSuffix', () => {
+  it('uses the singular only for exactly one file', () => {
+    expect(pillFilesSuffix(1)).toBe(' file');
+    expect(pillFilesSuffix(0)).toBe(' files');
+    expect(pillFilesSuffix(2)).toBe(' files');
   });
 });

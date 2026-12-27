@@ -12,7 +12,7 @@
   import { config } from '../stores/config.svelte';
   import { pipeline, emitLog } from '../stores/pipeline.svelte';
   import { addToast } from '../stores/toast.svelte';
-  import { formatBytes } from '../utils/formatters';
+  import { formatBytes, pillFilesSuffix } from '../utils/formatters';
   import { TAURI_COMMANDS, UI_STRINGS, UI_CONSTANTS, DOM_EVENTS } from '../constants';
   import { DirectoryStatsSchema } from '#lib/types.ts';
   import type { DirectoryStats } from '#lib/types.ts';
@@ -240,6 +240,7 @@
   let lastExts = '';
   let lastRec = false;
   let lastHistoryClear = 0;
+  let lastStatsRefresh = 0;
   let lastOptions = '';
 
   $effect(() => {
@@ -247,6 +248,7 @@
     const exts = config.file_extensions;
     const rec = config.recursive;
     const historyClear = pipeline.historyClearTimestamp;
+    const statsRefresh = pipeline.statsRefreshCount;
     // Which files count as already processed depends on the processing settings.
     const options = buildHistoryOptions(config);
     const optionsKey = JSON.stringify(options);
@@ -256,9 +258,11 @@
       lastExts !== exts ||
       lastRec !== rec ||
       lastHistoryClear !== historyClear ||
+      lastStatsRefresh !== statsRefresh ||
       lastOptions !== optionsKey
     ) {
       forceRefetch = true;
+      lastStatsRefresh = statsRefresh;
       lastOptions = optionsKey;
       lastExts = exts;
       lastRec = rec;
@@ -542,7 +546,7 @@
                   >
                     <span class="pill-text">
                       {pipeline.completedFilesPerDir[dir] || 0} / {cachedDirectoryStats[dir]
-                        .file_count}{UI_STRINGS.PILL_FILES_SUFFIX}
+                        .file_count}{pillFilesSuffix(cachedDirectoryStats[dir].file_count)}
                     </span>
                   </div>
                 {:else}
@@ -553,7 +557,9 @@
                     }}
                   >
                     <span class="pill-text">
-                      {cachedDirectoryStats[dir].file_count}{UI_STRINGS.PILL_FILES_SUFFIX}
+                      {cachedDirectoryStats[dir].file_count}{pillFilesSuffix(
+                        cachedDirectoryStats[dir].file_count
+                      )}
                     </span>
                   </div>
                 {/if}
