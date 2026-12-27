@@ -115,17 +115,20 @@ describe('Main Page (+page.svelte)', () => {
         if (payload && payload.input_directories.includes('/mock/error-strict')) {
           throw new Error('Strict Type Error Message');
         }
-        const failedFiles = payload?.input_directories.includes('/mock/partial-failure')
-          ? 1
-          : payload?.input_directories.includes('/mock/all-failed')
-            ? 2
-            : 0;
+        const dirs = payload?.input_directories ?? [];
+        const failedAndSkipped = dirs.includes('/mock/failed-and-skipped');
+        const failedFiles =
+          dirs.includes('/mock/partial-failure') || failedAndSkipped
+            ? 1
+            : dirs.includes('/mock/all-failed')
+              ? 2
+              : 0;
         return {
           message: 'Success',
           original_size_bytes: 2000,
           output_size_bytes: 1000,
-          skipped_files: 0,
-          successful_files: payload?.input_directories.includes('/mock/all-failed') ? 0 : 2,
+          skipped_files: failedAndSkipped ? 1 : 0,
+          successful_files: dirs.includes('/mock/all-failed') || failedAndSkipped ? 0 : 2,
           failed_files: failedFiles
         };
       }
@@ -526,6 +529,23 @@ describe('Main Page (+page.svelte)', () => {
       ).toBe(true)
     );
     expect(pipeline.lastRunSummary?.filesProcessed).toBe(0);
+  });
+
+  it('does not say every file failed when some files were skipped', async () => {
+    toastState.toasts = [];
+    config.input_directories = ['/mock/failed-and-skipped'];
+
+    const { getByText } = render(Page);
+    await fireEvent.click(getByText('Start Processing'));
+
+    await waitFor(() =>
+      expect(
+        toastState.toasts.some(
+          (t) => t.type === 'warning' && t.message.includes('Pipeline finished with failed files')
+        )
+      ).toBe(true)
+    );
+    expect(toastState.toasts.some((t) => t.message.includes('every file failed'))).toBe(false);
   });
 
   it('handles executePipeline rejection with strict error parsing', async () => {

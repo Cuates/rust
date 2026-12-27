@@ -10,9 +10,10 @@
       (function () {
         try {
           var saved = localStorage.getItem('app-theme');
-          var isDark = saved
-            ? saved === 'dark'
-            : window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var isDark =
+            saved === 'dark' || saved === 'light'
+              ? saved === 'dark'
+              : window.matchMedia('(prefers-color-scheme: dark)').matches;
           document.documentElement.className = isDark ? 'dark-mode' : 'light-mode';
           document.documentElement.style.backgroundColor = isDark ? '#0f111a' : '#f1f5f9';
         } catch (e) {}

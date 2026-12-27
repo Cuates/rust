@@ -75,13 +75,23 @@
     });
 
     // Do not await this, let it load in the background so the UI renders instantly
-    Promise.all([loadConfig(), loadShortcuts(), loadPresets()]).catch((e) => {
-      console.error('Failed to load Tauri stores (are plugins registered?):', e);
-      addToast(`Failed to load saved settings: ${e}. Using defaults.`, 'warning');
-    });
+    Promise.all([loadConfig(), loadShortcuts(), loadPresets()])
+      .catch((e) => {
+        console.error('Failed to load Tauri stores (are plugins registered?):', e);
+        addToast(`Failed to load saved settings: ${e}. Using defaults.`, 'warning');
+      })
+      .finally(() => {
+        settingsSettled = true;
+      });
   });
 
+  // Until the saved settings have loaded, config.theme is only the default. Applying it would
+  // flash the wrong theme and overwrite the remembered one, so the early-paint theme from
+  // app.html stays in place until loading has finished (or failed).
+  let settingsSettled = $state(false);
+
   $effect(() => {
+    if (!settingsSettled) return;
     const themeToApply = getResolvedTheme();
     const isSystem = config.theme === 'system';
 
@@ -89,6 +99,15 @@
       document.documentElement.className = 'dark-mode';
     } else {
       document.documentElement.className = 'light-mode';
+    }
+    // Keep the early-paint colour in step with the theme, and remember the choice so the
+    // next launch paints the right theme before the saved settings have loaded.
+    document.documentElement.style.backgroundColor =
+      themeToApply === 'dark' ? '#0f111a' : '#f1f5f9';
+    try {
+      localStorage.setItem('app-theme', config.theme);
+    } catch {
+      // Storage can be unavailable; the system theme is used then.
     }
     applyThemeWindow(themeToApply as 'light' | 'dark', isSystem);
   });
