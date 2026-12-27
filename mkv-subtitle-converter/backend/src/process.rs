@@ -221,6 +221,21 @@ pub async fn run_ffprobe_subtitle_streams<R: tauri::Runtime>(
             message: e.to_string(),
         })?;
 
+    // ffprobe prints `{}` and exits non-zero for a corrupt, empty or non-MKV file. Treating that
+    // as "no subtitle tracks" would hide a broken file from the failure report.
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let detail = stderr.lines().next().unwrap_or("").trim();
+        return Err(AppError::FfprobeFailed {
+            file: file_path.to_string_lossy().into_owned(),
+            message: if detail.is_empty() {
+                format!("ffprobe exited with {:?}", output.status.code())
+            } else {
+                detail.to_string()
+            },
+        });
+    }
+
     parse_ffprobe_output(&output.stdout)
 }
 
@@ -333,6 +348,12 @@ pub fn embedded_track_filenames(file_stem: &str, stream: &SubtitleStream) -> (St
             sanitize_language_tag(&stream.language)
         ),
     )
+}
+
+/// A file goes into the history (and is skipped next time) only when something was converted and
+/// nothing failed, so a file with a failed track is tried again on the next run.
+fn should_record_history(converted_tracks: usize, failed_tracks: usize) -> bool {
+    converted_tracks > 0 && failed_tracks == 0
 }
 
 /// Result of converting one embedded subtitle track.
@@ -690,7 +711,7 @@ pub async fn process_one_mkv_file<R: tauri::Runtime>(
                 Vec::new(),
                 vec![crate::models::FailedFile {
                     path: path_str.clone(),
-                    reason: format!("FFprobe failed: {}", file_name),
+                    reason: format!("FFprobe failed for {}: {}", file_name, e),
                 }],
                 FileOutcome::Processed,
             ));
@@ -956,7 +977,7 @@ pub async fn process_one_mkv_file<R: tauri::Runtime>(
         root_directory: Some(root_dir.to_string()),
     });
 
-    if !conv_list.is_empty() {
+    if should_record_history(conv_list.len(), fail_list.len()) {
         new_history_records
             .lock()
             .await
@@ -1006,6 +1027,14 @@ mod tests {
                 .1
                 .starts_with("M_track3_unnamed_")
         );
+    }
+
+    #[test]
+    fn test_history_is_recorded_only_for_fully_successful_files() {
+        assert!(should_record_history(2, 0));
+        assert!(!should_record_history(2, 1));
+        assert!(!should_record_history(0, 1));
+        assert!(!should_record_history(0, 0));
     }
 
     #[test]
