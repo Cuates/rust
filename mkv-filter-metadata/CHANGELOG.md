@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The Windows installer and uninstaller now show the new app icon instead of the generic installer icon.
 - New app icon: a track selector with video, audio and subtitle rows, where the kept rows have a solid border and the removed audio row is dotted. It replaces the old icon in the installer, window, taskbar, Dock, favicon and the About window, with sturdier artwork at small sizes. The unused tray icon files were removed; the app has no tray icon.
 - A run where some files failed and the rest were skipped no longer says every file failed; the Stop marker in the log is amber instead of the error red; fatal log lines get the error icon; and the chosen theme is remembered so the next launch paints it from the first frame instead of flashing the system theme first.
 - Layout: the collapsed re-encode settings no longer leave a blank band in Remux mode, and at widths of 800 px and up the processing log fills the column height instead of leaving it empty.
