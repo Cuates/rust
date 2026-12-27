@@ -6,12 +6,14 @@ on:
     paths:
       - 'file-finder/**'
       - '.github/workflows/file-finder-ci.yml'
+      - '.github/workflows/file-finder-release.yml'
       - '.github/actions/file-finder-setup/**'
   pull_request:
     branches: [ "main", "master" ]
     paths:
       - 'file-finder/**'
       - '.github/workflows/file-finder-ci.yml'
+      - '.github/workflows/file-finder-release.yml'
       - '.github/actions/file-finder-setup/**'
 
 jobs:
