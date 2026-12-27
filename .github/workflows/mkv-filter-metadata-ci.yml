@@ -160,8 +160,10 @@ jobs:
         with:
           tool: cargo-audit
 
+      # Run from backend/ so cargo-audit reads backend/.cargo/audit.toml.
       - name: cargo audit
-        run: cargo audit --file backend/Cargo.lock
+        working-directory: mkv-filter-metadata/backend
+        run: cargo audit
 
   sidecar-smoke:
     name: Sidecar Smoke Test (${{ matrix.os }})
