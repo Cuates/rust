@@ -113,15 +113,15 @@ export const DOM_EVENTS = {
 } as const;
 
 export const LOG_MESSAGES = {
-  WINDOW_CLOSE_MID_EXECUTION: '⚠️ Window close requested mid-execution. Cleaning up...',
+  WINDOW_CLOSE_MID_EXECUTION: '[WARNING] Window close requested mid-execution. Cleaning up...',
   QUERYING_SIDECAR: '--- Querying Embedded Sidecar Binary Configurations ---',
   SIDECAR_ASSET: '[Sidecar Asset]',
   DASH_SEPARATOR: '--------------------------------------------------------',
   ERR_NO_TARGET_DIR:
-    '❌ Error: Please add at least one target directory to the queue before running processing tasks.',
-  PIPELINE_FAILURE: '❌ Pipeline execution failure:',
-  HALT_TERMINATING: '🛑 Halt instruction issued. Terminating processes and waiting for release...',
-  PROCESSING_STOPPED: '🛑 Processing execution stopped.',
+    '[ERROR] Please add at least one target directory to the queue before running processing tasks.',
+  PIPELINE_FAILURE: '[ERROR] Pipeline execution failure:',
+  HALT_TERMINATING: '[STOPPED] Halt instruction issued. Terminating processes and waiting for release...',
+  PROCESSING_STOPPED: '[STOPPED] Processing execution stopped.',
   ERR_TERMINATING_WORKERS: 'Error safely terminating workers:',
   TIMER_TICK_ERROR: 'Timer tick error:',
   TRIMMED_ENTRIES: (overflow: number) => `— [${overflow} entries trimmed – see saved session.log] —`

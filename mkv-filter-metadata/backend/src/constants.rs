@@ -29,9 +29,9 @@ pub const RENAME_RETRY_DELAY_MS: u64 = 200;
 pub const VERIFY_DURATION_TOLERANCE_SECS: f64 = 2.0;
 pub const VERIFY_DURATION_TOLERANCE_RATIO: f64 = 0.01;
 pub const LOG_MSG_ERROR_PREFIX: &str = "  | [ERROR]";
-pub const SUMMARY_HEADER_SUCCESS: &str = "✅ Success!";
-pub const SUMMARY_HEADER_PARTIAL: &str = "⚠️ Completed with failures!";
-pub const SUMMARY_HEADER_FAILED: &str = "❌ All files failed!";
+pub const SUMMARY_HEADER_SUCCESS: &str = "[SUCCESS] Success!";
+pub const SUMMARY_HEADER_PARTIAL: &str = "[WARNING] Completed with failures!";
+pub const SUMMARY_HEADER_FAILED: &str = "[ERROR] All files failed!";
 pub const LOG_MSG_OUTPUT_REPLACED: &str = "  | [INFO] Replaced earlier output";
 pub const LOG_MSG_STALE_TMP_REMOVED: &str = "[INFO] Removed stale temporary file";
 
@@ -52,7 +52,7 @@ pub const CODEC_SUFFIX_VIDEOTOOLBOX: &str = "_videotoolbox";
 
 pub const LOG_MSG_INIT_STREAM_COPY: &str =
     "  | [INFO] Initializing primary stream copy protocol (FFmpeg)...";
-pub const LOG_MSG_ASS_CONVERSION_FAILED: &str = "  | [ERROR] ⚠️ ASS conversion retry also failed. Subtitle codec may be undecodable (e.g. WebVTT/none). File marked as failed.";
+pub const LOG_MSG_ASS_CONVERSION_FAILED: &str = "  | [ERROR] ASS conversion retry also failed. Subtitle codec may be undecodable (e.g. WebVTT/none). File marked as failed.";
 pub const LOG_MSG_PIPELINE_ACTIVE: &str =
     "Pipeline is already actively processing. Please wait for operations to conclude.";
 

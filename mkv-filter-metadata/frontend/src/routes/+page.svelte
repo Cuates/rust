@@ -308,7 +308,7 @@
       await listenTracked<string>(TAURI_EVENTS.DB_INIT_FAILED, (event) => {
         historyFailureShown = true;
         addToast(`History Database failed to initialize: ${event.payload}`, 'error');
-        emitLog(`❌ History DB Error: ${event.payload}`);
+        emitLog(`[ERROR] History DB Error: ${event.payload}`);
       });
 
       // The backend opens the database before this page can listen, so it also keeps the
@@ -317,7 +317,7 @@
         const historyNotice = await invoke<string | null>(TAURI_COMMANDS.TAKE_HISTORY_NOTICE);
         if (historyNotice && !historyFailureShown) {
           addToast(historyNotice, 'warning');
-          emitLog(`⚠️ ${historyNotice}`);
+          emitLog(`[WARNING] ${historyNotice}`);
         }
       } catch (e) {
         console.warn('Could not read the history notice', e);

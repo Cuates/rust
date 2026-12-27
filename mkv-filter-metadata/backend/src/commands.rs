@@ -111,7 +111,7 @@ async fn retry_with_ass_conversion<'a, R: tauri::Runtime>(
     } = context;
     append_log(
         app,
-        "  | [ERROR] ⚠️ Subtitle codec incompatible with container. Retrying with ASS conversion...",
+        "  | [WARNING] Subtitle codec incompatible with container. Retrying with ASS conversion...",
     );
 
     if output_file_path.exists() {
@@ -148,7 +148,7 @@ async fn run_mkvmerge_fallback<R: tauri::Runtime>(
 ) -> Result<bool, AppError> {
     append_log(
         app,
-        "  | [ERROR] ⚠️ FFmpeg stream copy failed. Initiating fallback to MKVMerge...",
+        "  | [WARNING] FFmpeg stream copy failed. Initiating fallback to MKVMerge...",
     );
 
     if output_file_path.exists() {
@@ -596,7 +596,10 @@ async fn process_one_file<R: tauri::Runtime>(
         if is_processed {
             append_log(
                 &app,
-                format!("⏭️ Skipping previously processed file: {}", file_name),
+                format!(
+                    "[SKIPPED] Skipping previously processed file: {}",
+                    file_name
+                ),
             );
             res.skipped = true;
             return Ok(res);
@@ -702,7 +705,7 @@ async fn process_one_file<R: tauri::Runtime>(
             append_log(
                 &app,
                 format!(
-                    "  | [ERROR] ⚠️ FFprobe parsing error, defaulting to no subtitles. Error: {}",
+                    "  | [WARNING] FFprobe parsing error, defaulting to no subtitles. Error: {}",
                     e
                 ),
             );
@@ -1300,7 +1303,7 @@ pub async fn process_video_pipeline<R: tauri::Runtime>(
         append_log(
             &app,
             format!(
-                "📊 Session Metrics -> Primary FFmpeg Stream Copy Failures resolved via mkvmerge fallback: {}",
+                "[METRICS] Session Metrics -> Primary FFmpeg Stream Copy Failures resolved via mkvmerge fallback: {}",
                 ffmpeg_fallback_failures
             ),
         );
@@ -1312,7 +1315,7 @@ pub async fn process_video_pipeline<R: tauri::Runtime>(
         append_log(
             &app,
             format!(
-                "📊 Session Metrics -> Reencode Subtitle Codec Retries: {} triggered, {} resolved via ASS conversion, {} still failed.",
+                "[METRICS] Session Metrics -> Reencode Subtitle Codec Retries: {} triggered, {} resolved via ASS conversion, {} still failed.",
                 reencode_subtitle_retry_attempts,
                 reencode_subtitle_retry_successes,
                 reencode_subtitle_retry_failures,
@@ -1529,7 +1532,7 @@ pub async fn abort_video_pipeline<R: tauri::Runtime>(
                 append_log(
                     &app,
                     format!(
-                        "❌ Failed to remove empty {} directory: {}",
+                        "[ERROR] Failed to remove empty {} directory: {}",
                         crate::constants::DIR_PROCESSED_FILES,
                         e
                     ),

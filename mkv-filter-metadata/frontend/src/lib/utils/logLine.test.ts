@@ -7,26 +7,26 @@ describe('parseLogLine', () => {
   });
 
   it.each([
-    ['❌ nope', 'error'],
-    ['  | [ERROR] ⚠️ FFmpeg stream copy failed', 'warn'],
-    ['✅ Success!', 'success'],
-    ['⏭️ Skipping previously processed file: a.mkv', 'skip'],
-    ['ℹ️ Settings are already at their defaults', 'info'],
-    ['🛑 Processing execution stopped.', 'abort'],
-    ['📊 Session Metrics -> retries: 2', 'metrics']
+    ['[ERROR] nope', 'error'],
+    ['  | [WARNING] FFmpeg stream copy failed', 'warn'],
+    ['[SUCCESS] Success!', 'success'],
+    ['[SKIPPED] Skipping previously processed file: a.mkv', 'skip'],
+    ['[INFO] Settings are already at their defaults', 'info'],
+    ['[STOPPED] Processing execution stopped.', 'abort'],
+    ['[METRICS] Session Metrics -> retries: 2', 'metrics']
   ] as const)('maps %s to %s', (line, icon) => {
     expect(parseLogLine(line).icon).toBe(icon);
   });
 
-  it('drops the marker and the spaces after it, keeping the prefix', () => {
-    expect(parseLogLine('  | [ERROR] ⚠️  FFprobe parsing error')).toEqual({
-      before: '  | [ERROR] ',
+  it('drops the label and the spaces after it, keeping the prefix', () => {
+    expect(parseLogLine('  | [WARNING]  FFprobe parsing error')).toEqual({
+      before: '  | ',
       icon: 'warn',
       after: 'FFprobe parsing error'
     });
   });
 
-  it('uses the marker that appears first in the line', () => {
-    expect(parseLogLine('❌ failed ⚠️ later').icon).toBe('error');
+  it('uses the label that appears first in the line', () => {
+    expect(parseLogLine('[ERROR] failed [WARNING] later').icon).toBe('error');
   });
 });
