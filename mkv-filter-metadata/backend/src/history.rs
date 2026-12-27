@@ -341,7 +341,7 @@ mod tests {
         assert!(opened.notice.is_some());
         assert!(dir.path().join("history.db.corrupt").exists());
         assert_eq!(get_history_count(&opened.connection).unwrap(), 0);
-        mark_file_processed(&opened.connection, "/a.mkv", 1, 2, None).unwrap();
+        mark_file_processed(&opened.connection, "/a.mkv", 1, 2, None, "remux|eng|mkv").unwrap();
         assert_eq!(get_history_count(&opened.connection).unwrap(), 1);
     }
 
