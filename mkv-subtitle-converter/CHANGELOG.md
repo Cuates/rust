@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Safer `.srt` deletion**: "Delete the .srt after a verified conversion" is now off by default and only shown for Loose and Both modes. A source is also kept when any formatting could not be carried over (for example `<font>` colours, positioning data, a literal `\N`) or when the file is read-only. Existing saved choices are not changed.
 - **Large batches**: the log no longer slows the window to a crawl on runs with over a thousand files. Log lines are now applied in batches of 100 ms, and rows keep a stable key so only new lines are drawn once the 2000 line cap is reached.
 - **Damaged settings**: values in `config.json` are now checked when the app starts. An invalid value (for example a mistyped existing-file policy) falls back to its default instead of opening a 500 error page. If an error page does appear, it now offers Reload and Reset settings.
 - **Path safety**: the language tag of an embedded subtitle track is now reduced to letters, digits and `-` (at most 12 characters, otherwise `und`) before it becomes part of the output file name. A crafted MKV could previously write the `.ass` file outside the queued folder.
