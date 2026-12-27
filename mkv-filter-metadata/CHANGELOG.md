@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Layout: the collapsed re-encode settings no longer leave a blank band in Remux mode, and at widths of 800 px and up the processing log fills the column height instead of leaving it empty.
 - Log messages are written with text labels such as [SUCCESS], [WARNING], [ERROR], [SKIPPED], [STOPPED] and [METRICS] instead of emoji. The log view still shows an icon in place of each label, and saved and copied logs keep the labels.
 - The queue pill reads "1 file" for a single file, and the queue refreshes its folder figures when a run ends instead of keeping stale sizes.
 - Front-end hardening: page listeners are removed even when the page is left while it is still starting, the scanned file total arrives as event data instead of being parsed from log text, a failing session log start shows an error and leaves the processing state, and saved settings are validated one by one (an invalid value falls back to its default instead of breaking the interface).
