@@ -571,56 +571,6 @@ pub async fn abort_mkv_directory_processing(
 }
 
 // =============================================================================
-// FILE REVEAL COMMAND
-// =============================================================================
-
-#[tauri::command]
-pub fn show_item_in_folder(path: String) -> Result<(), AppError> {
-    let path_buf = std::path::PathBuf::from(&path);
-    if !path_buf.exists() {
-        return Err(AppError::Process {
-            message: format!("The target path does not exist: {}", path),
-        });
-    }
-
-    #[cfg(target_os = "windows")]
-    {
-        use std::os::windows::process::CommandExt;
-        let win_path = path_buf.to_string_lossy().replace('/', "\\");
-        std::process::Command::new("explorer.exe")
-            .raw_arg(format!("/select,\"{}\"", win_path))
-            .spawn()
-            .map_err(|e| AppError::Process {
-                message: format!("Windows Explorer failed: {}", e),
-            })?;
-    }
-
-    #[cfg(target_os = "macos")]
-    {
-        std::process::Command::new("open")
-            .args(["-R", &path_buf.to_string_lossy()])
-            .spawn()
-            .map_err(|e| AppError::Process {
-                message: e.to_string(),
-            })?;
-    }
-
-    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
-    {
-        if let Some(parent) = path_buf.parent() {
-            std::process::Command::new("xdg-open")
-                .arg(parent.to_string_lossy().as_ref())
-                .spawn()
-                .map_err(|e| AppError::Process {
-                    message: e.to_string(),
-                })?;
-        }
-    }
-
-    Ok(())
-}
-
-// =============================================================================
 // FOLDER REPORT STATUS
 // =============================================================================
 
@@ -863,11 +813,6 @@ pub async fn save_log_file<R: tauri::Runtime>(
     Ok(())
 }
 
-#[tauri::command]
-pub fn log_message<R: tauri::Runtime>(app: AppHandle<R>, message: String) {
-    append_log(&app, &message);
-}
-
 // =============================================================================
 // PROCESSING HISTORY
 // =============================================================================
@@ -906,20 +851,6 @@ pub async fn clear_processing_history<R: tauri::Runtime>(
     .map_err(|e| AppError::Process {
         message: format!("Task join error: {}", e),
     })?
-}
-
-// =============================================================================
-// OPEN FOLDER
-// =============================================================================
-
-#[tauri::command]
-pub fn open_folder<R: tauri::Runtime>(app: AppHandle<R>, path: String) -> Result<(), AppError> {
-    use tauri_plugin_opener::OpenerExt;
-    app.opener()
-        .open_path(&path, None::<&str>)
-        .map_err(|e| AppError::Process {
-            message: e.to_string(),
-        })
 }
 
 #[derive(Debug, PartialEq, Eq)]
