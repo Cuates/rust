@@ -25,12 +25,18 @@ pub struct ConversionReport {
     pub dropped_cues: usize,
     /// The input was not valid UTF-8 or UTF-16, so Windows-1252 was assumed.
     pub encoding_guessed: bool,
+    /// Cues whose formatting or text could not be carried over exactly (unsupported tags such
+    /// as `<font>`, positioning data, literal `\N`, dropped control characters).
+    pub lossy_cues: usize,
 }
 
 impl ConversionReport {
     /// True when nothing was lost or guessed: the only state in which a source may be deleted.
     pub fn is_lossless(&self) -> bool {
-        self.cue_count > 0 && self.dropped_cues == 0 && !self.encoding_guessed
+        self.cue_count > 0
+            && self.dropped_cues == 0
+            && self.lossy_cues == 0
+            && !self.encoding_guessed
     }
 }
 
@@ -93,6 +99,13 @@ pub fn decode_srt_bytes(bytes: &[u8]) -> (String, bool) {
 /// Bidirectional marks and the zero-width (non-)joiners are kept: right-to-left and Indic
 /// scripts need them.
 pub fn strip_srt_html(text: &str) -> String {
+    strip_srt_html_checked(text).0
+}
+
+/// Like [`strip_srt_html`], and also reports whether anything was changed in a way the ASS output
+/// cannot represent (the text is then not an exact copy of the source).
+pub fn strip_srt_html_checked(text: &str) -> (String, bool) {
+    let mut lossy = false;
     static RE_TOKEN: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r"(?i)</?(?:i|b|u)\s*>|<br\s*/?>|</?[a-z][^<>]*>|\{\\[^{}]*\}").unwrap()
     });
@@ -105,7 +118,11 @@ pub fn strip_srt_html(text: &str) -> String {
             || (c.is_control() && !matches!(c, '\t' | '\u{2028}' | '\u{2029}'))
     }
 
-    fn plain(piece: &str) -> String {
+    fn plain(piece: &str, lossy: &mut bool) -> String {
+        // A literal backslash code in the source would become a real line break or space.
+        if piece.contains("\\N") || piece.contains("\\n") || piece.contains("\\h") {
+            *lossy = true;
+        }
         let decoded = RE_ENTITY.replace_all(piece, |caps: &regex::Captures| {
             let name = &caps[1];
             match name {
@@ -136,7 +153,11 @@ pub fn strip_srt_html(text: &str) -> String {
                 '\t' => out.push(' '),
                 '\u{2028}' | '\u{2029}' => out.push_str("\\N"),
                 '\u{a0}' => out.push_str("\\h"),
-                c if is_dropped(c) => {}
+                c if is_dropped(c) => {
+                    if c != '\u{FEFF}' {
+                        *lossy = true;
+                    }
+                }
                 c => out.push(c),
             }
         }
@@ -146,7 +167,7 @@ pub fn strip_srt_html(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + 16);
     let mut last = 0;
     for m in RE_TOKEN.find_iter(text) {
-        out.push_str(&plain(&text[last..m.start()]));
+        out.push_str(&plain(&text[last..m.start()], &mut lossy));
         let tok = m.as_str();
         let lower = tok.to_ascii_lowercase();
         let compact: String = lower.chars().filter(|c| !c.is_whitespace()).collect();
@@ -159,12 +180,15 @@ pub fn strip_srt_html(text: &str) -> String {
             "</u>" => "{\\u0}",
             "<br>" | "<br/>" => "\\N",
             _ if tok.starts_with('{') => tok,
-            _ => "",
+            _ => {
+                lossy = true;
+                ""
+            }
         });
         last = m.end();
     }
-    out.push_str(&plain(&text[last..]));
-    out
+    out.push_str(&plain(&text[last..], &mut lossy));
+    (out, lossy)
 }
 
 /// Loose timestamp formatter kept for compatibility: `01:23:45,678` becomes `1:23:45.67`.
@@ -269,29 +293,42 @@ pub fn srt_text_to_ass(
         let converted = time_idx.and_then(|idx| {
             let (start_raw, end_raw) = block[idx].split_once("-->")?;
             // Positioning data may follow the end time ("00:00:02,000 X1:0 X2:9").
-            let end_raw = end_raw.split_whitespace().next()?;
+            let mut end_parts = end_raw.split_whitespace();
+            let end_raw = end_parts.next()?;
+            let has_positioning = end_parts.next().is_some();
             let start = parse_timestamp(start_raw)?;
             let end = parse_timestamp(end_raw)?;
+            let mut lossy = has_positioning;
             let lines: Vec<String> = block[idx + 1..]
                 .iter()
-                .map(|l| strip_srt_html(l.trim_end()))
+                .map(|l| {
+                    let (text, l_lossy) = strip_srt_html_checked(l.trim_end());
+                    lossy |= l_lossy;
+                    text
+                })
                 .filter(|l| !l.trim().is_empty())
                 .collect();
             if lines.is_empty() {
                 return None;
             }
-            Some(format!(
-                "Dialogue: 0,{},{},Default,,0,0,0,,{}\n",
-                start,
-                end,
-                lines.join("\\N")
+            Some((
+                format!(
+                    "Dialogue: 0,{},{},Default,,0,0,0,,{}\n",
+                    start,
+                    end,
+                    lines.join("\\N")
+                ),
+                lossy,
             ))
         });
 
         match converted {
-            Some(line) => {
+            Some((line, lossy)) => {
                 out.push_str(&line);
                 report.cue_count += 1;
+                if lossy {
+                    report.lossy_cues += 1;
+                }
             }
             None => report.dropped_cues += 1,
         }

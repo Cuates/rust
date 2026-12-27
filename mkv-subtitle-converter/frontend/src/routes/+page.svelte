@@ -153,7 +153,7 @@
         // Large-batch warning event.
         unlistenBatch = await listen<number>(EVENT_LARGE_BATCH_WARNING, (e) => {
           toast.warning(
-            `Large batch detected: ${e.payload} MKV files. This may take a while.`,
+            `Large batch detected: ${e.payload} files. This may take a while.`,
             0 // sticky
           );
         });
@@ -284,7 +284,7 @@
         const parsed = RunSummarySchema.safeParse(rawSummary);
         if (parsed.success) {
           handleFinished(parsed.data);
-          onFinished();
+          if (!parsed.data.cancelled) onFinished();
         } else {
           toast.error('Finished payload failed validation! ' + String(parsed.error));
           handleFinished(rawSummary as Partial<RunSummary>);
@@ -491,7 +491,11 @@
 
       <!-- ===== TERMINAL LOG ===== -->
       <section class="section log-col">
-        <TerminalLog logs={pipeline.logs} maxHeight="var(--log-height)" />
+        <TerminalLog
+          logs={pipeline.logs}
+          logsDropped={pipeline.logsDropped}
+          maxHeight="var(--log-height)"
+        />
       </section>
     </div>
   </div>

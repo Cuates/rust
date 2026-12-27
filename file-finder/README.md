@@ -46,7 +46,7 @@ file-finder/
 
 1. **Input**: The user picks or pastes a folder, then sets extensions and exclusions. Rust validates them before anything else happens.
 2. **Save destination**: Rust opens the save dialog before the scan and keeps the chosen path. The frontend cannot choose where the app writes.
-3. **Scan**: Rust walks the folder on a worker thread, builds the result tree in memory, and emits `search-progress` every 100 entries.
+3. **Scan**: Rust walks the folder on a worker thread, builds the result tree in memory, and emits `search-progress` (`{ filesFound, dirsScanned }`) every 100 entries. A failed command rejects with `{ kind, message }`; the kinds are listed in `frontend/src/lib/ipc.ts`.
 4. **Export**: Rust writes the JSON to a temporary file beside the destination, then renames it into place. A failed write leaves any previous export intact.
 5. **Summary**: Only the metadata and a count of skipped paths go back to the UI, so large result trees never reach the frontend.
 
@@ -55,7 +55,8 @@ Memory use grows with the number of matching files, because the tree is held in 
 ## Search Rules
 
 - **Extensions** match in any letter case, with or without the leading dot.
-- **Exclusions** are glob patterns matched against file and folder names, ignoring letter case. They never apply to the chosen folder itself. Note that `*temp*` also excludes names such as `templates`.
+- **File names that are not matched:** a file whose whole name is the extension (such as `.xml`) has no extension in the operating system's sense, so it is never matched. A name that ends in a dot (such as `report.xml.`) is not matched either.
+- **Exclusions** are glob patterns matched against file and folder names, ignoring letter case. They never apply to the chosen folder itself. Note that `*temp*` also excludes names such as `templates`. Case is folded by simple lowercasing, so `straße` and `STRASSE` count as different names.
 - **Unreadable paths** are skipped, and the export lists them in `skippedPaths`:
 
 ```json
@@ -65,6 +66,10 @@ Memory use grows with the number of matching files, because the tree is held in 
 ```
 
 The field is left out when nothing was skipped.
+
+## Export Timestamps
+
+`metadata.startTime` and `metadata.endTime` are local time with no offset. `startTimeUtc` and `endTimeUtc` hold the same instants in UTC, ending in `Z` (for example `2026-12-26T20:33:56.925813Z`). Use those when another tool needs an unambiguous time.
 
 ## Key Features (Legacy Parity)
 
@@ -106,7 +111,7 @@ Requires Rust 1.95 or newer and Node.js 22.17 or newer (22, 24, or 26 series). R
 * **Redesign**: Fluent-style cards and controls, Lucide icons instead of emoji, a red-outline Stop button, and a Light/System/Dark switch (Dark by default, saved between launches).
 
 * **Theme Persistence**: Fixed a bug where live monitor text remained dark in Dark Mode.
-* **Title Bar Sync**: Integrated `set_window_theme` in the Rust backend to ensure the OS window frame switches along with the UI.
+* **Title Bar Sync**: The frontend sets the window theme through the Tauri window API to ensure the OS window frame switches along with the UI.
 * **Visual Alignment**: Corrected the vertical alignment of emojis and count values in the status bar using flexbox centering.
 
 ### RAM Optimization

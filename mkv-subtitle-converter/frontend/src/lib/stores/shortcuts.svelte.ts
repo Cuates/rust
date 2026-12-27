@@ -11,6 +11,9 @@ export interface Shortcut {
 
 const registry: Shortcut[] = [];
 
+/** The only shortcut that stays active while a modal dialog is open (it closes About). */
+const DIALOG_SAFE_SHORTCUT_ID = 'openAbout';
+
 // Helper to parse "Ctrl+Shift+X"
 function parseShortcutPattern(pattern: string) {
   const parts = pattern.toLowerCase().split('+');
@@ -49,7 +52,13 @@ export function handleKeydown(event: KeyboardEvent): void {
   )
     return;
 
+  // While a modal dialog is open only the About toggle works, so Ctrl+Enter cannot start a run
+  // behind a confirmation. The dialogs close themselves with Escape.
+  const dialogOpen =
+    typeof document !== 'undefined' && document.querySelector('[aria-modal="true"]') !== null;
+
   for (const shortcut of registry) {
+    if (dialogOpen && shortcut.id !== DIALOG_SAFE_SHORTCUT_ID) continue;
     if (matchesShortcut(event, shortcut.pattern)) {
       event.preventDefault();
       void shortcut.action();

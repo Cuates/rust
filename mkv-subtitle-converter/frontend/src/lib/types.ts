@@ -38,7 +38,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   concurrency: 2,
   conversion_mode: 'embedded',
   collision_policy: 'skip',
-  delete_source_srt: true,
+  delete_source_srt: false,
   shortcuts: {
     addFolder: 'Ctrl+o',
     startConversion: 'Ctrl+Enter',

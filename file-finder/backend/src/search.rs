@@ -1,18 +1,23 @@
 //! File search and JSON export. Nothing here depends on Tauri, so it can be tested directly.
 
 use glob::{Pattern, PatternError};
-use jiff::ZonedDateTime;
-use serde::Serialize;
+use jiff::{Timestamp, ZonedDateTime};
+use serde::ser::SerializeStruct;
+use serde::{Serialize, Serializer};
 use std::collections::BTreeMap;
+use std::fmt;
 use std::io::{self, BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 use walkdir::WalkDir;
 
-pub const CANCELLED: &str = "Operation cancelled by user";
+/// Name of the progress event. The frontend declares the same name in `src/lib/ipc.ts`.
+pub const SEARCH_PROGRESS_EVENT: &str = "search-progress";
 const PROGRESS_INTERVAL: usize = 100;
+const TEMP_PATH_MARKER: &str = " at path \"";
 const TIMESTAMP_FORMAT: &str = "%Y-%m-%dT%H:%M:%S%.6f";
+const TIMESTAMP_UTC_FORMAT: &str = "%Y-%m-%dT%H:%M:%S%.6fZ";
 
 #[derive(Debug, Serialize, Default)]
 #[serde(rename_all = "camelCase")]
@@ -28,6 +33,9 @@ pub struct DirectoryResult {
 pub struct Metadata {
     pub start_time: String,
     pub end_time: String,
+    /// The same instants in UTC (RFC 3339, trailing `Z`), for tools that need an unambiguous time.
+    pub start_time_utc: String,
+    pub end_time_utc: String,
     pub execution_time_seconds: f64,
     pub execution_time_formatted: String,
     pub root_directory: String,
@@ -53,7 +61,58 @@ pub struct OutputData {
     pub results: DirectoryResult,
 }
 
+/// Why a command failed. Sent to the frontend as `{ kind, message }`, so the UI switches on
+/// `kind` and shows `message`. Keep the kinds in step with `SearchErrorKind` in `src/lib/ipc.ts`.
+#[derive(Debug, Clone, PartialEq)]
+pub enum SearchError {
+    Cancelled,
+    Busy,
+    NoDestination,
+    InvalidRoot(String),
+    InvalidPattern(String),
+    SaveFailed(String),
+    Internal(String),
+}
+
+impl SearchError {
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Self::Cancelled => "cancelled",
+            Self::Busy => "busy",
+            Self::NoDestination => "noDestination",
+            Self::InvalidRoot(_) => "invalidRoot",
+            Self::InvalidPattern(_) => "invalidPattern",
+            Self::SaveFailed(_) => "saveFailed",
+            Self::Internal(_) => "internal",
+        }
+    }
+}
+
+impl fmt::Display for SearchError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Cancelled => f.write_str("Operation cancelled by user"),
+            Self::Busy => f.write_str("A search is already running"),
+            Self::NoDestination => f.write_str("No save destination selected"),
+            Self::InvalidRoot(message)
+            | Self::InvalidPattern(message)
+            | Self::SaveFailed(message)
+            | Self::Internal(message) => f.write_str(message),
+        }
+    }
+}
+
+impl Serialize for SearchError {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut error = serializer.serialize_struct("SearchError", 2)?;
+        error.serialize_field("kind", self.kind())?;
+        error.serialize_field("message", &self.to_string())?;
+        error.end()
+    }
+}
+
 #[derive(Debug, Clone, Copy, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Progress {
     pub files_found: usize,
     pub dirs_scanned: usize,
@@ -75,18 +134,29 @@ impl SearchRequest {
         root_dir: String,
         file_types: Vec<String>,
         exclude_patterns: Vec<String>,
-    ) -> Result<Self, String> {
+    ) -> Result<Self, SearchError> {
         let root = PathBuf::from(&root_dir);
+        if !root.is_absolute() {
+            return Err(SearchError::InvalidRoot(format!(
+                "Path is not absolute: {root_dir}"
+            )));
+        }
         if !root.exists() {
-            return Err(format!("Path does not exist: {root_dir}"));
+            return Err(SearchError::InvalidRoot(format!(
+                "Path does not exist: {root_dir}"
+            )));
         }
         if !root.is_dir() {
-            return Err(format!("Path is not a directory: {root_dir}"));
+            return Err(SearchError::InvalidRoot(format!(
+                "Path is not a directory: {root_dir}"
+            )));
         }
         let excludes = exclude_patterns
             .iter()
             .map(|p| {
-                compile_exclude(p).map_err(|e| format!("Invalid exclusion pattern \"{p}\": {e}"))
+                compile_exclude(p).map_err(|e| {
+                    SearchError::InvalidPattern(format!("Invalid exclusion pattern \"{p}\": {e}"))
+                })
             })
             .collect::<Result<_, _>>()?;
 
@@ -132,9 +202,10 @@ pub fn run(
     request: SearchRequest,
     cancel: &AtomicBool,
     mut on_progress: impl FnMut(Progress),
-) -> Result<OutputData, String> {
+) -> Result<OutputData, SearchError> {
     let started = Instant::now();
     let start_time = timestamp();
+    let start_time_utc = timestamp_utc();
 
     let mut progress = Progress {
         files_found: 0,
@@ -151,7 +222,7 @@ pub fn run(
 
     for entry in entries {
         if cancel.load(Ordering::SeqCst) {
-            return Err(CANCELLED.into());
+            return Err(SearchError::Cancelled);
         }
 
         match entry {
@@ -172,7 +243,10 @@ pub fn run(
                 };
                 let path = error.path().unwrap_or(&request.root);
                 if path == request.root {
-                    return Err(format!("Cannot read {}: {reason}", request.root_text));
+                    return Err(SearchError::InvalidRoot(format!(
+                        "Cannot read {}: {reason}",
+                        request.root_text
+                    )));
                 }
                 skipped_paths.push(SkippedPath {
                     path: path.to_string_lossy().into_owned(),
@@ -195,6 +269,8 @@ pub fn run(
         metadata: Metadata {
             start_time,
             end_time: timestamp(),
+            start_time_utc,
+            end_time_utc: timestamp_utc(),
             execution_time_seconds: elapsed.as_secs_f64(),
             execution_time_formatted: format_duration(elapsed),
             root_directory: request.root_text,
@@ -210,19 +286,33 @@ pub fn run(
 
 /// Writes to a temporary file beside `path`, then renames it into place, so a failed
 /// write never leaves a truncated export or destroys the previous one.
-pub fn save(path: &Path, output: &OutputData) -> Result<(), String> {
+pub fn save(path: &Path, output: &OutputData) -> Result<(), SearchError> {
     let folder = match path.parent() {
         Some(parent) if !parent.as_os_str().is_empty() => parent,
         _ => Path::new("."),
     };
-    let mut file = temp_file_in(folder).map_err(|e| format!("File creation failed: {e}"))?;
-    write_json(&mut file, output).map_err(|e| format!("Writing the JSON failed: {e}"))?;
-    file.as_file()
-        .sync_all()
-        .map_err(|e| format!("Writing the JSON failed: {e}"))?;
-    file.persist(path)
-        .map_err(|e| format!("Saving the JSON failed: {}", e.error))?;
+    let failed = |e: &io::Error| {
+        SearchError::SaveFailed(format!(
+            "Could not save to {}: {}",
+            path.display(),
+            reason(e)
+        ))
+    };
+    let mut file = temp_file_in(folder).map_err(|e| failed(&e))?;
+    write_json(&mut file, output).map_err(|e| failed(&e))?;
+    file.as_file().sync_all().map_err(|e| failed(&e))?;
+    file.persist(path).map_err(|e| failed(&e.error))?;
     Ok(())
+}
+
+/// The operating system's message for an error. `tempfile` appends ` at path "<temp file>"`
+/// to its errors, which would leak the temporary name, so that suffix is cut off.
+fn reason(error: &io::Error) -> String {
+    let text = error.to_string();
+    match text.rfind(TEMP_PATH_MARKER) {
+        Some(end) => text[..end].to_owned(),
+        None => text,
+    }
 }
 
 fn temp_file_in(folder: &Path) -> io::Result<tempfile::NamedTempFile> {
@@ -262,6 +352,10 @@ fn timestamp() -> String {
     ZonedDateTime::now().strftime(TIMESTAMP_FORMAT).to_string()
 }
 
+fn timestamp_utc() -> String {
+    Timestamp::now().strftime(TIMESTAMP_UTC_FORMAT).to_string()
+}
+
 fn format_duration(duration: Duration) -> String {
     format!(
         "{} seconds, {} milliseconds",
@@ -286,7 +380,11 @@ mod tests {
         dir
     }
 
-    fn request(root: &Path, types: &[&str], excludes: &[&str]) -> Result<SearchRequest, String> {
+    fn request(
+        root: &Path,
+        types: &[&str],
+        excludes: &[&str],
+    ) -> Result<SearchRequest, SearchError> {
         let owned = |values: &[&str]| values.iter().map(|v| v.to_string()).collect();
         SearchRequest::new(
             root.to_string_lossy().into_owned(),
@@ -322,7 +420,8 @@ mod tests {
     fn invalid_exclusions_are_rejected() {
         let dir = tree(&[]);
         let error = request(dir.path(), &[".xml"], &["*ok*", "[abc"]).unwrap_err();
-        assert!(error.contains("\"[abc\""), "{error}");
+        assert_eq!(error.kind(), "invalidPattern");
+        assert!(error.to_string().contains("\"[abc\""), "{error}");
     }
 
     #[test]
@@ -337,9 +436,23 @@ mod tests {
     fn missing_or_non_folder_roots_are_rejected() {
         let dir = tree(&["a.xml"]);
         let missing = request(&dir.path().join("nope"), &[], &[]).unwrap_err();
-        assert!(missing.starts_with("Path does not exist"));
+        assert_eq!(missing.kind(), "invalidRoot");
+        assert!(missing.to_string().starts_with("Path does not exist"));
         let file = request(&dir.path().join("a.xml"), &[], &[]).unwrap_err();
-        assert!(file.starts_with("Path is not a directory"));
+        assert_eq!(file.kind(), "invalidRoot");
+        assert!(file.to_string().starts_with("Path is not a directory"));
+    }
+
+    #[test]
+    fn relative_roots_are_rejected() {
+        for relative in [".", "..", "some/folder"] {
+            let error = request(Path::new(relative), &[], &[]).unwrap_err();
+            assert_eq!(error.kind(), "invalidRoot");
+            assert!(
+                error.to_string().starts_with("Path is not absolute"),
+                "{relative}: {error}"
+            );
+        }
     }
 
     #[test]
@@ -347,7 +460,7 @@ mod tests {
         let dir = tree(&["a.xml"]);
         let request = request(dir.path(), &[".xml"], &[]).unwrap();
         let error = run(request, &AtomicBool::new(true), |_| {}).unwrap_err();
-        assert_eq!(error, CANCELLED);
+        assert_eq!(error, SearchError::Cancelled);
     }
 
     #[test]
@@ -360,6 +473,13 @@ mod tests {
         });
         assert_eq!(json["results"], expected);
         assert_eq!(json["metadata"]["totalDirectoriesProcessed"], 2);
+        let metadata = &json["metadata"];
+        assert!(!metadata["startTime"].as_str().unwrap().ends_with('Z'));
+        for key in ["startTimeUtc", "endTimeUtc"] {
+            let value = metadata[key].as_str().unwrap();
+            assert!(value.ends_with('Z'), "{key}: {value}");
+            assert!(value.parse::<Timestamp>().is_ok(), "{key}: {value}");
+        }
         assert!(json.get("skippedPaths").is_none());
     }
 
@@ -404,6 +524,64 @@ mod tests {
         let json: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
         assert!(json["metadata"].is_object());
         assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn save_errors_name_the_destination_without_temporary_files() {
+        let dir = tree(&[]);
+        let path = dir.path().join("missing").join("export.json");
+        let error = save(&path, &search(dir.path(), &[], &[])).unwrap_err();
+        let expected = format!("Could not save to {}: ", path.display());
+        let message = error.to_string();
+        assert_eq!(error.kind(), "saveFailed");
+        assert!(message.starts_with(&expected), "{message}");
+        assert!(!message.contains(" at path"), "{message}");
+        assert!(message.contains("(os error"), "{message}");
+    }
+
+    #[test]
+    fn errors_serialize_as_kind_and_message() {
+        let cases = [
+            (
+                SearchError::Cancelled,
+                "cancelled",
+                "Operation cancelled by user",
+            ),
+            (SearchError::Busy, "busy", "A search is already running"),
+            (
+                SearchError::NoDestination,
+                "noDestination",
+                "No save destination selected",
+            ),
+            (SearchError::InvalidRoot("x".into()), "invalidRoot", "x"),
+            (
+                SearchError::InvalidPattern("y".into()),
+                "invalidPattern",
+                "y",
+            ),
+            (SearchError::SaveFailed("z".into()), "saveFailed", "z"),
+            (SearchError::Internal("w".into()), "internal", "w"),
+        ];
+        for (error, kind, message) in cases {
+            let json = serde_json::to_value(&error).unwrap();
+            assert_eq!(
+                json,
+                serde_json::json!({ "kind": kind, "message": message })
+            );
+        }
+    }
+
+    #[test]
+    fn progress_uses_camel_case_fields() {
+        let json = serde_json::to_value(Progress {
+            files_found: 3,
+            dirs_scanned: 2,
+        })
+        .unwrap();
+        assert_eq!(
+            json,
+            serde_json::json!({ "filesFound": 3, "dirsScanned": 2 })
+        );
     }
 
     #[test]
