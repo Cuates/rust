@@ -151,6 +151,13 @@ input {
   border-radius: 8px;
   border: 1px solid var(--border);
   background: var(--card);
+
+  // The search inputs sit in a form, so the form carries the spacing between fields.
+  > form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
 }
 
 .field {
