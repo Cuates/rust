@@ -19,6 +19,8 @@ interface PipelineState {
   filesProcessed: number;
   tracksConverted: number;
   logs: string[];
+  /** Lines already trimmed from the front of `logs`; keeps row keys stable. */
+  logsDropped: number;
   elapsedSeconds: number;
   elapsedMs: number;
   successReportDir: string;
@@ -45,6 +47,7 @@ export const pipeline = $state<PipelineState>({
   filesProcessed: 0,
   tracksConverted: 0,
   logs: [],
+  logsDropped: 0,
   elapsedSeconds: 0,
   elapsedMs: 0,
   successReportDir: '',
@@ -91,7 +94,7 @@ export function resetPipeline(): void {
   pipeline.srtFound = 0;
   pipeline.filesProcessed = 0;
   pipeline.tracksConverted = 0;
-  pipeline.logs = [];
+  clearLogs();
   pipeline.elapsedSeconds = 0;
   pipeline.elapsedMs = 0;
   pipeline.successReportDir = '';
@@ -110,11 +113,50 @@ export function resetPipeline(): void {
   pipeline.looseCounts = emptyCounts();
 }
 
+const MAX_LOG_LINES = 2000;
+const LOG_FLUSH_MS = 100;
+
+let pendingLogs: string[] = [];
+let logFlushTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** Moves buffered log lines into the visible log in one update. */
+export function flushLogs(): void {
+  if (logFlushTimer) {
+    clearTimeout(logFlushTimer);
+    logFlushTimer = null;
+  }
+  if (pendingLogs.length === 0) return;
+  const batch = pendingLogs;
+  pendingLogs = [];
+  // Only the newest MAX_LOG_LINES of the batch can ever stay visible.
+  const incoming = batch.length > MAX_LOG_LINES ? batch.slice(-MAX_LOG_LINES) : batch;
+  pipeline.logsDropped += batch.length - incoming.length;
+  pipeline.logs.push(...incoming);
+  const excess = pipeline.logs.length - MAX_LOG_LINES;
+  if (excess > 0) {
+    pipeline.logs.splice(0, excess);
+    pipeline.logsDropped += excess;
+  }
+}
+
+function clearLogs(): void {
+  if (logFlushTimer) {
+    clearTimeout(logFlushTimer);
+    logFlushTimer = null;
+  }
+  pendingLogs = [];
+  pipeline.logs = [];
+  pipeline.logsDropped = 0;
+}
+
+/**
+ * Queues a log line. Lines are applied in batches so a burst of backend output
+ * causes one render instead of one per line. The log keeps the newest 2000 lines.
+ */
 export function appendLog(message: string): void {
-  pipeline.logs.push(message);
-  // Cap log at 2000 lines to prevent memory bloat on very large batches.
-  if (pipeline.logs.length > 2000) {
-    pipeline.logs.shift();
+  pendingLogs.push(message);
+  if (!logFlushTimer) {
+    logFlushTimer = setTimeout(flushLogs, LOG_FLUSH_MS);
   }
 }
 
@@ -151,6 +193,7 @@ export function handleFileProcessed(
  */
 export function handleFinished(data: Partial<RunSummary>): void {
   stopPipelineTimer();
+  flushLogs();
   pipeline.status = data.cancelled ? 'cancelled' : 'done';
   pipeline.elapsedSeconds = data.seconds ?? 0;
   pipeline.elapsedMs = data.milliseconds ?? 0;
@@ -171,6 +214,7 @@ export function handleFinished(data: Partial<RunSummary>): void {
 
 export function handleCancelled(): void {
   stopPipelineTimer();
+  flushLogs();
   pipeline.status = 'cancelled';
 }
 

@@ -80,21 +80,21 @@
     <p class="hint">{UI_STRINGS.collision[collision].description}</p>
   </fieldset>
 
-  <label class={['switch-row', { muted: !deleteApplies }]}>
-    <input
-      type="checkbox"
-      role="switch"
-      bind:checked={deleteSource}
-      disabled={disabled || !deleteApplies}
-      data-testid="delete-source"
-    />
-    <span class="switch-text">
-      <span class="switch-title">{UI_STRINGS.deleteSource.label}</span>
-      <span class="switch-desc">
-        {deleteApplies ? UI_STRINGS.deleteSource.description : 'Only applies to loose .srt files.'}
+  {#if deleteApplies}
+    <label class="switch-row">
+      <input
+        type="checkbox"
+        role="switch"
+        bind:checked={deleteSource}
+        {disabled}
+        data-testid="delete-source"
+      />
+      <span class="switch-text">
+        <span class="switch-title">{UI_STRINGS.deleteSource.label}</span>
+        <span class="switch-desc">{UI_STRINGS.deleteSource.description}</span>
       </span>
-    </span>
-  </label>
+    </label>
+  {/if}
 </section>
 
 <style lang="scss">
@@ -286,11 +286,6 @@
     gap: 10px;
     align-items: flex-start;
     cursor: pointer;
-
-    &.muted {
-      opacity: 0.55;
-      cursor: not-allowed;
-    }
 
     input {
       appearance: none;

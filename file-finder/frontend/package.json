@@ -19,8 +19,7 @@
   "dependencies": {
     "@lucide/svelte": "^1.96.0",
     "@tauri-apps/api": "^2.13.0",
-    "@tauri-apps/plugin-dialog": "^2.9.0",
-    "@tauri-apps/plugin-opener": "^2.7.3"
+    "@tauri-apps/plugin-dialog": "^2.9.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

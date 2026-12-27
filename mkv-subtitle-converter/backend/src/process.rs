@@ -190,6 +190,11 @@ pub fn parse_ffprobe_output(stdout: &[u8]) -> Result<Vec<SubtitleStream>, AppErr
     Ok(streams)
 }
 
+/// ffprobe only reads headers, so a minute means the file or disk is stuck.
+const FFPROBE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
+/// Longest time one subtitle track extraction may take before it is stopped.
+const FFMPEG_EXTRACT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30 * 60);
+
 pub async fn run_ffprobe_subtitle_streams<R: tauri::Runtime>(
     app: &AppHandle<R>,
     file_path: &Path,
@@ -202,24 +207,46 @@ pub async fn run_ffprobe_subtitle_streams<R: tauri::Runtime>(
             message: e.to_string(),
         })?;
 
-    let output = sidecar
-        .args([
-            "-v",
-            "error",
-            "-select_streams",
-            "s",
-            "-show_entries",
-            "stream=index,codec_name:stream_tags=language,title:disposition=default,forced",
-            "-of",
-            "json",
-            &file_path.to_string_lossy(),
-        ])
-        .output()
-        .await
-        .map_err(|e| AppError::FfprobeFailed {
+    let output = tokio::time::timeout(
+        FFPROBE_TIMEOUT,
+        sidecar
+            .args([
+                "-v",
+                "error",
+                "-select_streams",
+                "s",
+                "-show_entries",
+                "stream=index,codec_name:stream_tags=language,title:disposition=default,forced",
+                "-of",
+                "json",
+                &file_path.to_string_lossy(),
+            ])
+            .output(),
+    )
+    .await
+    .map_err(|_| AppError::FfprobeFailed {
+        file: file_path.to_string_lossy().into_owned(),
+        message: format!("timed out after {} seconds", FFPROBE_TIMEOUT.as_secs()),
+    })?
+    .map_err(|e| AppError::FfprobeFailed {
+        file: file_path.to_string_lossy().into_owned(),
+        message: e.to_string(),
+    })?;
+
+    // ffprobe prints `{}` and exits non-zero for a corrupt, empty or non-MKV file. Treating that
+    // as "no subtitle tracks" would hide a broken file from the failure report.
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let detail = stderr.lines().next().unwrap_or("").trim();
+        return Err(AppError::FfprobeFailed {
             file: file_path.to_string_lossy().into_owned(),
-            message: e.to_string(),
-        })?;
+            message: if detail.is_empty() {
+                format!("ffprobe exited with {:?}", output.status.code())
+            } else {
+                detail.to_string()
+            },
+        });
+    }
 
     parse_ffprobe_output(&output.stdout)
 }
@@ -268,21 +295,49 @@ pub async fn run_ffmpeg_extract_subtitle<R: tauri::Runtime>(
     }
 
     let mut success = false;
+    let deadline = tokio::time::Instant::now() + FFMPEG_EXTRACT_TIMEOUT;
+    // Why the wait ended early, if it did: the child is stopped below before returning.
+    let mut stopped: Option<AppError> = None;
 
-    while let Some(event) = rx.recv().await {
-        if cancel_token.is_cancelled() {
-            return Err(AppError::Aborted);
-        }
-        if let CommandEvent::Terminated(payload) = event {
-            success = payload.code == Some(0);
-            break;
+    loop {
+        tokio::select! {
+            _ = cancel_token.cancelled() => {
+                stopped = Some(AppError::Aborted);
+                break;
+            }
+            _ = tokio::time::sleep_until(deadline) => {
+                stopped = Some(AppError::Process {
+                    message: format!(
+                        "ffmpeg timed out after {} minutes on {}",
+                        FFMPEG_EXTRACT_TIMEOUT.as_secs() / 60,
+                        input_mkv.display()
+                    ),
+                });
+                break;
+            }
+            event = rx.recv() => match event {
+                Some(CommandEvent::Terminated(payload)) => {
+                    success = payload.code == Some(0);
+                    break;
+                }
+                Some(_) => {}
+                None => break,
+            },
         }
     }
 
     {
         let state = app.state::<AppState>();
         let mut session = state.process.lock().await;
-        session.children.remove(&tracking_path);
+        if let Some(child) = session.children.remove(&tracking_path)
+            && stopped.is_some()
+        {
+            let _ = child.kill();
+        }
+    }
+
+    if let Some(err) = stopped {
+        return Err(err);
     }
 
     Ok(success)
@@ -291,6 +346,25 @@ pub async fn run_ffmpeg_extract_subtitle<R: tauri::Runtime>(
 // -----------------------------------------------------------------------------
 // Single-File Processing
 // -----------------------------------------------------------------------------
+
+/// Longest language tag kept in an output file name.
+const MAX_LANGUAGE_TAG_LEN: usize = 12;
+/// Language tag used when the stream's own tag is empty or unsafe.
+const UNDETERMINED_LANGUAGE: &str = "und";
+
+/// Reduces a language tag read from a file to a safe file-name component.
+/// The tag is untrusted: it may contain path separators or `..`.
+fn sanitize_language_tag(language: &str) -> String {
+    let tag = language.trim();
+    let is_safe = !tag.is_empty()
+        && tag.len() <= MAX_LANGUAGE_TAG_LEN
+        && tag.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
+    if is_safe {
+        tag.to_string()
+    } else {
+        UNDETERMINED_LANGUAGE.to_string()
+    }
+}
 
 /// File names for one embedded track: the intermediate SRT and the final ASS.
 /// These names are part of the app's output and must not change between releases.
@@ -308,8 +382,18 @@ pub fn embedded_track_filenames(file_stem: &str, stream: &SubtitleStream) -> (St
     );
     (
         format!("{}_extracted.srt", base_name),
-        format!("{}.{}.ass", base_name, stream.language),
+        format!(
+            "{}.{}.ass",
+            base_name,
+            sanitize_language_tag(&stream.language)
+        ),
     )
+}
+
+/// A file goes into the history (and is skipped next time) only when something was converted and
+/// nothing failed, so a file with a failed track is tried again on the next run.
+fn should_record_history(converted_tracks: usize, failed_tracks: usize) -> bool {
+    converted_tracks > 0 && failed_tracks == 0
 }
 
 /// Result of converting one embedded subtitle track.
@@ -667,7 +751,7 @@ pub async fn process_one_mkv_file<R: tauri::Runtime>(
                 Vec::new(),
                 vec![crate::models::FailedFile {
                     path: path_str.clone(),
-                    reason: format!("FFprobe failed: {}", file_name),
+                    reason: format!("FFprobe failed for {}: {}", file_name, e),
                 }],
                 FileOutcome::Processed,
             ));
@@ -933,7 +1017,7 @@ pub async fn process_one_mkv_file<R: tauri::Runtime>(
         root_directory: Some(root_dir.to_string()),
     });
 
-    if !conv_list.is_empty() {
+    if should_record_history(conv_list.len(), fail_list.len()) {
         new_history_records
             .lock()
             .await
@@ -983,6 +1067,45 @@ mod tests {
                 .1
                 .starts_with("M_track3_unnamed_")
         );
+    }
+
+    #[test]
+    fn test_history_is_recorded_only_for_fully_successful_files() {
+        assert!(should_record_history(2, 0));
+        assert!(!should_record_history(2, 1));
+        assert!(!should_record_history(0, 1));
+        assert!(!should_record_history(0, 0));
+    }
+
+    #[test]
+    fn test_language_tag_cannot_escape_output_folder() {
+        for evil in [
+            "..\\..\\x",
+            "../x",
+            "a/b",
+            "a\\b",
+            "..",
+            "",
+            "  ",
+            "waytoolonglanguage",
+            "e\u{301}n",
+        ] {
+            let stream = SubtitleStream {
+                index: 1,
+                codec: "subrip".into(),
+                language: evil.into(),
+                title: "t".into(),
+                default_flag: 0,
+                forced_flag: 0,
+            };
+            let (srt, ass) = embedded_track_filenames("M", &stream);
+            for name in [srt, ass.clone()] {
+                assert!(!name.contains('/') && !name.contains('\\'), "{name}");
+            }
+            assert!(ass.ends_with(".und.ass"), "{ass}");
+        }
+        assert_eq!(sanitize_language_tag("pt-BR"), "pt-BR");
+        assert_eq!(sanitize_language_tag(" eng "), "eng");
     }
 
     #[test]

@@ -19,6 +19,7 @@
   import { goto } from '$app/navigation';
   import CommandPalette from '#lib/components/CommandPalette.svelte';
   import { paletteState, registerCommand } from '#lib/stores/commands.svelte.ts';
+  import { showErrorBanner } from '#lib/utils/errorBanner.ts';
 
   let { children } = $props();
 
@@ -46,11 +47,12 @@
   onMount(() => {
     window.onerror = function (msg, url, lineNo, columnNo, error) {
       console.error('GLOBAL ERROR:', msg, error);
-      document.body.innerHTML += `<div style="position:fixed;top:0;left:0;z-index:9999;background:red;color:white;padding:10px;">ERROR: ${msg} ${error?.stack}</div>`;
+      showErrorBanner('ERROR', `${String(msg)} ${error?.stack ?? ''}`.trim());
       return false;
     };
     window.addEventListener('unhandledrejection', function (event) {
-      document.body.innerHTML += `<div style="position:fixed;top:0;left:0;z-index:9999;background:red;color:white;padding:10px;">PROMISE ERROR: ${event.reason}</div>`;
+      console.error('UNHANDLED REJECTION:', event.reason);
+      showErrorBanner('PROMISE ERROR', String(event.reason));
     });
 
     try {
