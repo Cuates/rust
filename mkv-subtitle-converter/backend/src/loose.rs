@@ -68,6 +68,11 @@ fn output_is_verified(path: &Path, expected_cues: usize) -> bool {
     }
 }
 
+/// True when the file is marked read-only; the user protected it, so it is never deleted.
+fn is_read_only(path: &Path) -> bool {
+    std::fs::metadata(path).is_ok_and(|m| m.permissions().readonly())
+}
+
 /// Converts one loose SRT.
 ///
 /// The source is permanently deleted only when `delete_source` is set and all of these hold:
@@ -111,6 +116,10 @@ pub fn convert_loose_srt(
         SourceFate::KeptUnsafe("encoding was guessed")
     } else if report.dropped_cues > 0 {
         SourceFate::KeptUnsafe("some cues could not be converted")
+    } else if report.lossy_cues > 0 {
+        SourceFate::KeptUnsafe("some formatting could not be carried over")
+    } else if is_read_only(src) {
+        SourceFate::KeptUnsafe("source file is read-only")
     } else if cancel.is_cancelled() {
         SourceFate::KeptUnsafe("run was cancelled")
     } else if !output_is_verified(&output, report.cue_count) {
@@ -237,6 +246,52 @@ mod tests {
             }
         ));
         assert!(src.exists());
+    }
+
+    #[test]
+    fn keeps_source_when_formatting_would_be_lost() {
+        let cases = [
+            "1\n00:00:01,000 --> 00:00:02,000\n<font color=\"red\">Hi</font>\n",
+            "1\n00:00:01,000 --> 00:00:02,000 X1:0 X2:9\nHi\n",
+            "1\n00:00:01,000 --> 00:00:02,000\nPath C:\\New\\Notes\n",
+        ];
+        for (i, text) in cases.iter().enumerate() {
+            let dir = tempfile::tempdir().unwrap();
+            let src = write(dir.path(), &format!("c{i}.srt"), text.as_bytes());
+            let out = run(&src, CollisionPolicy::Skip, true).unwrap();
+            assert!(
+                matches!(
+                    out,
+                    LooseOutcome::Converted {
+                        source: SourceFate::KeptUnsafe(_),
+                        ..
+                    }
+                ),
+                "case {i}: {out:?}"
+            );
+            assert!(src.exists(), "case {i}");
+        }
+    }
+
+    #[test]
+    fn keeps_a_read_only_source() {
+        let dir = tempfile::tempdir().unwrap();
+        let src = write(dir.path(), "ro.srt", GOOD.as_bytes());
+        let mut perms = std::fs::metadata(&src).unwrap().permissions();
+        perms.set_readonly(true);
+        std::fs::set_permissions(&src, perms.clone()).unwrap();
+        let out = run(&src, CollisionPolicy::Skip, true).unwrap();
+        assert!(matches!(
+            out,
+            LooseOutcome::Converted {
+                source: SourceFate::KeptUnsafe(_),
+                ..
+            }
+        ));
+        assert!(src.exists());
+        #[allow(clippy::permissions_set_readonly_false)]
+        perms.set_readonly(false);
+        std::fs::set_permissions(&src, perms).unwrap();
     }
 
     #[test]

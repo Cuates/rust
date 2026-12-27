@@ -491,7 +491,11 @@
 
       <!-- ===== TERMINAL LOG ===== -->
       <section class="section log-col">
-        <TerminalLog logs={pipeline.logs} maxHeight="var(--log-height)" />
+        <TerminalLog
+          logs={pipeline.logs}
+          logsDropped={pipeline.logsDropped}
+          maxHeight="var(--log-height)"
+        />
       </section>
     </div>
   </div>

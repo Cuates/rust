@@ -1,7 +1,7 @@
 //! File search and JSON export. Nothing here depends on Tauri, so it can be tested directly.
 
 use glob::{Pattern, PatternError};
-use jiff::ZonedDateTime;
+use jiff::{Timestamp, ZonedDateTime};
 use serde::Serialize;
 use std::collections::BTreeMap;
 use std::io::{self, BufWriter, Write};
@@ -12,7 +12,9 @@ use walkdir::WalkDir;
 
 pub const CANCELLED: &str = "Operation cancelled by user";
 const PROGRESS_INTERVAL: usize = 100;
+const TEMP_PATH_MARKER: &str = " at path \"";
 const TIMESTAMP_FORMAT: &str = "%Y-%m-%dT%H:%M:%S%.6f";
+const TIMESTAMP_UTC_FORMAT: &str = "%Y-%m-%dT%H:%M:%S%.6fZ";
 
 #[derive(Debug, Serialize, Default)]
 #[serde(rename_all = "camelCase")]
@@ -28,6 +30,9 @@ pub struct DirectoryResult {
 pub struct Metadata {
     pub start_time: String,
     pub end_time: String,
+    /// The same instants in UTC (RFC 3339, trailing `Z`), for tools that need an unambiguous time.
+    pub start_time_utc: String,
+    pub end_time_utc: String,
     pub execution_time_seconds: f64,
     pub execution_time_formatted: String,
     pub root_directory: String,
@@ -77,6 +82,9 @@ impl SearchRequest {
         exclude_patterns: Vec<String>,
     ) -> Result<Self, String> {
         let root = PathBuf::from(&root_dir);
+        if !root.is_absolute() {
+            return Err(format!("Path is not absolute: {root_dir}"));
+        }
         if !root.exists() {
             return Err(format!("Path does not exist: {root_dir}"));
         }
@@ -135,6 +143,7 @@ pub fn run(
 ) -> Result<OutputData, String> {
     let started = Instant::now();
     let start_time = timestamp();
+    let start_time_utc = timestamp_utc();
 
     let mut progress = Progress {
         files_found: 0,
@@ -195,6 +204,8 @@ pub fn run(
         metadata: Metadata {
             start_time,
             end_time: timestamp(),
+            start_time_utc,
+            end_time_utc: timestamp_utc(),
             execution_time_seconds: elapsed.as_secs_f64(),
             execution_time_formatted: format_duration(elapsed),
             root_directory: request.root_text,
@@ -215,14 +226,22 @@ pub fn save(path: &Path, output: &OutputData) -> Result<(), String> {
         Some(parent) if !parent.as_os_str().is_empty() => parent,
         _ => Path::new("."),
     };
-    let mut file = temp_file_in(folder).map_err(|e| format!("File creation failed: {e}"))?;
-    write_json(&mut file, output).map_err(|e| format!("Writing the JSON failed: {e}"))?;
-    file.as_file()
-        .sync_all()
-        .map_err(|e| format!("Writing the JSON failed: {e}"))?;
-    file.persist(path)
-        .map_err(|e| format!("Saving the JSON failed: {}", e.error))?;
+    let failed = |e: &io::Error| format!("Could not save to {}: {}", path.display(), reason(e));
+    let mut file = temp_file_in(folder).map_err(|e| failed(&e))?;
+    write_json(&mut file, output).map_err(|e| failed(&e))?;
+    file.as_file().sync_all().map_err(|e| failed(&e))?;
+    file.persist(path).map_err(|e| failed(&e.error))?;
     Ok(())
+}
+
+/// The operating system's message for an error. `tempfile` appends ` at path "<temp file>"`
+/// to its errors, which would leak the temporary name, so that suffix is cut off.
+fn reason(error: &io::Error) -> String {
+    let text = error.to_string();
+    match text.rfind(TEMP_PATH_MARKER) {
+        Some(end) => text[..end].to_owned(),
+        None => text,
+    }
 }
 
 fn temp_file_in(folder: &Path) -> io::Result<tempfile::NamedTempFile> {
@@ -260,6 +279,10 @@ fn sort_all_files(node: &mut DirectoryResult) {
 
 fn timestamp() -> String {
     ZonedDateTime::now().strftime(TIMESTAMP_FORMAT).to_string()
+}
+
+fn timestamp_utc() -> String {
+    Timestamp::now().strftime(TIMESTAMP_UTC_FORMAT).to_string()
 }
 
 fn format_duration(duration: Duration) -> String {
@@ -343,6 +366,17 @@ mod tests {
     }
 
     #[test]
+    fn relative_roots_are_rejected() {
+        for relative in [".", "..", "some/folder"] {
+            let error = request(Path::new(relative), &[], &[]).unwrap_err();
+            assert!(
+                error.starts_with("Path is not absolute"),
+                "{relative}: {error}"
+            );
+        }
+    }
+
+    #[test]
     fn cancelling_stops_the_scan() {
         let dir = tree(&["a.xml"]);
         let request = request(dir.path(), &[".xml"], &[]).unwrap();
@@ -360,6 +394,13 @@ mod tests {
         });
         assert_eq!(json["results"], expected);
         assert_eq!(json["metadata"]["totalDirectoriesProcessed"], 2);
+        let metadata = &json["metadata"];
+        assert!(!metadata["startTime"].as_str().unwrap().ends_with('Z'));
+        for key in ["startTimeUtc", "endTimeUtc"] {
+            let value = metadata[key].as_str().unwrap();
+            assert!(value.ends_with('Z'), "{key}: {value}");
+            assert!(value.parse::<Timestamp>().is_ok(), "{key}: {value}");
+        }
         assert!(json.get("skippedPaths").is_none());
     }
 
@@ -404,6 +445,17 @@ mod tests {
         let json: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
         assert!(json["metadata"].is_object());
         assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn save_errors_name_the_destination_without_temporary_files() {
+        let dir = tree(&[]);
+        let path = dir.path().join("missing").join("export.json");
+        let error = save(&path, &search(dir.path(), &[], &[])).unwrap_err();
+        let expected = format!("Could not save to {}: ", path.display());
+        assert!(error.starts_with(&expected), "{error}");
+        assert!(!error.contains(" at path"), "{error}");
+        assert!(error.contains("(os error"), "{error}");
     }
 
     #[test]
