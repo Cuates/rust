@@ -36,13 +36,21 @@ pub fn app_builder<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Buil
 
             // Initialize the SQLite history database.
             let state = handle.state::<AppState>();
-            match crate::history::init_db(&handle) {
-                Ok(conn) => {
+            // The page is not loaded yet, so an event emitted here would be lost. The message is
+            // kept in the state and the page asks for it with `get_history_notice`.
+            match crate::history::init_db_recovering(&handle) {
+                Ok((conn, notice)) => {
                     *state.db.blocking_lock() = Some(conn);
+                    if let Some(msg) = notice {
+                        tracing::error!("{}", msg);
+                        *state.db_notice.lock().unwrap_or_else(|e| e.into_inner()) = Some(msg);
+                    }
                 }
                 Err(e) => {
                     tracing::error!("Failed to initialize history database: {:?}", e);
-                    let _ = handle.emit(EVENT_DB_INIT_FAILED, e.to_string());
+                    let msg = format!("The processing history is unavailable: {}", e);
+                    *state.db_notice.lock().unwrap_or_else(|e| e.into_inner()) = Some(msg.clone());
+                    let _ = handle.emit(EVENT_DB_INIT_FAILED, msg);
                 }
             }
 
@@ -100,6 +108,7 @@ pub fn app_builder<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Buil
             commands::save_log_file,
             commands::get_history_count,
             commands::clear_processing_history,
+            commands::get_history_notice,
             commands::read_report_file,
         ])
 }

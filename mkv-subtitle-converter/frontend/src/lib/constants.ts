@@ -10,6 +10,7 @@ export const CMD_GET_HISTORY_COUNT = 'get_history_count';
 export const CMD_READ_SESSION_LOG = 'read_session_log';
 export const CMD_SAVE_LOG_FILE = 'save_log_file';
 export const CMD_CLEAR_PROCESSING_HISTORY = 'clear_processing_history';
+export const CMD_GET_HISTORY_NOTICE = 'get_history_notice';
 
 // Tauri event names — keep in sync with backend src/constants.rs
 export const EVENT_PROCESS_LOG = 'process-log';

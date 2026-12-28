@@ -874,13 +874,25 @@ pub async fn clear_processing_history<R: tauri::Runtime>(
         if let Some(db) = db_mutex.as_ref() {
             crate::history::clear_history(db)
         } else {
-            Ok(())
+            Err(AppError::Process {
+                message: "The processing history is unavailable.".into(),
+            })
         }
     })
     .await
     .map_err(|e| AppError::Process {
         message: format!("Task join error: {}", e),
     })?
+}
+
+/// A message about the history database for the page to show once at start-up, if any.
+#[tauri::command]
+pub fn get_history_notice(state: tauri::State<'_, AppState>) -> Option<String> {
+    state
+        .db_notice
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .take()
 }
 
 #[derive(Debug, PartialEq, Eq)]
