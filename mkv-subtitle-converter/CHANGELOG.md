@@ -41,6 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **Damaged history database**: a history database that cannot be opened is now set aside as `history.db.damaged-<time>` and replaced with a new one, and the app shows a message at start-up (the old event was sent before the page could receive it). Clear History now reports an error when the history is unavailable instead of silently doing nothing.
+- **Cancel with Overwrite**: cancelling a run no longer deletes an `.ass` file that the run had replaced. Only outputs that did not exist before the run are removed when it is cancelled.
 - **Cmd key on macOS**: shortcuts can now use the Meta (Cmd) key, the Settings capture field records it, and on macOS Cmd also triggers the default Ctrl shortcuts. Not tested on a Mac.
 - **Large display scaling**: the header buttons now wrap below the title instead of running off the right edge at 200% zoom.
 - **Dialog names**: the confirmation dialog now has an accessible name and description for screen readers.

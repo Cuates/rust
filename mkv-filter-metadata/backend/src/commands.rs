@@ -396,6 +396,16 @@ fn validate_output_extension(extension: &str) -> Result<(), AppError> {
 }
 
 fn validate_payload(payload: &VideoPipelinePayload) -> Result<(), AppError> {
+    if let Some(dir) = payload
+        .input_directories
+        .iter()
+        .find(|dir| !Path::new(dir).is_absolute())
+    {
+        return Err(AppError::Process(format!(
+            "Input directory must be an absolute path: '{}'",
+            dir
+        )));
+    }
     validate_character_list(&payload.file_extensions, "file extension", false)?;
     validate_character_list(&payload.subtitle_tracks, "subtitle track", true)?;
 
@@ -1825,7 +1835,7 @@ mod tests {
             ConversionMode, Preset, StorageType, VideoCodec, VideoPipelinePayload,
         };
         let mut payload = VideoPipelinePayload {
-            input_directories: vec!["/dummy".into()],
+            input_directories: vec![std::env::temp_dir().to_string_lossy().into_owned()],
             file_extensions: "mkv".into(),
             recursive: true,
             subtitle_tracks: "eng".into(),
@@ -1927,7 +1937,7 @@ mod tests {
     fn concurrency_must_be_in_range() {
         use crate::models::{Preset, StorageType, VideoCodec};
         let mut payload = VideoPipelinePayload {
-            input_directories: vec!["/dummy".into()],
+            input_directories: vec![std::env::temp_dir().to_string_lossy().into_owned()],
             file_extensions: "mkv".into(),
             recursive: false,
             subtitle_tracks: "eng".into(),
@@ -1948,6 +1958,11 @@ mod tests {
         assert!(validate_payload(&payload).is_err());
         payload.remux_concurrency = MAX_CONCURRENCY;
         assert!(validate_payload(&payload).is_ok());
+
+        payload.input_directories = vec!["relative/dir".into()];
+        assert!(validate_payload(&payload).is_err());
+        payload.input_directories = vec!["-rf".into()];
+        assert!(validate_payload(&payload).is_err());
     }
 
     #[test]
