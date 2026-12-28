@@ -811,11 +811,24 @@ pub async fn read_session_log<R: tauri::Runtime>(app: AppHandle<R>) -> Result<St
         .map_err(AppError::Io)
 }
 
+/// The save dialog offers only `.log` files, so any other destination is refused.
+pub fn is_log_destination(path: &str) -> bool {
+    Path::new(path)
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("log"))
+}
+
 #[tauri::command]
 pub async fn save_log_file<R: tauri::Runtime>(
     app: AppHandle<R>,
     path: String,
 ) -> Result<(), AppError> {
+    if !is_log_destination(&path) {
+        return Err(AppError::Process {
+            message: "The log can only be saved to a .log file.".into(),
+        });
+    }
     flush_log_writer(&app);
 
     let log_dir = app.path().app_log_dir().map_err(|e| AppError::Process {
@@ -1119,6 +1132,15 @@ mod tests {
         let status = reports.remove(&path_str).unwrap();
         assert!(status.has_success);
         assert!(status.has_failure);
+    }
+
+    #[test]
+    fn test_is_log_destination() {
+        assert!(is_log_destination("C:/x/session.log"));
+        assert!(is_log_destination("/tmp/Session.LOG"));
+        assert!(!is_log_destination("C:/Windows/system.ini"));
+        assert!(!is_log_destination("/home/u/.bashrc"));
+        assert!(!is_log_destination("noextension"));
     }
 
     #[test]

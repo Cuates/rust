@@ -198,7 +198,9 @@ const FFMPEG_EXTRACT_TIMEOUT: std::time::Duration = std::time::Duration::from_se
 pub async fn run_ffprobe_subtitle_streams<R: tauri::Runtime>(
     app: &AppHandle<R>,
     file_path: &Path,
+    cancel_token: &tokio_util::sync::CancellationToken,
 ) -> Result<Vec<SubtitleStream>, AppError> {
+    let file_display = file_path.to_string_lossy().into_owned();
     let sidecar = app
         .shell()
         .sidecar("ffprobe")
@@ -207,48 +209,99 @@ pub async fn run_ffprobe_subtitle_streams<R: tauri::Runtime>(
             message: e.to_string(),
         })?;
 
-    let output = tokio::time::timeout(
-        FFPROBE_TIMEOUT,
-        sidecar
-            .args([
-                "-v",
-                "error",
-                "-select_streams",
-                "s",
-                "-show_entries",
-                "stream=index,codec_name:stream_tags=language,title:disposition=default,forced",
-                "-of",
-                "json",
-                &file_path.to_string_lossy(),
-            ])
-            .output(),
-    )
-    .await
-    .map_err(|_| AppError::FfprobeFailed {
-        file: file_path.to_string_lossy().into_owned(),
-        message: format!("timed out after {} seconds", FFPROBE_TIMEOUT.as_secs()),
-    })?
-    .map_err(|e| AppError::FfprobeFailed {
-        file: file_path.to_string_lossy().into_owned(),
-        message: e.to_string(),
-    })?;
+    let (mut rx, child) = sidecar
+        .args([
+            "-v",
+            "error",
+            "-select_streams",
+            "s",
+            "-show_entries",
+            "stream=index,codec_name:stream_tags=language,title:disposition=default,forced",
+            "-of",
+            "json",
+            &file_display,
+        ])
+        .spawn()
+        .map_err(|e| AppError::FfprobeFailed {
+            file: file_display.clone(),
+            message: e.to_string(),
+        })?;
+
+    // The child is tracked so that Stop can end it, like an ffmpeg extraction.
+    let tracking_path = file_path.to_path_buf();
+    {
+        let state = app.state::<AppState>();
+        let mut session = state.process.lock().await;
+        session.children.insert(tracking_path.clone(), child);
+    }
+
+    let mut stdout: Vec<u8> = Vec::new();
+    let mut stderr: Vec<u8> = Vec::new();
+    let mut exit_code: Option<i32> = None;
+    let mut stopped: Option<AppError> = None;
+    let deadline = tokio::time::Instant::now() + FFPROBE_TIMEOUT;
+
+    loop {
+        tokio::select! {
+            _ = cancel_token.cancelled() => {
+                stopped = Some(AppError::Aborted);
+                break;
+            }
+            _ = tokio::time::sleep_until(deadline) => {
+                stopped = Some(AppError::FfprobeFailed {
+                    file: file_display.clone(),
+                    message: format!("timed out after {} seconds", FFPROBE_TIMEOUT.as_secs()),
+                });
+                break;
+            }
+            event = rx.recv() => match event {
+                Some(CommandEvent::Stdout(line)) => {
+                    stdout.extend_from_slice(&line);
+                    stdout.push(b'\n');
+                }
+                Some(CommandEvent::Stderr(line)) => {
+                    stderr.extend_from_slice(&line);
+                    stderr.push(b'\n');
+                }
+                Some(CommandEvent::Terminated(payload)) => {
+                    exit_code = payload.code;
+                    break;
+                }
+                Some(_) => {}
+                None => break,
+            },
+        }
+    }
+
+    {
+        let state = app.state::<AppState>();
+        let mut session = state.process.lock().await;
+        if let Some(child) = session.children.remove(&tracking_path)
+            && stopped.is_some()
+        {
+            let _ = child.kill();
+        }
+    }
+    if let Some(err) = stopped {
+        return Err(err);
+    }
 
     // ffprobe prints `{}` and exits non-zero for a corrupt, empty or non-MKV file. Treating that
     // as "no subtitle tracks" would hide a broken file from the failure report.
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
+    if exit_code != Some(0) {
+        let stderr = String::from_utf8_lossy(&stderr);
         let detail = stderr.lines().next().unwrap_or("").trim();
         return Err(AppError::FfprobeFailed {
-            file: file_path.to_string_lossy().into_owned(),
+            file: file_display,
             message: if detail.is_empty() {
-                format!("ffprobe exited with {:?}", output.status.code())
+                format!("ffprobe exited with {:?}", exit_code)
             } else {
                 detail.to_string()
             },
         });
     }
 
-    parse_ffprobe_output(&output.stdout)
+    parse_ffprobe_output(&stdout)
 }
 
 // -----------------------------------------------------------------------------
@@ -337,6 +390,9 @@ pub async fn run_ffmpeg_extract_subtitle<R: tauri::Runtime>(
     }
 
     if let Some(err) = stopped {
+        // The child was killed, so its partial output is of no use. A file that is still locked
+        // is removed by the sweep at the start of the next run.
+        let _ = tokio::fs::remove_file(output_srt).await;
         return Err(err);
     }
 
@@ -732,8 +788,9 @@ pub async fn process_one_mkv_file<R: tauri::Runtime>(
 
     append_log(app, format!("🔍 Probing: {}", file_name));
 
-    let streams = match run_ffprobe_subtitle_streams(app, file_path).await {
+    let streams = match run_ffprobe_subtitle_streams(app, file_path, cancel_token).await {
         Ok(s) => s,
+        Err(AppError::Aborted) => return Err(AppError::Aborted),
         Err(e) => {
             append_log(
                 app,

@@ -57,14 +57,18 @@
     // The listeners register asynchronously. If the layout is torn down first, a listener that
     // resolves late must be removed right away instead of leaking.
     let destroyed = false;
+    let onSystemThemeChange: ((e: MediaQueryListEvent) => void) | undefined;
+    let removeThemeListener: (() => void) | undefined;
 
     (async () => {
       if (typeof window !== 'undefined') {
         const mql = window.matchMedia('(prefers-color-scheme: dark)');
         systemPrefersDark = mql.matches;
-        mql.addEventListener('change', (e) => {
+        onSystemThemeChange = (e) => {
           systemPrefersDark = e.matches;
-        });
+        };
+        mql.addEventListener('change', onSystemThemeChange);
+        removeThemeListener = () => mql.removeEventListener('change', onSystemThemeChange!);
       }
 
       // Show the window now that the UI is ready (avoids blank-screen flash on startup).
@@ -125,6 +129,7 @@
 
     return () => {
       destroyed = true;
+      removeThemeListener?.();
       window.removeEventListener('keydown', handleKeydown);
       if (unlistenLog) unlistenLog();
       if (unlistenDbFail) unlistenDbFail();

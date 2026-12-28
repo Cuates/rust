@@ -40,6 +40,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Stricter security policy**: inline styles are no longer allowed by the content security policy (static styles moved into classes), and the opener permission is limited to opening web links. Saving the log is limited to `.log` files.
+- **Stop during probing**: Stop now also ends an FFprobe that is still reading a file, and a timed-out or stopped FFmpeg extraction removes its temporary file.
+- **Dropped files**: dropping something that is not a folder shows a message instead of queuing it and failing the whole run later.
 - **Cmd key on macOS**: shortcuts can now use the Meta (Cmd) key, the Settings capture field records it, and on macOS Cmd also triggers the default Ctrl shortcuts. Not tested on a Mac.
 - **Large display scaling**: the header buttons now wrap below the title instead of running off the right edge at 200% zoom.
 - **Dialog names**: the confirmation dialog now has an accessible name and description for screen readers.

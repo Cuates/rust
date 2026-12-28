@@ -294,8 +294,7 @@
         </div>
         <span class="slider-desc">Number of files recorded in processing history.</span>
         <button
-          class="btn btn-danger btn-outline mt-4"
-          style="width: fit-content;"
+          class="btn btn-danger btn-outline mt-4 fit-width"
           onclick={() => (showHistoryConfirm = true)}
           disabled={historyCount === 0}
         >
@@ -311,10 +310,7 @@
       <div class="shortcut-list">
         {#each Object.entries(config.shortcuts) as [id, pattern], i (id)}
           <div
-            class="shortcut-row"
-            style={i === Object.keys(config.shortcuts).length - 1
-              ? 'border-bottom: none; padding-bottom: 0;'
-              : ''}
+            class={['shortcut-row', { 'last-row': i === Object.keys(config.shortcuts).length - 1 }]}
           >
             <span class="shortcut-desc">{shortcutDescriptions[id] || id}:</span>
             {#if editingShortcut === id}
@@ -364,6 +360,15 @@
 </main>
 
 <style lang="scss">
+  .fit-width {
+    width: fit-content;
+  }
+
+  .shortcut-row.last-row {
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+
   .page {
     max-width: 860px;
     margin: 0 auto;
