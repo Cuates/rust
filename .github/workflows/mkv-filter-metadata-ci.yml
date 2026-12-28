@@ -12,6 +12,9 @@ on:
       - 'mkv-filter-metadata/**'
       - '.github/workflows/mkv-filter-metadata-ci.yml'
 
+permissions:
+  contents: read
+
 jobs:
   lint:
     name: Lint & Check
