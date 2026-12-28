@@ -57,6 +57,7 @@ mkv-filter-metadata/
 │   ├── architecture.md           # Architecture overview and tree structure
 │   ├── distribution.md           # Production build and distribution guide
 │   ├── scaffolding.md            # Prerequisites and setup instructions
+│   ├── screenshots/              # README screenshots, named NN-view-theme.png
 │   ├── troubleshooting.md        # Common pitfalls and issues
 │   └── adr/                      # Architecture Decision Records
 │       ├── 0001-record-architecture-decisions.md

@@ -17,6 +17,20 @@ The processing pipeline features **Adaptive System Throttling** (with a 1.5-seco
 
 ---
 
+## Screenshots
+
+Captured from the Windows build with sample folders and files. Dark is the default theme.
+
+| View | Dark | Light |
+| :- | :-: | :-: |
+| Main (queue loaded) | ![Main view, dark theme](docs/screenshots/01-main-dark.png) | ![Main view, light theme](docs/screenshots/02-main-light.png) |
+| Running | ![Running view, dark theme](docs/screenshots/03-running-dark.png) | ![Running view, light theme](docs/screenshots/04-running-light.png) |
+| Finished | ![Finished view, dark theme](docs/screenshots/05-finished-dark.png) | ![Finished view, light theme](docs/screenshots/06-finished-light.png) |
+| Settings | ![Settings view, dark theme](docs/screenshots/07-settings-dark.png) | ![Settings view, light theme](docs/screenshots/08-settings-light.png) |
+| Guide | ![Guide view, dark theme](docs/screenshots/09-guide-dark.png) | ![Guide view, light theme](docs/screenshots/10-guide-light.png) |
+
+---
+
 ## 📖 Documentation Directory
 
 For in-depth documentation, please refer to the specific files below:
