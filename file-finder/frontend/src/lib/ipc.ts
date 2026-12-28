@@ -42,6 +42,12 @@ export interface SearchSummary {
   skippedCount: number;
 }
 
+/** What `save_unsaved_results` returns when the user picks a destination and the save works. */
+export interface SavedExport {
+  path: string;
+  summary: SearchSummary;
+}
+
 function isSearchErrorKind(value: string): value is SearchErrorKind {
   return (SEARCH_ERROR_KINDS as readonly string[]).includes(value);
 }
