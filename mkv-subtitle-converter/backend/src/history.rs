@@ -15,8 +15,12 @@ pub fn init_db<R: tauri::Runtime>(
         std::fs::create_dir_all(&app_dir).map_err(AppError::Io)?;
     }
 
-    let db_path = app_dir.join("history.db");
-    let conn = Connection::open(&db_path).map_err(|e| AppError::Process {
+    open_history_db(&app_dir.join("history.db"))
+}
+
+/// Opens the history database at `db_path`, creating or migrating it as needed.
+fn open_history_db(db_path: &std::path::Path) -> std::result::Result<Connection, AppError> {
+    let conn = Connection::open(db_path).map_err(|e| AppError::Process {
         message: format!("Failed to open history database: {}", e),
     })?;
 
@@ -51,6 +55,55 @@ pub fn init_db<R: tauri::Runtime>(
     }
 
     Ok(conn)
+}
+
+/// Opens the history database. A database that cannot be opened (damaged or not a database) is
+/// renamed to `history.db.damaged-<unix time>` together with its `-wal` and `-shm` files and a
+/// fresh one is created. Returns the connection and a message for the user when that happened.
+pub fn init_db_recovering<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+) -> std::result::Result<(Connection, Option<String>), AppError> {
+    let app_dir = app.path().app_data_dir().map_err(|e| AppError::Process {
+        message: format!("Failed to resolve app data directory: {}", e),
+    })?;
+    std::fs::create_dir_all(&app_dir).map_err(AppError::Io)?;
+    open_or_recover(&app_dir.join("history.db"))
+}
+
+fn open_or_recover(
+    db_path: &std::path::Path,
+) -> std::result::Result<(Connection, Option<String>), AppError> {
+    let first_error = match open_history_db(db_path) {
+        Ok(conn) => return Ok((conn, None)),
+        Err(e) => e,
+    };
+
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let name = db_path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "history.db".to_string());
+    let backup_name = format!("{name}.damaged-{stamp}");
+    for suffix in ["", "-wal", "-shm"] {
+        let from = db_path.with_file_name(format!("{name}{suffix}"));
+        if from.exists() {
+            let to = db_path.with_file_name(format!("{backup_name}{suffix}"));
+            std::fs::rename(&from, &to).map_err(AppError::Io)?;
+        }
+    }
+
+    let conn = open_history_db(db_path).map_err(|e| AppError::Process {
+        message: format!("{first_error}; a new history database could not be created: {e}"),
+    })?;
+    Ok((
+        conn,
+        Some(format!(
+            "The processing history was damaged and has been reset. The old file was kept as {backup_name}."
+        )),
+    ))
 }
 
 /// Returns `true` if the file at `path` with the given `size` and `modified` timestamp
@@ -193,6 +246,34 @@ mod tests {
         )
         .unwrap();
         conn
+    }
+
+    #[test]
+    fn damaged_database_is_set_aside_and_replaced() {
+        let dir = tempfile::tempdir().unwrap();
+        let db_path = dir.path().join("history.db");
+        std::fs::write(&db_path, vec![7u8; 200]).unwrap();
+
+        let (conn, notice) = open_or_recover(&db_path).unwrap();
+        assert!(notice.unwrap().contains("history.db.damaged-"));
+        assert_eq!(get_history_count(&conn).unwrap(), 0);
+        drop(conn);
+
+        let kept = std::fs::read_dir(dir.path())
+            .unwrap()
+            .flatten()
+            .filter(|e| e.file_name().to_string_lossy().contains(".damaged-"))
+            .count();
+        assert_eq!(kept, 1);
+    }
+
+    #[test]
+    fn healthy_database_is_left_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        let db_path = dir.path().join("history.db");
+        drop(open_history_db(&db_path).unwrap());
+        let (_conn, notice) = open_or_recover(&db_path).unwrap();
+        assert!(notice.is_none());
     }
 
     #[test]
