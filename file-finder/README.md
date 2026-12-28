@@ -4,6 +4,17 @@
 A cross-platform desktop evolution of the `file_finder.py` script.
 It provides a high-performance GUI for recursive file searching with structured JSON exports.
 
+## Screenshots
+
+Captured from the Windows build with sample folders and files. Dark is the default theme.
+
+| View | Dark | Light |
+| :- | :-: | :-: |
+| Ready | ![Main view, dark theme](docs/screenshots/01-main-dark.png) | ![Main view, light theme](docs/screenshots/02-main-light.png) |
+| Scanning | ![Scanning view, dark theme](docs/screenshots/03-scanning-dark.png) | ![Scanning view, light theme](docs/screenshots/04-scanning-light.png) |
+| Results | ![Results view, dark theme](docs/screenshots/05-results-dark.png) | ![Results view, light theme](docs/screenshots/06-results-light.png) |
+| Error | ![Error view, dark theme](docs/screenshots/07-error-dark.png) | ![Error view, light theme](docs/screenshots/08-error-light.png) |
+
 ## Tech Stack
 - **Backend:** Rust (Tauri 2.0) for high-performance file system traversal.
 - **Frontend:** Svelte 5 + TypeScript for a reactive, lightweight UI using Runes.
@@ -35,7 +46,9 @@ file-finder/
 │   │   └── app.html            # HTML template
 │   ├── static/                 # Static assets
 │   └── vite.config.js          # Vite and SvelteKit configuration
-├── docs/PROJECT_LOG.md         # Historical log of development and bug fixes
+├── docs/
+│   ├── PROJECT_LOG.md          # Historical log of development and bug fixes
+│   └── screenshots/            # README screenshots, named NN-view-theme.png
 ├── CLAUDE.md                   # App context for AI assistants
 ├── package.json                # Workspace scripts
 ├── pnpm-workspace.yaml         # pnpm workspace definition
