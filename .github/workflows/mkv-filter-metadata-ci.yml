@@ -55,7 +55,7 @@ jobs:
         uses: taiki-e/install-action@5683bd45fdac4538ff45e32e352f469334b5c07c # cargo-llvm-cov
 
       - name: Enforce test coverage
-        uses: GabrielBB/xvfb-action@86d97bde4a65fe9b290c0b3fb92c2c4ed0e5302d # v1
+        uses: GabrielBB/xvfb-action@b706e4e27b14669b486812790492dc50ca16b465 # v1.7
         with:
           run: pnpm run test:coverage
           working-directory: mkv-filter-metadata
@@ -74,7 +74,7 @@ jobs:
         uses: ./.github/actions/mkv-filter-metadata-setup
 
       - name: Build Application
-        uses: GabrielBB/xvfb-action@86d97bde4a65fe9b290c0b3fb92c2c4ed0e5302d # v1
+        uses: GabrielBB/xvfb-action@b706e4e27b14669b486812790492dc50ca16b465 # v1.7
         env:
           CARGO_PROFILE_RELEASE_LTO: false
         with:
