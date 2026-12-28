@@ -28,7 +28,7 @@ pub struct DirectoryResult {
     pub subdirectories: BTreeMap<String, DirectoryResult>,
 }
 
-#[derive(Debug, Serialize, Clone)]
+#[derive(Debug, Serialize, Clone, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Metadata {
     pub start_time: String,
@@ -52,7 +52,7 @@ pub struct SkippedPath {
     pub reason: String,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct OutputData {
     pub metadata: Metadata,

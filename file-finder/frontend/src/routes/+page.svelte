@@ -14,12 +14,14 @@
   import Check from '@lucide/svelte/icons/check';
   import CircleAlert from '@lucide/svelte/icons/circle-alert';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+  import Save from '@lucide/svelte/icons/save';
   import X from '@lucide/svelte/icons/x';
   import BrandMark from '../lib/BrandMark.svelte';
   import ThemeSwitch from '../lib/ThemeSwitch.svelte';
   import {
     SEARCH_PROGRESS_EVENT,
     toSearchError,
+    type SavedExport,
     type SearchError,
     type SearchProgress,
     type SearchSummary
@@ -46,12 +48,15 @@
   let isCancelled = $state(false);
   let searchError = $state<SearchError | null>(null);
   let openFolderError = $state('');
+  let isSavingAgain = $state(false);
 
   let rootDir = $derived(cleanRootPath(rootPath));
   let extensionsMissing = $derived(parseList(fileTypes).length === 0);
   // Problems with the root folder show under that field; everything else shows in the results card.
   let rootError = $derived(searchError?.kind === 'invalidRoot' ? searchError.message : '');
   let otherError = $derived(searchError && searchError.kind !== 'invalidRoot' ? searchError : null);
+  // After a failed save the backend still holds the scan, so another destination can be tried.
+  let canSaveAgain = $derived(otherError?.kind === 'saveFailed');
   let canSearch = $derived(rootDir !== '' && !extensionsMissing);
 
   let liveFilesFound = $state(0);
@@ -180,6 +185,27 @@
     } catch (e: unknown) {
       console.error('Failed to open folder:', e);
       openFolderError = toSearchError(e).message;
+    }
+  }
+
+  async function saveAgain() {
+    if (isSearching || isSavingAgain) return;
+    isSavingAgain = true;
+    try {
+      const saved = await invoke<SavedExport | null>('save_unsaved_results', {
+        defaultName: defaultExportName(rootDir, new Date())
+      });
+      if (saved) {
+        result = saved.summary;
+        savedTo = saved.path;
+        searchError = null;
+        openFolderError = '';
+      }
+    } catch (e: unknown) {
+      searchError = toSearchError(e);
+      console.error('Saving again failed:', e);
+    } finally {
+      isSavingAgain = false;
     }
   }
 
@@ -375,7 +401,16 @@
       {:else if otherError}
         <div class="note err">
           <CircleAlert size={16} />
-          <span class="wrap"><strong>{otherError.message}</strong></span>
+          <span class="wrap">
+            <strong>{otherError.message}</strong>
+            {#if canSaveAgain}The scan results are kept, so you can save them elsewhere without
+              scanning again.{/if}
+          </span>
+          {#if canSaveAgain}
+            <button type="button" class="btn small" onclick={saveAgain} disabled={isSavingAgain}>
+              <Save size={14} /> Save elsewhere
+            </button>
+          {/if}
         </div>
       {:else if result}
         <div class="tiles">

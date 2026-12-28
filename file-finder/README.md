@@ -60,7 +60,7 @@ file-finder/
 1. **Input**: The user picks or pastes a folder, then sets extensions and exclusions. Rust validates them before anything else happens.
 2. **Save destination**: Rust opens the save dialog before the scan and keeps the chosen path. The frontend cannot choose where the app writes.
 3. **Scan**: Rust walks the folder on a worker thread, builds the result tree in memory, and emits `search-progress` (`{ filesFound, dirsScanned }`) every 100 entries. A failed command rejects with `{ kind, message }`; the kinds are listed in `frontend/src/lib/ipc.ts`.
-4. **Export**: Rust writes the JSON to a temporary file beside the destination, then renames it into place. A failed write leaves any previous export intact.
+4. **Export**: Rust writes the JSON to a temporary file beside the destination, then renames it into place. A failed write leaves any previous export intact, and the app keeps the scan in memory so you can pick another destination (**Save elsewhere**) without scanning again. The kept scan is dropped when the next search starts.
 5. **Summary**: Only the metadata and a count of skipped paths go back to the UI, so large result trees never reach the frontend.
 
 Memory use grows with the number of matching files, because the tree is held in memory until it is written.
