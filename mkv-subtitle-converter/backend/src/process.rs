@@ -578,6 +578,7 @@ pub async fn process_one_loose_srt<R: tauri::Runtime>(
             language,
             report,
             source,
+            replaced_existing,
         } => {
             let ass_name = output
                 .file_name()
@@ -604,8 +605,9 @@ pub async fn process_one_loose_srt<R: tauri::Runtime>(
                 );
             }
 
-            // A cancelled run removes its outputs, but never one whose source is already gone.
-            if source != SourceFate::Deleted {
+            // A cancelled run removes the outputs it created, but never one whose source is already
+            // gone and never one that replaced a file the user already had.
+            if source != SourceFate::Deleted && !replaced_existing {
                 let state = app.state::<AppState>();
                 state
                     .process
