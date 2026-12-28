@@ -6,8 +6,51 @@ on:
       - 'file-finder-v*'
 
 jobs:
+  ci-gate:
+    name: Require passing CI and matching versions
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check that the tag matches the app versions
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          expected="${TAG#file-finder-v}"
+          cargo_version=$(sed -n 's/^version = "\(.*\)"/\1/p' file-finder/backend/Cargo.toml | head -n 1)
+          tauri_version=$(jq -r .version file-finder/backend/tauri.conf.json)
+          echo "tag: $expected, Cargo.toml: $cargo_version, tauri.conf.json: $tauri_version"
+          if [ "$cargo_version" != "$expected" ] || [ "$tauri_version" != "$expected" ]; then
+            echo "::error::The tag $TAG does not match the app versions."
+            exit 1
+          fi
+
+      - name: Check CI result for the tagged commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          url="repos/$REPO/actions/workflows/file-finder-ci.yml/runs?head_sha=$SHA"
+          completed=$(gh api "$url" --jq '[.workflow_runs[] | select(.status == "completed")] | length')
+          passed=$(gh api "$url" --jq '[.workflow_runs[] | select(.conclusion == "success")] | length')
+          echo "CI runs for $SHA: $completed completed, $passed passed"
+          if [ "$completed" -eq 0 ]; then
+            echo "::error::No completed CI run found for $SHA. Tag a commit that has a passing CI run."
+            exit 1
+          fi
+          if [ "$passed" -eq 0 ]; then
+            echo "::error::CI has not passed for $SHA."
+            exit 1
+          fi
+
   build-and-archive:
     name: Build and Archive
+    needs: ci-gate
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
