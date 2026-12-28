@@ -1,6 +1,16 @@
 version: 2
 updates:
   - package-ecosystem: "npm"
+    directory: "/file-finder"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+  - package-ecosystem: "cargo"
+    directory: "/file-finder/backend"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+  - package-ecosystem: "npm"
     directory: "/mkv-filter-metadata"
     schedule:
       interval: "weekly"
