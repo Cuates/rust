@@ -20,7 +20,7 @@
   import ConfirmationModal from '#lib/components/ConfirmationModal.svelte';
   import ThemeToggle from '#lib/components/ThemeToggle.svelte';
   import { config, configState } from '#lib/stores/config.svelte.ts';
-  import { toast } from '#lib/stores/toast.svelte.ts';
+  import { toast, removeToast } from '#lib/stores/toast.svelte.ts';
   import {
     pipeline,
     resetPipeline,
@@ -46,6 +46,14 @@
   // UI state
   let showAbout = $state(false);
   let showClearHistoryConfirm = $state(false);
+  let showStopConfirm = $state(false);
+  // The large-batch warning stays until the run ends, then it is removed.
+  let batchToastId: string | null = null;
+
+  function dismissBatchToast() {
+    if (batchToastId) removeToast(batchToastId);
+    batchToastId = null;
+  }
   let isDragging = $state(false);
   let queueCounts = $state({ mkv: 0, srt: 0 });
 
@@ -155,9 +163,10 @@
 
         // Large-batch warning event.
         const batchUnlisten = await listen<number>(EVENT_LARGE_BATCH_WARNING, (e) => {
-          toast.warning(
+          dismissBatchToast();
+          batchToastId = toast.warning(
             `Large batch detected: ${e.payload} files. This may take a while.`,
-            0 // sticky
+            0 // stays until the run ends
           );
         });
         if (destroyed) batchUnlisten();
@@ -209,7 +218,10 @@
       registerShortcut({
         id: 'stopConversion',
         pattern: config.shortcuts.stopConversion || 'Escape',
-        action: stopProcessing
+        // The Stop button stops at once. The key asks first, so a stray key press cannot end a run.
+        action: () => {
+          if (isProcessing) showStopConfirm = true;
+        }
       }),
       registerShortcut({
         id: 'resetQueue',
@@ -246,6 +258,7 @@
       return;
     }
 
+    dismissBatchToast();
     resetPipeline();
     pipeline.status = 'scanning';
 
@@ -303,8 +316,15 @@
       toast.error(`Processing failed: ${e}`);
       pipeline.status = 'idle';
       stopPipelineTimer();
+    } finally {
+      dismissBatchToast();
     }
   }
+
+  // The prompt closes by itself when the run ends while it is open.
+  $effect(() => {
+    if (!isProcessing) showStopConfirm = false;
+  });
 
   async function stopProcessing() {
     if (!isProcessing) return;
@@ -510,6 +530,21 @@
 <!-- ===== MODALS ===== -->
 {#if showAbout}
   <AboutModal onClose={() => (showAbout = false)} />
+{/if}
+
+{#if showStopConfirm}
+  <ConfirmationModal
+    title="Stop Conversion"
+    message="Stop the current run? Files that are already converted stay in place."
+    confirmLabel="Stop"
+    cancelLabel="Keep Running"
+    dangerous={true}
+    onConfirm={async () => {
+      showStopConfirm = false;
+      await stopProcessing();
+    }}
+    onCancel={() => (showStopConfirm = false)}
+  />
 {/if}
 
 {#if showClearHistoryConfirm}

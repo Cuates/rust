@@ -40,6 +40,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Open Settings shortcut**: the shortcut listed in Settings (Ctrl+, by default) now opens the Settings page from any page.
+- **Shortcut conflicts**: Settings now compares a new shortcut with all saved ones, so binding a key that another action uses is refused.
+- **Large-batch warning**: the warning toast is removed when the run ends instead of staying on screen and piling up.
+- **Stop shortcut**: the Stop key (Esc by default) now asks for confirmation. The Stop button still stops at once.
 - **Cmd key on macOS**: shortcuts can now use the Meta (Cmd) key, the Settings capture field records it, and on macOS Cmd also triggers the default Ctrl shortcuts. Not tested on a Mac.
 - **Large display scaling**: the header buttons now wrap below the title instead of running off the right edge at 200% zoom.
 - **Dialog names**: the confirmation dialog now has an accessible name and description for screen readers.
