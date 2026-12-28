@@ -40,6 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **History and deleted subtitles**: an MKV in the processing history is now skipped only while at least one of its `.ass` files still exists, so deleting the outputs and running again converts the file again.
 - **Cmd key on macOS**: shortcuts can now use the Meta (Cmd) key, the Settings capture field records it, and on macOS Cmd also triggers the default Ctrl shortcuts. Not tested on a Mac.
 - **Large display scaling**: the header buttons now wrap below the title instead of running off the right edge at 200% zoom.
 - **Dialog names**: the confirmation dialog now has an accessible name and description for screen readers.
