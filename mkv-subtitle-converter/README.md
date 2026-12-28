@@ -14,6 +14,18 @@ Built on top of a highly optimized **pnpm monorepo workspace architecture**, the
 
 > **Licensing:** this project's code is MIT licensed. The bundled FFmpeg and FFprobe sidecars are third-party **GPL** builds on every platform (Windows, Linux and macOS), run as separate programs. If you redistribute the app, you must also comply with the GPL for those binaries.
 
+## Screenshots
+
+Captured from the Windows build with sample folders and files. Dark is the default theme.
+
+| View | Dark | Light |
+| :- | :-: | :-: |
+| Main | ![Main view, dark theme](docs/screenshots/01-main-dark.png) | ![Main view, light theme](docs/screenshots/02-main-light.png) |
+| Results | ![Results view, dark theme](docs/screenshots/03-results-dark.png) | ![Results view, light theme](docs/screenshots/04-results-light.png) |
+| Output log | ![Output log view, dark theme](docs/screenshots/05-log-dark.png) | ![Output log view, light theme](docs/screenshots/06-log-light.png) |
+| Settings | ![Settings view, dark theme](docs/screenshots/07-settings-dark.png) | ![Settings view, light theme](docs/screenshots/08-settings-light.png) |
+| Guide | ![Guide view, dark theme](docs/screenshots/09-guide-dark.png) | ![Guide view, light theme](docs/screenshots/10-guide-light.png) |
+
 ## Subtitle sources
 
 The **Conversion** panel chooses what a run converts:
