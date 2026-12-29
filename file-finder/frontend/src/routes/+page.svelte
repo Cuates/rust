@@ -36,6 +36,7 @@
   } from '../lib/theme';
 
   const SCANNING_ANNOUNCEMENT = 'Scanning and writing the export.';
+  const STOPPED_ANNOUNCEMENT = 'Generation stopped.';
   let rootPath = $state('');
   let fileTypes = $state('.xml');
   let excludes = $state('*temp*, *backup*');
@@ -59,6 +60,20 @@
   let otherError = $derived(searchError && searchError.kind !== 'invalidRoot' ? searchError : null);
   // After a failed save the backend still holds the scan, so another destination can be tried.
   let canSaveAgain = $derived(otherError?.kind === 'saveFailed');
+  // One screen reader announcement for the whole run. The region below is always on the page, so
+  // changes to its text are read out; a results card that appears together with its text may not be.
+  let announcement = $derived.by(() => {
+    if (isSearching) return SCANNING_ANNOUNCEMENT;
+    if (isCancelled) return STOPPED_ANNOUNCEMENT;
+    if (rootError) return rootError;
+    if (otherError) return otherError.message;
+    if (result) {
+      const found = `Finished. ${result.totalMatchingFiles} matching files found.`;
+      const skipped = result.skippedCount ? ` ${result.skippedCount} paths skipped.` : '';
+      return savedTo ? `${found}${skipped} Saved to ${savedTo}.` : `${found}${skipped}`;
+    }
+    return '';
+  });
   let canSearch = $derived(
     rootDir !== '' && !extensionsMissing && !isChoosingPath && !isSavingAgain
   );
@@ -377,8 +392,8 @@
         {/if}
       </div>
 
-      <!-- Announced once when scanning starts. The counters change often, so they are not read out. -->
-      <span class="sr-only" role="status">{isSearching ? SCANNING_ANNOUNCEMENT : ''}</span>
+      <!-- Announces the scan start and outcome. The counters change often, so they are not read out. -->
+      <span class="sr-only" role="status">{announcement}</span>
 
       {#if isSearching}
         <div class="monitor-bar">
@@ -399,7 +414,7 @@
   </section>
 
   {#if isCancelled || result || otherError}
-    <section class="card results-display" aria-live="polite">
+    <section class="card results-display">
       {#if isCancelled}
         <div class="note warn">
           <Square size={16} />
