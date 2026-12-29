@@ -2067,7 +2067,7 @@ dependencies = [
 
 [[package]]
 name = "mkv-subtitle-extractor-converter-rust"
-version = "1.11.0"
+version = "1.12.0"
 dependencies = [
  "encoding_rs",
  "indexmap 2.15.0",

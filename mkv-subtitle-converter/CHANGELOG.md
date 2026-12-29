@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-12-29
+
 ### Added
 
 - **Loose SRT conversion**: `.srt` files that sit next to your videos can now be converted to `.ass` with the same style as embedded tracks. A new **Conversion** panel offers three modes: Embedded (the previous behaviour, still the default), Loose and Both. Cards show live MKV and SRT counts for the queued folders.
