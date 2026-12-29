@@ -40,6 +40,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Stricter security policy**: inline styles are no longer allowed by the content security policy (static styles moved into classes), and the opener permission is limited to opening web links. Saving the log is limited to `.log` files.
+- **Stop during probing**: Stop now also ends an FFprobe that is still reading a file, and a timed-out or stopped FFmpeg extraction removes its temporary file.
+- **Dropped files**: dropping something that is not a folder shows a message instead of queuing it and failing the whole run later.
 - **Open Settings shortcut**: the shortcut listed in Settings (Ctrl+, by default) now opens the Settings page from any page.
 - **Shortcut conflicts**: Settings now compares a new shortcut with all saved ones, so binding a key that another action uses is refused.
 - **Large-batch warning**: the warning toast is removed when the run ends instead of staying on screen and piling up.

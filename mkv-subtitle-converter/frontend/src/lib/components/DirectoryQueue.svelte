@@ -410,7 +410,7 @@
       <span class="badge">{folders.length}</span>
     </div>
 
-    <div style="display: flex; gap: 8px;">
+    <div class="queue-actions">
       {#if folders.length > 0}
         <button
           class="btn btn-secondary btn-sm"
@@ -682,6 +682,11 @@
 {/if}
 
 <style lang="scss">
+  .queue-actions {
+    display: flex;
+    gap: 8px;
+  }
+
   .modal-backdrop {
     position: fixed;
     top: 0;

@@ -199,7 +199,7 @@
           corruption, missing read/write permissions, or FFmpeg conversion errors. The application will
           log the error and seamlessly continue processing the rest of the queue.
         </li>
-        <li style="margin-top: 8px;">
+        <li class="spaced-item">
           <strong>Saving Logs:</strong> You can click the <span class="highlight">Save Log</span> button
           in the terminal panel at any time. The app intelligently combines your entire session history,
           even across background log rotations, ensuring you always get a complete record.
@@ -260,6 +260,10 @@
 </main>
 
 <style lang="scss">
+  .spaced-item {
+    margin-top: 8px;
+  }
+
   .page {
     max-width: 860px;
     margin: 0 auto;

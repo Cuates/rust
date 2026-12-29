@@ -34,10 +34,16 @@
   } from '#lib/stores/pipeline.svelte.ts';
   import { registerShortcut } from '#lib/stores/shortcuts.svelte.ts';
 
-  import { RunSummarySchema, type IpcPayloadData, type RunSummary } from '#lib/types/ipc.ts';
+  import {
+    RunSummarySchema,
+    type DirectoryStats,
+    type IpcPayloadData,
+    type RunSummary
+  } from '#lib/types/ipc.ts';
   import {
     CMD_PROCESS_MKV_DIRECTORY,
     CMD_ABORT_PROCESSING,
+    CMD_GET_DIRECTORY_STATS,
     CMD_CLEAR_PROCESSING_HISTORY,
     EVENT_LARGE_BATCH_WARNING,
     UI_STRINGS
@@ -122,6 +128,38 @@
     config.input_directories = newFolders;
   }
 
+  // Only folders can be queued: a file would make the backend refuse the whole run.
+  async function addDroppedPaths(dropped: string[]) {
+    const rejected: string[] = [];
+    let added = false;
+    for (const p of dropped) {
+      if (config.input_directories.includes(p)) continue;
+      let isFolder: boolean;
+      try {
+        const stats = await invoke<DirectoryStats>(CMD_GET_DIRECTORY_STATS, {
+          dirPath: p,
+          recursive: false,
+          mode: 'both'
+        });
+        isFolder = stats.exists;
+      } catch {
+        isFolder = false;
+      }
+      if (isFolder) {
+        config.input_directories = [...config.input_directories, p];
+        added = true;
+      } else {
+        rejected.push(p);
+      }
+    }
+    if (rejected.length > 0) {
+      toast.warning(`Only folders can be added. Skipped: ${rejected.join(', ')}`);
+    }
+    if (added && pipeline.status === 'done') {
+      pipeline.status = 'idle';
+    }
+  }
+
   // -------------------------------------------------------------------------
   // Drag & Drop
   // -------------------------------------------------------------------------
@@ -143,18 +181,7 @@
             isDragging = false;
           } else if (event.payload.type === 'drop') {
             isDragging = false;
-            if (event.payload.paths && !isProcessing) {
-              let added = false;
-              for (const p of event.payload.paths) {
-                if (!config.input_directories.includes(p)) {
-                  config.input_directories = [...config.input_directories, p];
-                  added = true;
-                }
-              }
-              if (added && pipeline.status === 'done') {
-                pipeline.status = 'idle';
-              }
-            }
+            if (event.payload.paths && !isProcessing) void addDroppedPaths(event.payload.paths);
           }
         });
 
