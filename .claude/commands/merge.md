@@ -12,6 +12,7 @@ $ARGUMENTS
 4. **Check CI:** Run `gh pr checks <number>`.
    - Pending: wait with `gh pr checks <number> --watch` in the background.
    - Failed or cancelled: halt and report which.
+   - The `PR Description` check reads only the description. It tests no files, so leave it out when judging what CI covered.
    - **No checks:** this is not a pass. Each `.github/workflows/<app>-ci.yml` covers only the paths it lists, so read those filters. If the changed files are covered, checks may not have started: wait a minute, look again, and halt if there are still none. If they are not covered, say that nothing was tested by CI and ask before merging.
    - **Partly covered:** name the changed areas that no check covered (such as `docs/`) and ask before merging.
 5. **Merge:** Run `gh pr merge <number> --squash --delete-branch --match-head-commit <head-sha>` with an explicit `--subject "<title> (#<number>)"` and `--body` taken from the description, with any AI attribution or footer removed.
