@@ -238,6 +238,8 @@ pub struct AppState {
     pub process: tokio::sync::Mutex<ProcessSession>,
     pub log_writer: std::sync::Mutex<Option<SessionLog>>,
     pub db: tokio::sync::Mutex<Option<rusqlite::Connection>>,
+    /// A message about the history database for the user (it was reset, or it is unavailable).
+    pub db_notice: std::sync::Mutex<Option<String>>,
 }
 
 impl Default for AppState {
@@ -252,6 +254,7 @@ impl Default for AppState {
             }),
             log_writer: std::sync::Mutex::new(None),
             db: tokio::sync::Mutex::new(None),
+            db_notice: std::sync::Mutex::new(None),
         }
     }
 }

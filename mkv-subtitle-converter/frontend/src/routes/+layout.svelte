@@ -26,6 +26,7 @@
   import {
     CMD_INIT_SESSION_LOG,
     CMD_GET_SIDECAR_VERSION,
+    CMD_GET_HISTORY_NOTICE,
     EVENT_PROCESS_LOG,
     EVENT_DB_INIT_FAILED
   } from '#lib/constants.ts';
@@ -124,6 +125,15 @@
         /* sidecars may not be available in dev mode */
       }
 
+      // The history database may have been reset or be unavailable. The backend noted it at
+      // start-up, before this page could listen for an event.
+      try {
+        const notice = await invoke<string | null>(CMD_GET_HISTORY_NOTICE);
+        if (notice) toast.warning(notice, 12000);
+      } catch {
+        /* not in a Tauri window */
+      }
+
       // Listen for backend log events.
       const logUnlisten = await listen<string>(EVENT_PROCESS_LOG, (event) => {
         appendLog(event.payload);
@@ -133,7 +143,7 @@
 
       // Listen for DB initialization failure.
       const dbUnlisten = await listen<string>(EVENT_DB_INIT_FAILED, (event) => {
-        toast.warning(`Processing history unavailable: ${event.payload}`);
+        toast.warning(event.payload);
       });
       if (destroyed) dbUnlisten();
       else unlistenDbFail = dbUnlisten;

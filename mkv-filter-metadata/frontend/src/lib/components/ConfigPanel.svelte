@@ -36,8 +36,7 @@
 >
   {#each conversionModes as mode (mode.value)}
     <button
-      class="mode-card"
-      class:active={config.conversion_mode === mode.value}
+      class={['mode-card', config.conversion_mode === mode.value && 'active']}
       onclick={() => (config.conversion_mode = mode.value)}
       disabled={pipeline.processingActive}
       role="radio"
@@ -85,7 +84,7 @@
   </div>
 </div>
 
-<div class="advanced-wrapper" class:expanded={config.conversion_mode === 'reencode'}>
+<div class={['advanced-wrapper', config.conversion_mode === 'reencode' && 'expanded']}>
   <div class="reencode-advanced-panel">
     <div class="grid-layout-2" style="container-type: inline-size;">
       <div class="row">
@@ -181,14 +180,21 @@
             aria-label="CRF slider"
           />
           <div class="crf-anchors" aria-hidden="true">
-            <span class="crf-anchor anchor-left" class:active={config.crf < 12}> lossless </span>
+            <span class={['crf-anchor', 'anchor-left', config.crf < 12 && 'active']}>
+              lossless
+            </span>
             <span
-              class="crf-anchor anchor-center"
-              class:active={config.crf >= 12 && config.crf <= 38}
+              class={[
+                'crf-anchor',
+                'anchor-center',
+                config.crf >= 12 && config.crf <= 38 && 'active'
+              ]}
             >
               balanced
             </span>
-            <span class="crf-anchor anchor-right" class:active={config.crf > 38}> compressed </span>
+            <span class={['crf-anchor', 'anchor-right', config.crf > 38 && 'active']}>
+              compressed
+            </span>
           </div>
         </div>
       </div>

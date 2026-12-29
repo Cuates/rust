@@ -137,9 +137,11 @@
         {#each filtered as command, i (command.id)}
           <!-- svelte-ignore a11y_click_events_have_key_events -->
           <li
-            class="palette-item"
-            class:selected={i === selectedIndex}
-            class:disabled={!command.enabled()}
+            class={[
+              'palette-item',
+              i === selectedIndex && 'selected',
+              !command.enabled() && 'disabled'
+            ]}
             role="option"
             aria-selected={i === selectedIndex}
             aria-disabled={!command.enabled()}
