@@ -345,34 +345,26 @@ pub async fn get_matching_subtitle_maps<R: tauri::Runtime>(
     app: &AppHandle<R>,
     file_path: &Path,
     allowed_langs: &[String],
+    cancel: &tokio_util::sync::CancellationToken,
 ) -> Result<Vec<String>, AppError> {
-    let shell = app.shell();
-    let cmd = shell
-        .sidecar(crate::constants::BINARY_FFPROBE)
-        .map_err(|e| {
-            AppError::Sidecar(format!(
-                "Failed to initialize ffprobe sidecar configuration: {}",
-                e
-            ))
-        })?
-        .args([
-            "-v",
-            "error",
-            "-select_streams",
-            "s",
-            "-show_entries",
-            "stream=index:stream_tags=language",
-            "-of",
-            "csv=p=0",
-            &file_path.to_string_lossy(),
-        ]);
+    let output = crate::output::run_ffprobe(
+        app,
+        vec![
+            "-v".into(),
+            "error".into(),
+            "-select_streams".into(),
+            "s".into(),
+            "-show_entries".into(),
+            "stream=index:stream_tags=language".into(),
+            "-of".into(),
+            "csv=p=0".into(),
+            file_path.to_string_lossy().into_owned(),
+        ],
+        cancel,
+    )
+    .await?;
 
-    let output = cmd
-        .output()
-        .await
-        .map_err(|e| AppError::Sidecar(format!("ffprobe execution error: {}", e)))?;
-
-    if !output.status.success() {
+    if !output.success {
         let stderr_str = String::from_utf8_lossy(&output.stderr);
         let stderr_sanitized = stderr_str
             .lines()

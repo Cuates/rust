@@ -201,9 +201,35 @@ describe('DirectoryQueue.svelte', () => {
     config.input_directories = ['/folder1'];
     const { component } = render(DirectoryQueue);
 
-    component.handleDragDrop(['/folder2', '/folder3']);
+    vi.mocked(invoke).mockResolvedValue({
+      exists: true,
+      file_count: 0,
+      total_size_bytes: 0,
+      history_skipped_count: 0,
+      history_skipped_bytes: 0,
+      files: []
+    });
+    await component.handleDragDrop(['/folder2', '/folder3']);
 
     expect(config.input_directories).toEqual(['/folder1', '/folder2', '/folder3']);
+  });
+
+  it('refuses dropped paths that are not folders', async () => {
+    config.input_directories = ['/folder1'];
+    const { component } = render(DirectoryQueue);
+
+    vi.mocked(invoke).mockImplementation(async (_cmd, args) => ({
+      exists: (args as { dirPath: string }).dirPath !== '/file.mkv',
+      file_count: 0,
+      total_size_bytes: 0,
+      history_skipped_count: 0,
+      history_skipped_bytes: 0,
+      files: []
+    }));
+    await component.handleDragDrop(['/file.mkv', '/folder2']);
+
+    expect(config.input_directories).toEqual(['/folder1', '/folder2']);
+    expect(addToast).toHaveBeenCalledWith(expect.stringContaining('Only folders'), 'warning');
   });
 
   it('shows processing status and handles dragging flags', async () => {
