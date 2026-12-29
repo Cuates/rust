@@ -1,0 +1,30 @@
+name: PR Description
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+jobs:
+  check:
+    name: No attribution lines
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the description
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          failed=0
+          check() {
+            if printf '%s\n' "$PR_BODY" | grep -qiE "$2"; then
+              echo "::error::Remove the $1 from the pull request description."
+              failed=1
+            fi
+          }
+          check 'generated-by footer' 'generated (with|by) \[?claude'
+          check 'requested-by line' '^[[:space:]]*_?requested by (\*\*|@)'
+          check 'hidden attribution comment' 'claude-projects-attribution'
+          check 'session or project link' 'claude\.ai/code/(session|project)'
+          check 'co-author line' '^[[:space:]]*co-authored-by:'
+          exit "$failed"

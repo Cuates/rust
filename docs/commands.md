@@ -54,8 +54,8 @@ Sidecar update (FFmpeg or MKVToolNix)
 | `/build` (proposed) | `[app\|all] [--no-bundle]` | pnpm, Rust | Installers for your operating system, with version, result and paths. No commit. |
 | `/hygiene` | none | app folder | Runs type, lint, audit and test scripts and **edits files** with auto-fixes. Missing scripts are reported as skipped. |
 | `/docs-sync` | none | app folder | Updates docs, changelog and ADRs to match recent changes. No commit. |
-| `/commit` | `[description]` | local changes, `gh` | Creates a branch if you are on `main`, commits, pushes and **opens a pull request**. No AI attribution. |
-| `/merge` | `[pr number]` | clean tree, `gh` | Waits for CI, **squash-merges** into `main`, deletes that branch. Halts on failures. Asks first if CI did not cover the change. |
+| `/commit` | `[description]` | local changes, `gh` | Creates a branch if you are on `main`, commits, pushes and **opens a pull request**. No AI attribution; reads the description back. |
+| `/merge` | `[pr number]` | clean tree, `gh` | Waits for CI, **squash-merges** into `main`, deletes that branch. Halts on failures, including the `PR Description` check. Asks first if CI did not cover the change. |
 | `/bump` | `<version>` (asks if missing) | app folder | Sets the version in manifests, changelog, README and lockfiles. Creates a release branch if on `main`. No commit or tag. |
 | `/tag` | none | app folder, on `main`, clean tree, CI passed | Pushes `<app>-v<version>`. For every app this **publishes a public GitHub release**. |
 | `/tag update` | `update` | same | Moves the existing tag to the current commit and force-pushes the tag. The release runs again. |

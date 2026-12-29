@@ -21,4 +21,5 @@ $ARGUMENTS
 6. **Display Before Pushing:** Output the branch name and full commit message in a Markdown code block so they are visible while the commit and push execute.
 7. Stage only the intended files, then run `git commit` and `git push -u origin <branch>`. **Never force-push (`--force` / `-f`).**
 8. **Open the Pull Request:** If the branch has none, run `gh pr create --base main` with the commit header as the title and the body bullets as the description. If it has one, update its description to cover the new commit. If `gh` is unavailable, give the GitHub compare link instead.
-9. Output the commit hash, branch and pull request link. Remind the user to run `/merge` when ready.
+9. **Check the Description:** Read it back with `gh pr view <number> --json body` and remove any footer, "Requested by" line, session or project link, or hidden attribution comment, as `CLAUDE.md` requires. Read it again to confirm.
+10. Output the commit hash, branch and pull request link. Remind the user to run `/merge` when ready.
