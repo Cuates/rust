@@ -15,6 +15,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
 
       - name: Check that the tag matches the app versions
         env:
@@ -29,22 +31,26 @@ jobs:
             exit 1
           fi
 
-      - name: Check CI result for the tagged commit
+      # File Finder CI only runs when one of the paths below changes, so a commit that touched only
+      # another app has no run of its own. Check the newest commit that changed these paths instead:
+      # nothing after it can change what the tag ships. Keep the paths in step with file-finder-ci.yml.
+      - name: Check CI result for the last File Finder commit
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          SHA: ${{ github.sha }}
         run: |
-          url="repos/$REPO/actions/workflows/file-finder-ci.yml/runs?head_sha=$SHA"
+          sha=$(git log -1 --format=%H -- file-finder .github/workflows/file-finder-ci.yml .github/workflows/file-finder-release.yml .github/actions/file-finder-setup)
+          echo "Tagged commit: $GITHUB_SHA. Last commit that changed File Finder: $sha"
+          url="repos/$REPO/actions/workflows/file-finder-ci.yml/runs?head_sha=$sha"
           completed=$(gh api "$url" --jq '[.workflow_runs[] | select(.status == "completed")] | length')
           passed=$(gh api "$url" --jq '[.workflow_runs[] | select(.conclusion == "success")] | length')
-          echo "CI runs for $SHA: $completed completed, $passed passed"
+          echo "CI runs for $sha: $completed completed, $passed passed"
           if [ "$completed" -eq 0 ]; then
-            echo "::error::No completed CI run found for $SHA. Tag a commit that has a passing CI run."
+            echo "::error::No completed CI run found for $sha. Tag a commit whose File Finder changes have a passing CI run."
             exit 1
           fi
           if [ "$passed" -eq 0 ]; then
-            echo "::error::CI has not passed for $SHA."
+            echo "::error::CI has not passed for $sha."
             exit 1
           fi
 

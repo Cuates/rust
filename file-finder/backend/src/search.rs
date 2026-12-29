@@ -229,7 +229,9 @@ pub fn run(
         }
 
         match entry {
-            Ok(entry) if entry.path().is_dir() => progress.dirs_scanned += 1,
+            Ok(entry) if entry.file_type().is_dir() => progress.dirs_scanned += 1,
+            // A link to a folder is not entered, so it is neither a scanned folder nor a file.
+            Ok(entry) if entry.path_is_symlink() && entry.path().is_dir() => {}
             Ok(entry) => {
                 if request.matches_extension(entry.path()) {
                     if let Ok(relative) = entry.path().strip_prefix(&request.root) {
@@ -497,6 +499,18 @@ mod tests {
         let json = serde_json::to_value(output).unwrap();
         let expected = serde_json::json!([{ "path": "locked", "reason": "Access is denied" }]);
         assert_eq!(json["skippedPaths"], expected);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn links_to_folders_are_not_counted_as_scanned_folders_or_files() {
+        let dir = tree(&["real/a.xml", "plain.xml"]);
+        std::os::unix::fs::symlink(dir.path().join("real"), dir.path().join("link.xml")).unwrap();
+        std::os::unix::fs::symlink(dir.path().join("plain.xml"), dir.path().join("alias.xml"))
+            .unwrap();
+        let output = search(dir.path(), &[".xml"], &[]);
+        assert_eq!(output.metadata.total_directories_processed, 2);
+        assert_eq!(output.metadata.total_matching_files, 3);
     }
 
     #[cfg(unix)]
