@@ -186,3 +186,22 @@ html.light-mode {
   outline: 2px solid var(--accent-color);
   outline-offset: 2px;
 }
+
+// The wrapper SvelteKit puts around the page adds no box of its own.
+.app-root {
+  display: contents;
+}
+
+// SvelteKit's route announcer (text for screen readers) styles itself with a style attribute, which
+// the CSP blocks, so the same rules are set here.
+#svelte-announcer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+  width: 1px;
+  height: 1px;
+}

@@ -701,20 +701,18 @@
         <Terminal size={16} />
       </button>
       <a
-        class="theme-toggle-icon-btn"
+        class="theme-toggle-icon-btn no-underline d-flex"
         href="/guide"
         aria-label="How To Use Guide"
         title="How To Use Guide"
-        style="text-decoration: none; display: flex;"
       >
         <CircleQuestionMark size={18} />
       </a>
       <a
-        class="theme-toggle-icon-btn"
+        class="theme-toggle-icon-btn no-underline"
         href="/settings"
         aria-label="Settings"
         title="Settings"
-        style="text-decoration: none;"
       >
         <Settings size={18} />
       </a>
@@ -951,5 +949,14 @@
     &:hover {
       background-color: var(--danger-hover);
     }
+  }
+
+  /* Static spacing and text rules that used to be inline styles (the CSP blocks inline styles). */
+  .no-underline {
+    text-decoration: none;
+  }
+
+  .d-flex {
+    display: flex;
   }
 </style>

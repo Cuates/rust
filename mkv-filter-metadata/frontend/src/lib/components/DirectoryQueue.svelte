@@ -598,7 +598,7 @@
                 </div>
                 {#if cachedDirectoryStats[dir].history_skipped_count > 0 && !['processing', 'done', 'error', 'warning'].includes(pipeline.directoryStatuses[dir] || 'pending')}
                   <div class="queue-pill queue-pill-skipped">
-                    <span class="pill-text" style="color: var(--accent-color);">
+                    <span class="pill-text text-accent">
                       {cachedDirectoryStats[dir].history_skipped_count} skipped ({formatBytes(
                         cachedDirectoryStats[dir].history_skipped_bytes
                       )})
@@ -1056,5 +1056,10 @@
   .open-folder-btn:disabled {
     opacity: 0.5;
     cursor: not-allowed;
+  }
+
+  /* Static spacing and text rules that used to be inline styles (the CSP blocks inline styles). */
+  .text-accent {
+    color: var(--accent-color);
   }
 </style>

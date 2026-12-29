@@ -17,8 +17,8 @@
 
 <main class="app-container">
   <header class="navbar-layer">
-    <div style="display: flex; align-items: center; gap: 1rem;">
-      <a class="back-btn" href="/" aria-label="Back" style="text-decoration: none;">
+    <div class="row-center">
+      <a class="back-btn no-underline" href="/" aria-label="Back">
         <ArrowLeft size={22} />
       </a>
       <h1>How To Use</h1>
@@ -51,15 +51,11 @@
         <li>
           <strong>Managing the Queue:</strong> You can remove individual directories from the queue
           by clicking the red
-          <span
-            style="display: inline-flex; align-items: center; vertical-align: middle; padding: 0 0.15rem;"
-          >
+          <span class="inline-icon">
             <X size={14} />
           </span>
           icon next to them. Or, you can clear the entire queue at once by clicking the
-          <span
-            style="display: inline-flex; align-items: center; vertical-align: middle; padding: 0 0.15rem;"
-          >
+          <span class="inline-icon">
             <Trash size={14} />
           </span> <span class="highlight">"Clear Entire Queue"</span> icon at the top of the queue list.
           When files are skipped due to existing history, the interactive state pills will visually update
@@ -97,13 +93,11 @@
         Supercharge your workflow using the Command Palette, custom shortcuts, and reusable presets.
       </p>
 
-      <h3 style="margin-top: 1rem;">Command Palette & Keyboard Shortcuts</h3>
-      <p
-        style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.5; margin-bottom: 0.75rem;"
-      >
+      <h3 class="mt-md">Command Palette & Keyboard Shortcuts</h3>
+      <p class="guide-text mb-sm">
         Navigate the application at lightning speed without taking your hands off the keyboard:
       </p>
-      <ol class="guide-list" style="list-style-type: decimal; padding-left: 2rem;">
+      <ol class="guide-list guide-ordered">
         <li>
           Press <strong>Ctrl+K</strong> from anywhere in the application to open the
           <strong>Command Palette</strong>.
@@ -116,8 +110,8 @@
         <li>
           You can configure custom keyboard shortcuts for starting or aborting the processing queue.
           To do this, open the <strong>Settings <Settings size={14} class="inline-icon" /></strong> page,
-          click on a shortcut input field, and press your desired key combination on your keyboard.
-          Pressing the abort shortcut during a run asks for confirmation before stopping.
+          click on a shortcut input field, and press your desired key combination on your keyboard. Pressing
+          the abort shortcut during a run asks for confirmation before stopping.
         </li>
         <li>
           Folders in the queue can be reordered with the keyboard: focus a folder with
@@ -125,14 +119,12 @@
         </li>
       </ol>
 
-      <h3 style="margin-top: 1.5rem;">User Presets</h3>
-      <p
-        style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.5; margin-bottom: 0.75rem;"
-      >
+      <h3 class="mt-lg">User Presets</h3>
+      <p class="guide-text mb-sm">
         If you find yourself using the same video encoder and configuration frequently, you can save
         them as a custom preset:
       </p>
-      <ol class="guide-list" style="list-style-type: decimal; padding-left: 2rem;">
+      <ol class="guide-list guide-ordered">
         <li>
           Configure your desired conversion mode, codec, and parameters on the main dashboard.
         </li>
@@ -186,8 +178,8 @@
         Learn how the application optimizes concurrency and system resources based on your hardware.
       </p>
 
-      <h3 style="margin-top: 1rem;">Parallel Processing</h3>
-      <p style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.5;">
+      <h3 class="mt-md">Parallel Processing</h3>
+      <p class="guide-text">
         The application is designed to process multiple video files in <strong>parallel</strong> simultaneously,
         drastically reducing the total time required for large batches. The system implements a smooth
         staggered start (eliminating "thunder herding"), ensuring that even with high concurrency settings,
@@ -195,8 +187,8 @@
         The total number of files processed at once depends on your hardware and settings.
       </p>
 
-      <h3 style="margin-top: 1.5rem;">Target Drive Type (SSD vs HDD)</h3>
-      <p style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.5;">
+      <h3 class="mt-lg">Target Drive Type (SSD vs HDD)</h3>
+      <p class="guide-text">
         You can configure the physical drive type where your files are being saved using the <strong>
           SSD / NVMe <Zap size={14} class="inline-icon" />
         </strong>
@@ -213,8 +205,8 @@
         speeds.
       </p>
 
-      <h3 style="margin-top: 1.5rem;">Encoder-Aware Concurrency Limits</h3>
-      <p style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.5;">
+      <h3 class="mt-lg">Encoder-Aware Concurrency Limits</h3>
+      <p class="guide-text">
         The Re-encode concurrency slider intelligently adapts to your chosen video codec. If you
         select a software encoder (like <strong>libx264</strong> or <strong>libx265</strong>), the
         slider is clamped to a maximum of 2 concurrent files. This is because these software
@@ -223,26 +215,16 @@
         limits based on your system hardware.
       </p>
 
-      <h3 style="margin-top: 1.5rem;">Adaptive System Throttling</h3>
-      <p style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.5;">
+      <h3 class="mt-lg">Adaptive System Throttling</h3>
+      <p class="guide-text">
         The application continuously monitors your global system resources. If your CPU usage spikes
         above 90% or your available memory falls below 15%, the processing pipeline will
         automatically pause spawning new tasks to prevent your computer from freezing. You will see
-        a <span
-          class="log-warning"
-          style="display:inline; margin:0; font-weight:600; color:var(--warning-color);"
-        >
-          Yellow Toast
-        </span>
+        a <span class="log-warning inline-label tone-warning"> Yellow Toast </span>
         indicating that the system is congested. During this state, the visual queue and terminal will
         appear paused, holding new items in a waiting state until it is safe to proceed. Once system resources
         have recovered to acceptable levels, you will receive a
-        <span
-          class="log-success"
-          style="display:inline; margin:0; font-weight:600; color:var(--success-color);"
-        >
-          Green Toast
-        </span>
+        <span class="log-success inline-label tone-success"> Green Toast </span>
         confirming that the pipeline has resumed.
         <em>
           Note: When a batch begins, the System Guard employs a brief 1.5-second grace period to
@@ -260,14 +242,12 @@
       </p>
 
       <h3>Three-Tier Responsive Design</h3>
-      <p
-        style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.5; margin-bottom: 0.75rem;"
-      >
+      <p class="guide-text mb-sm">
         The application interface is built with a dynamic, three-tier responsive grid that
         automatically adapts to the physical width of your application window to maximize your
         productivity:
       </p>
-      <ul class="guide-list" style="margin-bottom: 1.5rem;">
+      <ul class="guide-list mb-lg">
         <li>
           <strong>Tier 3 (Large Desktop - 1400px+):</strong> The ultimate power-user view. The interface
           expands into a massive three-column layout, displaying your Queue, Configuration panel, and
@@ -284,9 +264,7 @@
           interacting with without feeling cramped.
         </li>
       </ul>
-      <p
-        style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.5; margin-bottom: 1.5rem; padding-left: 0.5rem; border-left: 3px solid var(--accent-color);"
-      >
+      <p class="guide-text mb-lg guide-callout">
         <strong>Persistent Layout Memory:</strong> You don't need to resize the application every time
         you launch it. The application automatically tracks your exact window dimensions, coordinates,
         and maximized state. Whenever you exit, this data is seamlessly saved, ensuring the window snaps
@@ -294,9 +272,7 @@
       </p>
 
       <h3>Live Processing Metrics</h3>
-      <p
-        style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.5; margin-bottom: 1.5rem;"
-      >
+      <p class="guide-text mb-lg">
         During a batch run, the global metrics panel tracks your overall progress. It displays the
         active files being processed, the number of files completed, and explicitly shows the <strong>
           total size
@@ -308,9 +284,7 @@
       </p>
 
       <h3>Clean Real-Time Pipeline Output</h3>
-      <p
-        style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.5; margin-bottom: 1rem;"
-      >
+      <p class="guide-text mb-md">
         Instead of throwing an unreadable wall of raw technical text at you, the terminal cleanly
         parses the real-time processing data behind the scenes. You will see clear, concise status
         updates for each file, including its exact progress percentage, speed, and any relevant
@@ -331,9 +305,8 @@
           <span class="log-warning">
             <TriangleExclamationPoint size={14} class="inline-icon" /> Warnings:
           </span>
-          Indicates a file was skipped. This typically happens if the file has already been
-          processed (contains the <code>[filtered]</code> tag), is in an unsupported format, or requires
-          no changes.
+          Indicates a file was skipped. This typically happens if the file has already been processed
+          (contains the <code>[filtered]</code> tag), is in an unsupported format, or requires no changes.
         </li>
         <li>
           <span class="log-error"><CircleX size={14} class="inline-icon" /> Errors:</span> Indicates a
@@ -342,10 +315,7 @@
           attempt to seamlessly continue processing the rest of the queue.
         </li>
         <li>
-          <span
-            class="log-info"
-            style="color: var(--accent-color); font-weight: 600; display: block; margin-bottom: 0.25rem;"
-          >
+          <span class="log-info guide-term">
             <ShieldCheck size={14} class="inline-icon" /> [SYSTEM GUARD]:
           </span>
           These entries appear when the application detects system resource congestion (high CPU/low Memory).
@@ -354,8 +324,8 @@
         </li>
       </ul>
 
-      <h3 style="margin-top: 1.5rem;">Graceful Application Exit</h3>
-      <p style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.5;">
+      <h3 class="mt-lg">Graceful Application Exit</h3>
+      <p class="guide-text">
         You can safely close the application at any time, even right in the middle of processing a
         large batch of files. When you click the 'X' to close the window, the application intercepts
         the request and runs a clean-up routine behind the scenes. It safely terminates any running
@@ -363,8 +333,8 @@
         CPU or memory after the application exits.
       </p>
 
-      <h3 style="margin-top: 1.5rem;">System Notifications</h3>
-      <p style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.5;">
+      <h3 class="mt-lg">System Notifications</h3>
+      <p class="guide-text">
         By default, the application will show a desktop system notification when your processing
         queue finishes. You can opt out of these by disabling the <span class="highlight">
           "System Notifications"
@@ -375,14 +345,12 @@
         </a> page.
       </p>
 
-      <h3 style="margin-top: 1.5rem;">Accessing Processed Files</h3>
-      <p
-        style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.5; margin-bottom: 0.75rem;"
-      >
+      <h3 class="mt-lg">Accessing Processed Files</h3>
+      <p class="guide-text mb-sm">
         Once a batch finishes, you can quickly jump to your newly created files without having to
         manually hunt through your file system:
       </p>
-      <ol class="guide-list" style="list-style-type: decimal; padding-left: 2rem;">
+      <ol class="guide-list guide-ordered">
         <li>
           Locate the completed directory in your <strong>Target Processing Queue</strong> (it will have
           a green success state).
@@ -396,20 +364,19 @@
         </li>
       </ol>
 
-      <h3 style="margin-top: 1.5rem;">How Output Files Are Written</h3>
-      <p
-        style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.5; margin-bottom: 0.75rem;"
-      >
-        While a file is being processed, it is written to a hidden <code>.processing_tmp</code> folder
-        next to <code>processed_files</code>. The finished file is checked and then moved into
-        <code>processed_files</code> in one step, so that folder only ever contains complete files. If you
-        process the same source again, the earlier output is replaced only after the new file has finished
-        and passed the check. If the run fails or is stopped, the earlier output is kept. Leftover temporary
-        files from a crash are removed the next time you start a run.
+      <h3 class="mt-lg">How Output Files Are Written</h3>
+      <p class="guide-text mb-sm">
+        While a file is being processed, it is written to a hidden <code>.processing_tmp</code>
+        folder next to <code>processed_files</code>. The finished file is checked and then moved
+        into
+        <code>processed_files</code> in one step, so that folder only ever contains complete files. If
+        you process the same source again, the earlier output is replaced only after the new file has
+        finished and passed the check. If the run fails or is stopped, the earlier output is kept. Leftover
+        temporary files from a crash are removed the next time you start a run.
       </p>
 
-      <h3 style="margin-top: 1.5rem;">Clear Processing History</h3>
-      <p style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.5;">
+      <h3 class="mt-lg">Clear Processing History</h3>
+      <p class="guide-text">
         The application keeps track of which files have already been processed to prevent redundant
         work. If you need to re-process files that were already completed in the past, you can click
         the <span class="highlight">"Clear Processing History"</span> button in the conversion panel
@@ -420,8 +387,8 @@
         internal memory of completed files. Note: This does not affect your active directory queue list.
       </p>
 
-      <h3 style="margin-top: 1.5rem;">Toast Notifications (Popups)</h3>
-      <p style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.5;">
+      <h3 class="mt-lg">Toast Notifications (Popups)</h3>
+      <p class="guide-text">
         You will occasionally see small popup notifications appear at the bottom center of the
         screen. These <strong>Toast Messages</strong> are exclusively used for
         <em>global application events</em> (such as confirming your settings were saved, notifying you
@@ -430,25 +397,23 @@
         the terminal.
       </p>
 
-      <h3 style="margin-top: 1.5rem;">Taskbar Progress Indicator</h3>
-      <p style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.5;">
+      <h3 class="mt-lg">Taskbar Progress Indicator</h3>
+      <p class="guide-text">
         When the application is processing files, you can monitor the overall conversion progress
         directly from your operating system's <span class="highlight">taskbar</span> (or dock). This allows
         you to easily track the batch process without needing to keep the application window open or maximized.
         Once processing is complete, the indicator will automatically clear.
       </p>
-      <ul
-        style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.5; margin-top: 0.5rem; padding-left: 1.5rem;"
-      >
-        <li style="margin-bottom: 0.25rem;">
+      <ul class="guide-text guide-sublist">
+        <li class="mb-xs">
           <strong>Windows:</strong> The application's taskbar icon will fill up horizontally with a green
           progress overlay (or your system's accent color).
         </li>
-        <li style="margin-bottom: 0.25rem;">
+        <li class="mb-xs">
           <strong>macOS:</strong> A distinct horizontal progress bar will appear along the bottom edge
           of the application icon in the Dock.
         </li>
-        <li style="margin-bottom: 0.25rem;">
+        <li class="mb-xs">
           <strong>Linux:</strong> On supported desktop environments (such as GNOME or Unity), a progress
           overlay will be displayed over the application's dock icon.
         </li>
@@ -459,8 +424,8 @@
       <h2>Troubleshooting</h2>
       <p class="description">Common questions and solutions when operating the application.</p>
 
-      <h3 style="margin-top: 1rem;">High Memory Usage During Development (IDE)</h3>
-      <p style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.5;">
+      <h3 class="mt-md">High Memory Usage During Development (IDE)</h3>
+      <p class="guide-text">
         If you are a developer compiling and running the application in a local development
         environment alongside an IDE (such as VS Code or Antigravity), you might notice massive RAM
         consumption during processing batches.
@@ -674,5 +639,89 @@
   }
   .log-legend li:nth-child(4) {
     border-left-color: var(--accent-color);
+  }
+
+  /* Static spacing and text rules that used to be inline styles (the CSP blocks inline styles). */
+  .mt-lg {
+    margin-top: 1.5rem;
+  }
+
+  .mt-md {
+    margin-top: 1rem;
+  }
+
+  .mb-xs {
+    margin-bottom: 0.25rem;
+  }
+
+  .mb-sm {
+    margin-bottom: 0.75rem;
+  }
+
+  .mb-md {
+    margin-bottom: 1rem;
+  }
+
+  .mb-lg {
+    margin-bottom: 1.5rem;
+  }
+
+  .guide-text {
+    font-size: 0.9rem;
+    color: var(--text-secondary);
+    line-height: 1.5;
+  }
+
+  .guide-sublist {
+    margin-top: 0.5rem;
+    padding-left: 1.5rem;
+  }
+
+  .guide-callout {
+    padding-left: 0.5rem;
+    border-left: 3px solid var(--accent-color);
+  }
+
+  .no-underline {
+    text-decoration: none;
+  }
+
+  .guide-ordered {
+    list-style-type: decimal;
+    padding-left: 2rem;
+  }
+
+  .row-center {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .inline-icon {
+    display: inline-flex;
+    align-items: center;
+    vertical-align: middle;
+    padding: 0 0.15rem;
+  }
+
+  .inline-label {
+    display: inline;
+    margin: 0;
+    font-weight: 600;
+  }
+
+  .tone-warning {
+    color: var(--warning-color);
+  }
+
+  .tone-success {
+    color: var(--success-color);
+  }
+
+  .guide-term {
+    color: var(--accent-color);
+    font-weight: 600;
+    display: block;
+    margin-bottom: 0.25rem;
   }
 </style>

@@ -28,12 +28,7 @@
 </script>
 
 <!-- Conversion Mode: toggle cards instead of a plain <select> -->
-<div
-  class="mode-toggle-group"
-  role="radiogroup"
-  aria-label="Conversion mode"
-  style="margin-bottom: 0.75rem;"
->
+<div class="mode-toggle-group mb-sm" role="radiogroup" aria-label="Conversion mode">
   {#each conversionModes as mode (mode.value)}
     <button
       class={['mode-card', config.conversion_mode === mode.value && 'active']}
@@ -48,7 +43,7 @@
   {/each}
 </div>
 
-<div class="grid-layout-2" style="container-type: inline-size;">
+<div class="grid-layout-2 container-inline">
   <div class="row">
     <label for="out-ext">Output Extension</label>
     <input
@@ -86,7 +81,7 @@
 
 <div class={['advanced-wrapper', config.conversion_mode === 'reencode' && 'expanded']}>
   <div class="reencode-advanced-panel">
-    <div class="grid-layout-2" style="container-type: inline-size;">
+    <div class="grid-layout-2 container-inline">
       <div class="row">
         <label for="v-codec">Video Encoder</label>
         <select
@@ -202,7 +197,7 @@
   </div>
 </div>
 
-<div class="grid-layout-1" style="margin-top: 1rem;">
+<div class="grid-layout-1 mt-md">
   <div class="row">
     <button class="clear-history-btn" onclick={onclearhistory} disabled={pipeline.processingActive}>
       Clear Processing History
@@ -451,5 +446,18 @@
       opacity: 0.5;
       cursor: not-allowed;
     }
+  }
+
+  /* Static spacing and text rules that used to be inline styles (the CSP blocks inline styles). */
+  .mt-md {
+    margin-top: 1rem;
+  }
+
+  .mb-sm {
+    margin-bottom: 0.75rem;
+  }
+
+  .container-inline {
+    container-type: inline-size;
   }
 </style>
