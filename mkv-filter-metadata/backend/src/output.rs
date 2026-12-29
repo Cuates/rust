@@ -264,28 +264,85 @@ pub fn parse_probe_json(raw: &str) -> Option<ProbeSummary> {
     })
 }
 
+/// What a finished ffprobe run left behind.
+pub struct FfprobeRun {
+    pub success: bool,
+    pub stdout: Vec<u8>,
+    pub stderr: Vec<u8>,
+}
+
+/// Runs ffprobe with `args` and collects its output. When `cancel` fires first, the child is
+/// killed and `AppError::Aborted` is returned, so Stop never waits on a stalled probe.
+pub async fn run_ffprobe<R: tauri::Runtime>(
+    app: &AppHandle<R>,
+    args: Vec<String>,
+    cancel: &tokio_util::sync::CancellationToken,
+) -> Result<FfprobeRun, AppError> {
+    use tauri_plugin_shell::process::CommandEvent;
+
+    let (mut rx, child) = app
+        .shell()
+        .sidecar(BINARY_FFPROBE)
+        .map_err(|e| AppError::Sidecar(format!("Failed to initialize ffprobe: {e}")))?
+        .args(args)
+        .spawn()
+        .map_err(|e| AppError::Sidecar(format!("ffprobe execution error: {e}")))?;
+
+    let mut run = FfprobeRun {
+        success: false,
+        stdout: Vec::new(),
+        stderr: Vec::new(),
+    };
+    loop {
+        tokio::select! {
+            _ = cancel.cancelled() => {
+                let _ = child.kill();
+                return Err(AppError::Aborted);
+            }
+            event = rx.recv() => match event {
+                Some(CommandEvent::Stdout(bytes)) => {
+                    run.stdout.extend_from_slice(&bytes);
+                    run.stdout.push(b'\n');
+                }
+                Some(CommandEvent::Stderr(bytes)) => {
+                    run.stderr.extend_from_slice(&bytes);
+                    run.stderr.push(b'\n');
+                }
+                Some(CommandEvent::Terminated(payload)) => {
+                    run.success = payload.code == Some(0);
+                    return Ok(run);
+                }
+                Some(CommandEvent::Error(e)) => {
+                    return Err(AppError::Sidecar(format!("ffprobe execution error: {e}")));
+                }
+                Some(_) => {}
+                None => return Ok(run),
+            }
+        }
+    }
+}
+
 /// Runs ffprobe on `path` and summarizes video streams and duration.
 pub async fn probe_file<R: tauri::Runtime>(
     app: &AppHandle<R>,
     path: &Path,
+    cancel: &tokio_util::sync::CancellationToken,
 ) -> Result<ProbeSummary, AppError> {
-    let output = app
-        .shell()
-        .sidecar(BINARY_FFPROBE)
-        .map_err(|e| AppError::Sidecar(format!("Failed to initialize ffprobe: {e}")))?
-        .args([
-            "-v",
-            "error",
-            "-show_entries",
-            "format=duration:stream=codec_type",
-            "-of",
-            "json",
-            &path.to_string_lossy(),
-        ])
-        .output()
-        .await
-        .map_err(|e| AppError::Sidecar(format!("ffprobe execution error: {e}")))?;
-    if !output.status.success() {
+    let output = run_ffprobe(
+        app,
+        vec![
+            "-v".into(),
+            "error".into(),
+            "-show_entries".into(),
+            "format=duration:stream=codec_type".into(),
+            "-of".into(),
+            "json".into(),
+            path.to_string_lossy().into_owned(),
+        ],
+        cancel,
+    )
+    .await?;
+    if !output.success {
         return Err(AppError::FfprobeFailed(
             "ffprobe could not read the file".to_string(),
         ));
@@ -320,6 +377,7 @@ pub async fn verify_output<R: tauri::Runtime>(
     app: &AppHandle<R>,
     temp_path: &Path,
     source: Option<&ProbeSummary>,
+    cancel: &tokio_util::sync::CancellationToken,
 ) -> Result<(), OutputError> {
     match std::fs::metadata(temp_path) {
         Ok(m) if m.len() > 0 => {}
@@ -329,11 +387,12 @@ pub async fn verify_output<R: tauri::Runtime>(
             });
         }
     }
-    let probed = probe_file(app, temp_path)
-        .await
-        .map_err(|_| OutputError::VerificationFailed {
-            check: VerifyCheck::Probe,
-        })?;
+    let probed =
+        probe_file(app, temp_path, cancel)
+            .await
+            .map_err(|_| OutputError::VerificationFailed {
+                check: VerifyCheck::Probe,
+            })?;
     evaluate_probe(source, &probed).map_err(|check| OutputError::VerificationFailed { check })
 }
 

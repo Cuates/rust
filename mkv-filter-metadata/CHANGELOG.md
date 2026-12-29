@@ -42,6 +42,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Cancelling a run no longer leaves a half-written file in `processed_files`; leftover temporary files from a crash are swept at the start of the next run.
 - Recursive scans no longer pick up files inside `processed_files` and `.processing_tmp` as new inputs.
 - The last-run storage delta now shows files that shrank as a negative change (for example `-12.00%`, green) and files that grew as a positive change (red).
+- Stop now also ends a running ffprobe check instead of waiting for it to finish.
+- Dropping a file onto the queue no longer adds it as an input folder; the app says that only folders can be added.
+- The app no longer holds the permission to reveal files in the file explorer; it only opens web links through the opener plugin (the Open Folder button is unchanged).
 
 ## [2.5.0] - 2026-08-02
 

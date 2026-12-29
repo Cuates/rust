@@ -706,12 +706,17 @@ async fn process_one_file<R: tauri::Runtime>(
             session.tmp_dirs.push(tmp_dir);
         }
     }
-    let source_probe = crate::output::probe_file(&app, &file_path).await.ok();
+    let source_probe = crate::output::probe_file(&app, &file_path, &cancel_token)
+        .await
+        .ok();
 
     let sub_langs = parse_comma_list(&payload.subtitle_tracks);
-    let subtitle_maps = get_matching_subtitle_maps(&app, &file_path, &sub_langs)
+    let subtitle_maps = get_matching_subtitle_maps(&app, &file_path, &sub_langs, &cancel_token)
         .await
         .unwrap_or_else(|e| {
+            if matches!(e, AppError::Aborted) {
+                return Vec::new();
+            }
             append_log(
                 &app,
                 format!(
@@ -721,6 +726,12 @@ async fn process_one_file<R: tauri::Runtime>(
             );
             Vec::new()
         });
+
+    // Stop during a probe: leave before any sidecar starts or any warning is logged.
+    if cancel_token.is_cancelled() {
+        temp_output.discard().await;
+        return Err(AppError::Aborted);
+    }
 
     let run_result: Result<bool, AppError> = async {
         let mut file_success;
@@ -850,8 +861,13 @@ async fn process_one_file<R: tauri::Runtime>(
     };
 
     if file_success {
-        let verified =
-            crate::output::verify_output(&app, temp_output.path(), source_probe.as_ref()).await;
+        let verified = crate::output::verify_output(
+            &app,
+            temp_output.path(),
+            source_probe.as_ref(),
+            &cancel_token,
+        )
+        .await;
         let published = match verified {
             Ok(()) => temp_output.finalize(&output_file_path).await,
             Err(e) => Err(e),
