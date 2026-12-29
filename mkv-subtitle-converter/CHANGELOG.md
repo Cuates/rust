@@ -40,6 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Stop no longer reports false failures**: stopping a run while FFprobe or FFmpeg was working on a file could log "FFprobe failed" or "Extraction failed" for a healthy file. The stop is now recognised first.
 - **Stricter security policy**: inline styles are no longer allowed by the content security policy (static styles moved into classes), and the opener permission is limited to opening web links. Saving the log is limited to `.log` files.
 - **Stop during probing**: Stop now also ends an FFprobe that is still reading a file, and a timed-out or stopped FFmpeg extraction removes its temporary file.
 - **Dropped files**: dropping something that is not a folder shows a message instead of queuing it and failing the whole run later.
