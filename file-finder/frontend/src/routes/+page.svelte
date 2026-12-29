@@ -49,6 +49,8 @@
   let searchError = $state<SearchError | null>(null);
   let openFolderError = $state('');
   let isSavingAgain = $state(false);
+  // True while the save dialog for a new scan is open, so a second click cannot open another.
+  let isChoosingPath = $state(false);
 
   let rootDir = $derived(cleanRootPath(rootPath));
   let extensionsMissing = $derived(parseList(fileTypes).length === 0);
@@ -57,7 +59,9 @@
   let otherError = $derived(searchError && searchError.kind !== 'invalidRoot' ? searchError : null);
   // After a failed save the backend still holds the scan, so another destination can be tried.
   let canSaveAgain = $derived(otherError?.kind === 'saveFailed');
-  let canSearch = $derived(rootDir !== '' && !extensionsMissing);
+  let canSearch = $derived(
+    rootDir !== '' && !extensionsMissing && !isChoosingPath && !isSavingAgain
+  );
 
   let liveFilesFound = $state(0);
   let liveDirsScanned = $state(0);
@@ -211,6 +215,7 @@
 
   async function runSearch() {
     if (isSearching || !canSearch) return;
+    isChoosingPath = true;
     rootPath = rootDir;
 
     const request = {
@@ -225,6 +230,7 @@
         ...request,
         defaultName: defaultExportName(rootDir, new Date())
       });
+      isChoosingPath = false;
       if (!path) return;
 
       isSearching = true;
@@ -239,6 +245,7 @@
         console.error('Search failed:', e);
       }
     } finally {
+      isChoosingPath = false;
       isSearching = false;
     }
   }
