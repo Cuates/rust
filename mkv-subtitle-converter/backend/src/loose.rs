@@ -29,8 +29,6 @@ pub enum LooseOutcome {
         language: String,
         report: ConversionReport,
         source: SourceFate,
-        /// The output replaced a file that existed before this conversion (Overwrite policy).
-        replaced_existing: bool,
     },
     /// The output already exists and the Skip policy left it alone.
     ExistingSkipped,
@@ -103,7 +101,6 @@ pub fn convert_loose_srt(
         Resolution::Write(p) => p,
     };
 
-    let replaced_existing = output.exists();
     let folder = src.parent().unwrap_or_else(|| Path::new("."));
     let part = new_part_path(&folder.join(TMP_DIR_NAME), &output);
     on_part(&part);
@@ -139,7 +136,6 @@ pub fn convert_loose_srt(
         output,
         report,
         source,
-        replaced_existing,
     })
 }
 
@@ -189,9 +185,7 @@ mod tests {
                 language,
                 source,
                 report,
-                replaced_existing,
             } => {
-                assert!(!replaced_existing);
                 assert_eq!(output, dir.path().join("movie.en.ass"));
                 assert_eq!(language, "en");
                 assert_eq!(source, SourceFate::Kept);
@@ -327,13 +321,7 @@ mod tests {
         let src = write(dir.path(), "a.srt", GOOD.as_bytes());
         write(dir.path(), "a.ass", b"old");
         let out = run(&src, CollisionPolicy::Overwrite, false).unwrap();
-        assert!(matches!(
-            out,
-            LooseOutcome::Converted {
-                replaced_existing: true,
-                ..
-            }
-        ));
+        assert!(matches!(out, LooseOutcome::Converted { .. }));
         assert!(
             std::fs::read_to_string(dir.path().join("a.ass"))
                 .unwrap()
@@ -348,13 +336,7 @@ mod tests {
         write(dir.path(), "a.ass", b"old");
         let out = run(&src, CollisionPolicy::KeepBoth, true).unwrap();
         match out {
-            LooseOutcome::Converted {
-                output,
-                source,
-                replaced_existing,
-                ..
-            } => {
-                assert!(!replaced_existing);
+            LooseOutcome::Converted { output, source, .. } => {
                 assert_eq!(output, dir.path().join("a (2).ass"));
                 assert_eq!(source, SourceFate::Deleted);
             }
