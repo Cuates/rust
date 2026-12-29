@@ -20,15 +20,25 @@ pub fn init_db<R: tauri::Runtime>(
 
 /// Opens the history database at `db_path`, creating or migrating it as needed.
 fn open_history_db(db_path: &std::path::Path) -> std::result::Result<Connection, AppError> {
-    let conn = Connection::open(db_path).map_err(|e| AppError::Process {
+    try_open_history_db(db_path).map_err(|e| AppError::Process {
         message: format!("Failed to open history database: {}", e),
-    })?;
+    })
+}
+
+/// True when SQLite reports that the file is not a database or is corrupt. Any other failure
+/// (locked, I/O error, permissions) says nothing about the file and must not set it aside.
+fn is_damaged(error: &rusqlite::Error) -> bool {
+    matches!(
+        error.sqlite_error_code(),
+        Some(rusqlite::ErrorCode::NotADatabase | rusqlite::ErrorCode::DatabaseCorrupt)
+    )
+}
+
+fn try_open_history_db(db_path: &std::path::Path) -> rusqlite::Result<Connection> {
+    let conn = Connection::open(db_path)?;
 
     // Enable WAL mode for better concurrent read performance.
-    conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")
-        .map_err(|e| AppError::Process {
-            message: format!("Failed to configure WAL mode: {}", e),
-        })?;
+    conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")?;
 
     // Schema migration: version 0 → 1.
     let version: u32 = conn
@@ -43,15 +53,9 @@ fn open_history_db(db_path: &std::path::Path) -> std::result::Result<Connection,
                 modified_timestamp INTEGER NOT NULL
             )",
             [],
-        )
-        .map_err(|e| AppError::Process {
-            message: format!("Failed to create history table: {}", e),
-        })?;
+        )?;
 
-        conn.execute_batch("PRAGMA user_version = 1;")
-            .map_err(|e| AppError::Process {
-                message: format!("Failed to set schema version: {}", e),
-            })?;
+        conn.execute_batch("PRAGMA user_version = 1;")?;
     }
 
     Ok(conn)
@@ -73,9 +77,14 @@ pub fn init_db_recovering<R: tauri::Runtime>(
 fn open_or_recover(
     db_path: &std::path::Path,
 ) -> std::result::Result<(Connection, Option<String>), AppError> {
-    let first_error = match open_history_db(db_path) {
+    let first_error = match try_open_history_db(db_path) {
         Ok(conn) => return Ok((conn, None)),
-        Err(e) => e,
+        Err(e) if is_damaged(&e) => e,
+        Err(e) => {
+            return Err(AppError::Process {
+                message: format!("Failed to open history database: {e}"),
+            });
+        }
     };
 
     let stamp = std::time::SystemTime::now()
@@ -265,6 +274,23 @@ mod tests {
             .filter(|e| e.file_name().to_string_lossy().contains(".damaged-"))
             .count();
         assert_eq!(kept, 1);
+    }
+
+    #[test]
+    fn unopenable_database_is_not_treated_as_damaged() {
+        let dir = tempfile::tempdir().unwrap();
+        // A folder where the file should be: SQLite cannot open it, but it is not a damaged database.
+        let db_path = dir.path().join("history.db");
+        std::fs::create_dir(&db_path).unwrap();
+
+        assert!(open_or_recover(&db_path).is_err());
+        assert!(db_path.is_dir());
+        let kept = std::fs::read_dir(dir.path())
+            .unwrap()
+            .flatten()
+            .filter(|e| e.file_name().to_string_lossy().contains(".damaged-"))
+            .count();
+        assert_eq!(kept, 0);
     }
 
     #[test]

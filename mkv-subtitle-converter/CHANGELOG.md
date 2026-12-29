@@ -70,6 +70,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Path safety**: the language tag of an embedded subtitle track is now reduced to letters, digits and `-` (at most 12 characters, otherwise `und`) before it becomes part of the output file name. A crafted MKV could previously write the `.ass` file outside the queued folder.
 - **Folder progress**: each file is now counted once per folder, even when an MKV has several subtitle tracks or was skipped. Files that were skipped, had no tracks or failed probing previously never advanced the folder counter.
 - **Folder file counts**: the folder badge read the wrong field names from the backend, so the pre-run file count never appeared. It now shows MKV and SRT counts and refreshes when "Include subfolders" changes.
+- **History database recovery**: only a file that SQLite reports as not a database or as corrupt is set aside. Other open errors (locked file, I/O error) no longer rename a healthy history.
+- **Saving the log**: a name typed in the save dialog without the `.log` extension gets it added instead of being refused.
 
 ## [1.11.0] - 2026-08-09
 
