@@ -8,11 +8,18 @@
   import '@fontsource/jetbrains-mono/500.css';
   import '../styles/app.scss';
   import { onMount } from 'svelte';
+  import { goto } from '$app/navigation';
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import { invoke } from '@tauri-apps/api/core';
   import { listen } from '@tauri-apps/api/event';
-  import { handleKeydown } from '#lib/stores/shortcuts.svelte.ts';
-  import { appState, config, loadConfig, initConfigWatcher } from '#lib/stores/config.svelte.ts';
+  import { handleKeydown, registerShortcut } from '#lib/stores/shortcuts.svelte.ts';
+  import {
+    appState,
+    config,
+    configState,
+    loadConfig,
+    initConfigWatcher
+  } from '#lib/stores/config.svelte.ts';
   import { toast } from '#lib/stores/toast.svelte.ts';
   import { appendLog } from '#lib/stores/pipeline.svelte.ts';
   import ToastContainer from '#lib/components/ToastContainer.svelte';
@@ -50,6 +57,18 @@
   $effect(() => {
     document.documentElement.setAttribute('data-theme', resolvedTheme);
     syncNativeTitleBar(config.theme);
+  });
+
+  // The Open Settings shortcut works on every page, so it lives here and not in a page.
+  $effect(() => {
+    if (!configState.isLoaded) return;
+    return registerShortcut({
+      id: 'openSettings',
+      pattern: config.shortcuts.openSettings || 'Ctrl+,',
+      action: () => {
+        void goto('/settings');
+      }
+    });
   });
 
   onMount(() => {

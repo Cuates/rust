@@ -132,4 +132,11 @@ describe('shortcuts.svelte.ts', () => {
     expect(isConflict('Alt+k', 'existingAction')).toBe(false); // ignores itself
     expect(isConflict('Ctrl+k')).toBe(false);
   });
+
+  it('isConflict also checks the saved bindings when nothing is registered', () => {
+    const bindings = { addFolder: 'Ctrl+o', resetQueue: 'Ctrl+r' };
+    expect(isConflict('Ctrl+O', 'resetQueue', bindings)).toBe(true);
+    expect(isConflict('Ctrl+r', 'resetQueue', bindings)).toBe(false); // ignores itself
+    expect(isConflict('Ctrl+j', 'resetQueue', bindings)).toBe(false);
+  });
 });
