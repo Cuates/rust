@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-29
+
 ### Changed
 
 - The Windows installer and uninstaller now show the new app icon instead of the generic installer icon.
