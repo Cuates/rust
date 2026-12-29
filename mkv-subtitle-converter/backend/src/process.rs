@@ -242,7 +242,11 @@ pub async fn run_ffprobe_subtitle_streams<R: tauri::Runtime>(
     let deadline = tokio::time::Instant::now() + FFPROBE_TIMEOUT;
 
     loop {
+        // Biased: Stop cancels the token and then kills the child, so the cancel branch and the
+        // child's exit event can both be ready. The cancel branch must win, or the killed child
+        // would be reported as a failed file.
         tokio::select! {
+            biased;
             _ = cancel_token.cancelled() => {
                 stopped = Some(AppError::Aborted);
                 break;
@@ -353,7 +357,11 @@ pub async fn run_ffmpeg_extract_subtitle<R: tauri::Runtime>(
     let mut stopped: Option<AppError> = None;
 
     loop {
+        // Biased: Stop cancels the token and then kills the child, so the cancel branch and the
+        // child's exit event can both be ready. The cancel branch must win, or the killed child
+        // would be reported as a failed file.
         tokio::select! {
+            biased;
             _ = cancel_token.cancelled() => {
                 stopped = Some(AppError::Aborted);
                 break;

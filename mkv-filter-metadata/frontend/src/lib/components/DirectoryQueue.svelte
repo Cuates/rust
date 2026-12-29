@@ -29,9 +29,34 @@
   let autoScrollRAF: number | null = null;
   let queueBoxEl = $state<HTMLElement | null>(null);
 
-  export function handleDragDrop(paths: string[]) {
-    const newPaths = paths.filter((p) => !config.input_directories.includes(p));
-    config.input_directories = [...config.input_directories, ...newPaths];
+  async function isFolder(path: string): Promise<boolean> {
+    try {
+      // An empty extension list scans nothing; only `exists` (a real folder) is used.
+      const rawStats = await invoke<DirectoryStats>(TAURI_COMMANDS.GET_DIRECTORY_STATS, {
+        dirPath: path,
+        fileExtensions: '',
+        recursive: false,
+        options: buildHistoryOptions(config)
+      });
+      return DirectoryStatsSchema.parse(rawStats).exists;
+    } catch {
+      // If the check itself fails, keep the path; the queue marks missing folders anyway.
+      return true;
+    }
+  }
+
+  export async function handleDragDrop(paths: string[]) {
+    const candidates = paths.filter((p) => !config.input_directories.includes(p));
+    const checks = await Promise.all(candidates.map((p) => isFolder(p)));
+    const folders = candidates.filter((_, i) => checks[i]);
+    const refused = candidates.length - folders.length;
+    if (refused > 0) {
+      addToast(UI_STRINGS.DROPPED_NOT_FOLDER, 'warning');
+    }
+    const fresh = folders.filter((p) => !config.input_directories.includes(p));
+    if (fresh.length > 0) {
+      config.input_directories = [...config.input_directories, ...fresh];
+    }
   }
 
   async function handleDirectoryBrowse() {

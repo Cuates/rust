@@ -39,6 +39,7 @@ export const STORE_FILENAMES = {
 export const UI_STRINGS = {
   DIRECTORY_NOT_FOUND: 'Directory not found',
   NO_MATCHED_FILES: 'No matched files',
+  DROPPED_NOT_FOLDER: 'Only folders can be added. Dropped files were ignored.',
   RECORDING_SHORTCUT: 'Recording...',
   PILL_FILES_SUFFIX: ' files',
   PILL_FILE_SUFFIX: ' file',
@@ -120,7 +121,8 @@ export const LOG_MESSAGES = {
   ERR_NO_TARGET_DIR:
     '[ERROR] Please add at least one target directory to the queue before running processing tasks.',
   PIPELINE_FAILURE: '[ERROR] Pipeline execution failure:',
-  HALT_TERMINATING: '[STOPPED] Halt instruction issued. Terminating processes and waiting for release...',
+  HALT_TERMINATING:
+    '[STOPPED] Halt instruction issued. Terminating processes and waiting for release...',
   PROCESSING_STOPPED: '[STOPPED] Processing execution stopped.',
   ERR_TERMINATING_WORKERS: 'Error safely terminating workers:',
   TIMER_TICK_ERROR: 'Timer tick error:',
