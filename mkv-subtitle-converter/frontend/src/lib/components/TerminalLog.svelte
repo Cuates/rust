@@ -12,6 +12,8 @@
     CMD_SAVE_LOG_FILE
   } from '#lib/constants.ts';
   import LogLineView from './LogLineView.svelte';
+
+  const LOG_FILE_SUFFIX = '.log';
   import { getLogClass } from '#lib/utils/logClassifier.ts';
   import { shortToolVersion } from '#lib/utils/version.ts';
   import { appState } from '#lib/stores/config.svelte.ts';
@@ -122,7 +124,12 @@
       });
 
       if (filePath) {
-        await invoke(CMD_SAVE_LOG_FILE, { path: filePath });
+        // Some platforms do not add the extension the filter asks for, and the backend only writes
+        // .log files.
+        const logPath = filePath.toLowerCase().endsWith(LOG_FILE_SUFFIX)
+          ? filePath
+          : filePath + LOG_FILE_SUFFIX;
+        await invoke(CMD_SAVE_LOG_FILE, { path: logPath });
 
         savedStatus = true;
         setTimeout(() => {

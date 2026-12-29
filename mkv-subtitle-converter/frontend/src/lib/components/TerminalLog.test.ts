@@ -95,7 +95,7 @@ describe('TerminalLog Component', () => {
 
   it('calls tauri save API on export button click', async () => {
     mockInvoke.mockResolvedValue(true); // check_session_log returns true
-    mockSave.mockResolvedValue('/mock/path/log.txt');
+    mockSave.mockResolvedValue('/mock/path/log.log');
 
     render(TerminalLog, {
       props: { logs: ['test log'] }
@@ -107,7 +107,22 @@ describe('TerminalLog Component', () => {
     await waitFor(() => {
       expect(mockInvoke).toHaveBeenCalledWith('check_session_log');
       expect(mockSave).toHaveBeenCalled();
-      expect(mockInvoke).toHaveBeenCalledWith('save_log_file', { path: '/mock/path/log.txt' });
+      expect(mockInvoke).toHaveBeenCalledWith('save_log_file', { path: '/mock/path/log.log' });
+    });
+  });
+
+  it('adds the .log extension when the save dialog returns a name without it', async () => {
+    mockInvoke.mockResolvedValue(true);
+    mockSave.mockResolvedValue('/mock/path/mylog');
+
+    render(TerminalLog, {
+      props: { logs: ['test log'] }
+    });
+
+    await fireEvent.click(screen.getByLabelText('Export logs'));
+
+    await waitFor(() => {
+      expect(mockInvoke).toHaveBeenCalledWith('save_log_file', { path: '/mock/path/mylog.log' });
     });
   });
 
