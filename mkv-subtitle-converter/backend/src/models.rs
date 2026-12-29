@@ -224,7 +224,7 @@ pub struct ProcessSession {
     pub children: std::collections::HashMap<PathBuf, tauri_plugin_shell::process::CommandChild>,
     /// The input folder paths for the current run (used for cleanup on abort).
     pub active_paths: Vec<String>,
-    /// Files created during the current session (deleted on abort; never a wildcard sweep).
+    /// Temporary files of the current session (deleted on abort; never a wildcard sweep). Finished subtitles are not listed.
     pub session_output_files: Vec<PathBuf>,
     /// `.processing_tmp` directories used during the current run (removed at the end only if empty).
     pub tmp_dirs: std::collections::HashSet<PathBuf>,

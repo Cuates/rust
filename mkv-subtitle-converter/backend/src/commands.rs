@@ -525,7 +525,7 @@ pub async fn process_mkv_directory<R: tauri::Runtime>(
     if cancelled {
         append_log(
             &app,
-            "🛑 Processing aborted. Session files have been cleaned up.",
+            "🛑 Processing aborted. Temporary files have been removed; finished subtitles were kept.",
         );
         flush_log_writer(&app);
         let _ = on_progress.send(IpcPayloadData::Cancelled("Interrupted.".into()));

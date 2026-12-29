@@ -28,7 +28,7 @@ Both sources use `subtitle.rs`:
 
 ### Atomic writes
 
-`write_ass_atomic` writes `<folder>/.processing_tmp/<stem>.<id>.part`, flushes and syncs it, then renames it onto the final name. A final file is only created from a complete write with at least one cue. The embedded path extracts into the same folder and uses the same writer, so both sources share the guarantee. The temporary path is tracked in `session_output_files` for cleanup on cancel. Empty `.processing_tmp` folders are removed at the end of every run, and only when empty. There is no wildcard sweep.
+`write_ass_atomic` writes `<folder>/.processing_tmp/<stem>.<id>.part`, flushes and syncs it, then renames it onto the final name. A final file is only created from a complete write with at least one cue. The embedded path extracts into the same folder and uses the same writer, so both sources share the guarantee. The temporary path is tracked in `session_output_files` so that a cancel removes it. Finished outputs are never tracked: stopping a run keeps every `.ass` it already wrote. Empty `.processing_tmp` folders are removed at the end of every run, and only when empty. There is no wildcard sweep.
 
 ### Collision policy
 
@@ -48,7 +48,7 @@ Deleting the source `.srt` is permanent (`fs::remove_file`, no recycle bin). It 
 4. the encoding was not guessed;
 5. the run was not cancelled.
 
-Otherwise the source is kept and the reason is logged. A delete failure is a warning and does not fail the conversion. An output whose source was deleted is removed from the cancel-cleanup list, so cancelling can never delete both copies. The Start button, the options panel and the log all say when deletion will happen.
+Otherwise the source is kept and the reason is logged. A delete failure is a warning and does not fail the conversion. Because finished outputs are kept on cancel, cancelling can never delete both copies. The Start button, the options panel and the log all say when deletion will happen.
 
 ### Typed results and counters
 

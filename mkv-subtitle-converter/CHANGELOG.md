@@ -24,7 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Cue text safety**: valid ASS override blocks such as `{\an8}` are kept, stray `{` and `}` are escaped, HTML entities are decoded, `<br>` becomes a line break, a lone `<` is kept as text, and zero-width and control characters are removed. This applies to embedded tracks too.
 - **Run summary**: `process_mkv_directory` now returns a typed summary (`RunSummary`) with per-source counts.
 - **Log heading**: the log heading, FFmpeg/FFprobe chips and Save/Copy buttons now wrap cleanly instead of being clipped when the log column is narrow.
-- **Window close**: closing the window during a run waits briefly for workers to stop, then deletes the files the run created.
+- **Window close**: closing the window during a run waits briefly for workers to stop, then removes the unfinished temporary files (finished subtitles are kept).
 
 - **Sidecars**: FFmpeg and FFprobe are now version 9.1, downloaded from the shared `mkv-filter-metadata-sidecars-2026-12` release with pinned SHA-256 hashes.
 - **Lint**: the Rust lint (`cargo clippy -D warnings`) passes again; `abort_mkv_directory_processing` now returns `Result<(), AppError>` and two test-only warnings were cleaned up.
@@ -49,7 +49,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Stop shortcut**: the Stop key (Esc by default) now asks for confirmation. The Stop button still stops at once.
 - **History and deleted subtitles**: an MKV in the processing history is now skipped only while at least one of its `.ass` files still exists, so deleting the outputs and running again converts the file again.
 - **Damaged history database**: a history database that cannot be opened is now set aside as `history.db.damaged-<time>` and replaced with a new one, and the app shows a message at start-up (the old event was sent before the page could receive it). Clear History now reports an error when the history is unavailable instead of silently doing nothing.
-- **Cancel with Overwrite**: cancelling a run no longer deletes an `.ass` file that the run had replaced. Only outputs that did not exist before the run are removed when it is cancelled.
+- **Stopping keeps finished files**: stopping a run or closing the window during one no longer deletes the `.ass` files it already finished, in Loose mode as well as Embedded mode (the Stop prompt already said so). Only the unfinished temporary files are removed.
 - **Cmd key on macOS**: shortcuts can now use the Meta (Cmd) key, the Settings capture field records it, and on macOS Cmd also triggers the default Ctrl shortcuts. Not tested on a Mac.
 - **Large display scaling**: the header buttons now wrap below the title instead of running off the right edge at 200% zoom.
 - **Dialog names**: the confirmation dialog now has an accessible name and description for screen readers.
