@@ -27,12 +27,7 @@
     2. Active              — live progress bars
     3. Last Run (summary)  — post-run summary card
 -->
-<div
-  class="metrics-panel-row"
-  aria-live="polite"
-  aria-atomic="false"
-  style="container-type: inline-size;"
->
+<div class="metrics-panel-row container-inline" aria-live="polite" aria-atomic="false">
   {#if pipeline.processingActive}
     <!-- ── Active state ── -->
     <div class="active-content">
@@ -272,5 +267,10 @@
 
   .text-right {
     text-align: right;
+  }
+
+  /* Static spacing and text rules that used to be inline styles (the CSP blocks inline styles). */
+  .container-inline {
+    container-type: inline-size;
   }
 </style>

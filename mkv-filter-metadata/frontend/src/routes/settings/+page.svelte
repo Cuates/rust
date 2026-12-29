@@ -34,9 +34,8 @@
   import { invoke } from '@tauri-apps/api/core';
 
   let recordingFor:
-    | typeof INTERNAL_IDENTIFIERS.START_PIPELINE
-    | typeof INTERNAL_IDENTIFIERS.ABORT_PIPELINE
-    | null = $state(null);
+    typeof INTERNAL_IDENTIFIERS.START_PIPELINE | typeof INTERNAL_IDENTIFIERS.ABORT_PIPELINE | null =
+    $state(null);
   let showResetModal = $state(false);
   let showClearHistoryModal = $state(false);
   let logicalCores = $state(8);
@@ -130,8 +129,8 @@
 
 <main class="app-container">
   <header class="navbar-layer">
-    <div style="display: flex; align-items: center; gap: 1rem;">
-      <a class="back-btn" href="/" aria-label="Back" style="text-decoration: none;">
+    <div class="row-center">
+      <a class="back-btn no-underline" href="/" aria-label="Back">
         <ArrowLeft size={22} />
       </a>
       <h1>Settings</h1>
@@ -188,7 +187,7 @@
         </label>
       </div>
 
-      <div class="shortcut-row toggle-row" style="border-bottom: none; padding-bottom: 0;">
+      <div class="shortcut-row toggle-row row-flush">
         <span>Save Queue List Between Sessions:</span>
         <label class="switch">
           <input
@@ -230,7 +229,7 @@
         {/if}
       </div>
 
-      <div class="shortcut-row" style="border-bottom: none; padding-bottom: 0;">
+      <div class="shortcut-row row-flush">
         <span>Abort Execution:</span>
         {#if recordingFor === INTERNAL_IDENTIFIERS.ABORT_PIPELINE}
           <!-- svelte-ignore a11y_autofocus -->
@@ -264,14 +263,12 @@
       </p>
 
       <div class="shortcut-row">
-        <div style="width: 200px; display: flex; flex-direction: column;">
+        <div class="setting-label-col">
           <span>Target Drive Type:</span>
-          <span style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 2px;">
-            (Clamps max concurrency on HDDs)
-          </span>
+          <span class="setting-hint"> (Clamps max concurrency on HDDs) </span>
         </div>
-        <div style="display: flex; align-items: center; justify-content: flex-end; flex: 1;">
-          <div class="segmented-control" style="width: 100%; max-width: 300px;">
+        <div class="row-end">
+          <div class="segmented-control seg-wide">
             <label>
               <input
                 type="radio"
@@ -284,7 +281,7 @@
                   }
                 }}
               />
-              <span class="seg-label" style="padding: 0.35rem; font-size: 0.85rem;">
+              <span class="seg-label seg-label-compact">
                 <Zap size={14} /> SSD / NVMe
               </span>
             </label>
@@ -299,7 +296,7 @@
                   }
                 }}
               />
-              <span class="seg-label" style="padding: 0.35rem; font-size: 0.85rem;">
+              <span class="seg-label seg-label-compact">
                 <HardDrive size={14} /> HDD
               </span>
             </label>
@@ -308,25 +305,21 @@
       </div>
 
       <div class="shortcut-row">
-        <div style="width: 200px; display: flex; flex-direction: column;">
+        <div class="setting-label-col">
           <span>Re-encode Concurrency:</span>
-          <span style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 2px;">
-            (Recommended: 1-2 CPU, 2-4 GPU)
-          </span>
+          <span class="setting-hint"> (Recommended: 1-2 CPU, 2-4 GPU) </span>
         </div>
-        <div style="display: flex; align-items: center; gap: 1rem; flex: 1;">
+        <div class="row-center grow">
           <input
+            class="grow"
             type="range"
             min="1"
             max={config.video_codec === 'libx264' || config.video_codec === 'libx265'
               ? 2
               : Math.min(logicalCores, 8)}
             bind:value={config.reencode_concurrency}
-            style="flex: 1;"
           />
-          <span
-            style="width: 120px; display: inline-block; text-align: right; font-variant-numeric: tabular-nums;"
-          >
+          <span class="value-readout">
             {config.reencode_concurrency} (Max: {config.video_codec === 'libx264' ||
             config.video_codec === 'libx265'
               ? 2
@@ -335,24 +328,20 @@
         </div>
       </div>
 
-      <div class="shortcut-row" style="border-bottom: none; padding-bottom: 0;">
-        <div style="width: 200px; display: flex; flex-direction: column;">
+      <div class="shortcut-row row-flush">
+        <div class="setting-label-col">
           <span>Remux Concurrency:</span>
-          <span style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 2px;">
-            (Recommended: 1-2 HDD/SSD)
-          </span>
+          <span class="setting-hint"> (Recommended: 1-2 HDD/SSD) </span>
         </div>
-        <div style="display: flex; align-items: center; gap: 1rem; flex: 1;">
+        <div class="row-center grow">
           <input
+            class="grow"
             type="range"
             min="1"
             max={config.storage_type === 'hdd' ? 1 : 2}
             bind:value={config.remux_concurrency}
-            style="flex: 1;"
           />
-          <span
-            style="width: 120px; display: inline-block; text-align: right; font-variant-numeric: tabular-nums;"
-          >
+          <span class="value-readout">
             {config.remux_concurrency} (Max: {config.storage_type === 'hdd' ? 1 : 2})
           </span>
         </div>
@@ -365,7 +354,7 @@
         Clear the processed files history. This will cause the app to re-process files it has
         already seen if they are queued again.
       </p>
-      <div style="display: flex; align-items: center; gap: 1rem;">
+      <div class="row-center">
         <button
           class="danger-btn"
           onclick={() => (showClearHistoryModal = true)}
@@ -374,7 +363,7 @@
           Clear Database History
         </button>
         {#if historyCount !== null}
-          <span style="color: var(--text-secondary); font-size: 0.9rem; font-weight: 500;">
+          <span class="muted-label">
             {historyCount} records
           </span>
         {/if}
@@ -862,5 +851,67 @@
       opacity: 0.5;
       cursor: not-allowed;
     }
+  }
+
+  /* Static spacing and text rules that used to be inline styles (the CSP blocks inline styles). */
+  .setting-label-col {
+    width: 200px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .no-underline {
+    text-decoration: none;
+  }
+
+  .setting-hint {
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+    margin-top: 2px;
+  }
+
+  .row-center {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .row-flush {
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+
+  .value-readout {
+    width: 120px;
+    display: inline-block;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .seg-label-compact {
+    padding: 0.35rem;
+    font-size: 0.85rem;
+  }
+
+  .grow {
+    flex: 1;
+  }
+
+  .seg-wide {
+    width: 100%;
+    max-width: 300px;
+  }
+
+  .row-end {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex: 1;
+  }
+
+  .muted-label {
+    color: var(--text-secondary);
+    font-size: 0.9rem;
+    font-weight: 500;
   }
 </style>

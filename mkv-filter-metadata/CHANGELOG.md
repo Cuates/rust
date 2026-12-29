@@ -42,6 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Cancelling a run no longer leaves a half-written file in `processed_files`; leftover temporary files from a crash are swept at the start of the next run.
 - Recursive scans no longer pick up files inside `processed_files` and `.processing_tmp` as new inputs.
 - The last-run storage delta now shows files that shrank as a negative change (for example `-12.00%`, green) and files that grew as a positive change (red).
+- The content security policy no longer allows inline styles and now lists what the window may connect to. About 80 static inline styles on the guide, settings, queue and configuration screens moved into classes, so the screens look the same. Dynamic styles (progress ring size, progress bar, the dragged queue row) still apply through the style API, which the policy allows.
 
 ## [2.5.0] - 2026-08-02
 
