@@ -43,6 +43,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Stricter security policy**: inline styles are no longer allowed by the content security policy (static styles moved into classes), and the opener permission is limited to opening web links. Saving the log is limited to `.log` files.
 - **Stop during probing**: Stop now also ends an FFprobe that is still reading a file, and a timed-out or stopped FFmpeg extraction removes its temporary file.
 - **Dropped files**: dropping something that is not a folder shows a message instead of queuing it and failing the whole run later.
+- **Open Settings shortcut**: the shortcut listed in Settings (Ctrl+, by default) now opens the Settings page from any page.
+- **Shortcut conflicts**: Settings now compares a new shortcut with all saved ones, so binding a key that another action uses is refused.
+- **Large-batch warning**: the warning toast is removed when the run ends instead of staying on screen and piling up.
+- **Stop shortcut**: the Stop key (Esc by default) now asks for confirmation. The Stop button still stops at once.
+- **History and deleted subtitles**: an MKV in the processing history is now skipped only while at least one of its `.ass` files still exists, so deleting the outputs and running again converts the file again.
+- **Damaged history database**: a history database that cannot be opened is now set aside as `history.db.damaged-<time>` and replaced with a new one, and the app shows a message at start-up (the old event was sent before the page could receive it). Clear History now reports an error when the history is unavailable instead of silently doing nothing.
+- **Cancel with Overwrite**: cancelling a run no longer deletes an `.ass` file that the run had replaced. Only outputs that did not exist before the run are removed when it is cancelled.
 - **Cmd key on macOS**: shortcuts can now use the Meta (Cmd) key, the Settings capture field records it, and on macOS Cmd also triggers the default Ctrl shortcuts. Not tested on a Mac.
 - **Large display scaling**: the header buttons now wrap below the title instead of running off the right edge at 200% zoom.
 - **Dialog names**: the confirmation dialog now has an accessible name and description for screen readers.

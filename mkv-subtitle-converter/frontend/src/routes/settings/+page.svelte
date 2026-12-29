@@ -106,7 +106,7 @@
       return;
     }
 
-    if (isConflict(newPattern, id)) {
+    if (isConflict(newPattern, id, config.shortcuts)) {
       toast.error(`Shortcut ${newPattern} is already in use!`);
       return;
     }

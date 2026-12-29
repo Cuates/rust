@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Attachment } from 'svelte/attachments';
   import { buildHistoryOptions } from '../utils/historyOptions';
   import Check from '@lucide/svelte/icons/check';
   import Folder from '@lucide/svelte/icons/folder';
@@ -321,90 +322,90 @@
     return tooltipNode;
   }
 
-  function tooltipAction(node: HTMLElement, getStats: () => DirectoryStats | undefined) {
-    const handleEnter = () => {
-      const stats = getStats();
-      /* v8 ignore next */
-      if (!stats) return;
+  function tooltipAttachment(getStats: () => DirectoryStats | undefined): Attachment<HTMLElement> {
+    return (node) => {
+      const handleEnter = () => {
+        const stats = getStats();
+        /* v8 ignore next */
+        if (!stats) return;
 
-      const tNode = createTooltipNode();
-      tNode.innerHTML = '';
+        const tNode = createTooltipNode();
+        tNode.innerHTML = '';
 
-      if (stats.files.length === 0) {
-        const p = document.createElement('p');
-        p.className = 'tooltip-empty-msg';
-        p.textContent = !stats.exists
-          ? UI_STRINGS.DIRECTORY_NOT_FOUND
-          : UI_STRINGS.NO_MATCHED_FILES;
-        tNode.appendChild(p);
-      } else {
-        const ul = document.createElement('ul');
-        ul.className = 'tooltip-file-list';
-        for (const file of stats.files) {
-          const li = document.createElement('li');
-          li.className = 'tooltip-file-item';
+        if (stats.files.length === 0) {
+          const p = document.createElement('p');
+          p.className = 'tooltip-empty-msg';
+          p.textContent = !stats.exists
+            ? UI_STRINGS.DIRECTORY_NOT_FOUND
+            : UI_STRINGS.NO_MATCHED_FILES;
+          tNode.appendChild(p);
+        } else {
+          const ul = document.createElement('ul');
+          ul.className = 'tooltip-file-list';
+          for (const file of stats.files) {
+            const li = document.createElement('li');
+            li.className = 'tooltip-file-item';
 
-          const nameSpan = document.createElement('span');
-          nameSpan.className = 'file-name';
-          nameSpan.textContent = file.name;
+            const nameSpan = document.createElement('span');
+            nameSpan.className = 'file-name';
+            nameSpan.textContent = file.name;
 
-          const sizeSpan = document.createElement('span');
-          sizeSpan.className = 'file-size';
-          sizeSpan.textContent = formatBytes(file.size_bytes);
+            const sizeSpan = document.createElement('span');
+            sizeSpan.className = 'file-size';
+            sizeSpan.textContent = formatBytes(file.size_bytes);
 
-          li.appendChild(nameSpan);
-          li.appendChild(sizeSpan);
-          ul.appendChild(li);
-        }
-        tNode.appendChild(ul);
-      }
-
-      tNode.style.display = 'block';
-      const rect = node.getBoundingClientRect();
-      tNode.style.top = `${rect.bottom + UI_CONSTANTS.TOOLTIP_OFFSET_PX}px`;
-
-      let left = rect.left + rect.width / 2;
-      tNode.style.left = `${left}px`;
-      tNode.style.transform = 'translateX(-50%)';
-
-      requestAnimationFrame(() => {
-        tNode.classList.add('visible');
-        const tRect = tNode.getBoundingClientRect();
-        const margin = UI_CONSTANTS.TOOLTIP_BOUNDARY_MARGIN;
-        if (tRect.right > window.innerWidth - margin) {
-          tNode.style.left = `${window.innerWidth - margin - tRect.width}px`;
-          tNode.style.transform = 'none';
-        } /* v8 ignore start */ else if (tRect.left < margin) {
-          tNode.style.left = `${margin}px`;
-          tNode.style.transform = 'none';
-        }
-        /* v8 ignore stop */
-      });
-    };
-
-    const handleLeave = () => {
-      if (tooltipNode) {
-        tooltipNode.classList.remove('visible');
-        /* v8 ignore start */
-        setTimeout(() => {
-          if (tooltipNode && !tooltipNode.classList.contains('visible')) {
-            tooltipNode.style.display = 'none';
+            li.appendChild(nameSpan);
+            li.appendChild(sizeSpan);
+            ul.appendChild(li);
           }
-        }, UI_CONSTANTS.TOOLTIP_HIDE_DELAY_MS);
-        /* v8 ignore stop */
-      }
-    };
+          tNode.appendChild(ul);
+        }
 
-    node.addEventListener(DOM_EVENTS.MOUSE_ENTER, handleEnter);
-    node.addEventListener(DOM_EVENTS.MOUSE_LEAVE, handleLeave);
+        tNode.style.display = 'block';
+        const rect = node.getBoundingClientRect();
+        tNode.style.top = `${rect.bottom + UI_CONSTANTS.TOOLTIP_OFFSET_PX}px`;
 
-    return {
+        let left = rect.left + rect.width / 2;
+        tNode.style.left = `${left}px`;
+        tNode.style.transform = 'translateX(-50%)';
+
+        requestAnimationFrame(() => {
+          tNode.classList.add('visible');
+          const tRect = tNode.getBoundingClientRect();
+          const margin = UI_CONSTANTS.TOOLTIP_BOUNDARY_MARGIN;
+          if (tRect.right > window.innerWidth - margin) {
+            tNode.style.left = `${window.innerWidth - margin - tRect.width}px`;
+            tNode.style.transform = 'none';
+          } /* v8 ignore start */ else if (tRect.left < margin) {
+            tNode.style.left = `${margin}px`;
+            tNode.style.transform = 'none';
+          }
+          /* v8 ignore stop */
+        });
+      };
+
+      const handleLeave = () => {
+        if (tooltipNode) {
+          tooltipNode.classList.remove('visible');
+          /* v8 ignore start */
+          setTimeout(() => {
+            if (tooltipNode && !tooltipNode.classList.contains('visible')) {
+              tooltipNode.style.display = 'none';
+            }
+          }, UI_CONSTANTS.TOOLTIP_HIDE_DELAY_MS);
+          /* v8 ignore stop */
+        }
+      };
+
+      node.addEventListener(DOM_EVENTS.MOUSE_ENTER, handleEnter);
+      node.addEventListener(DOM_EVENTS.MOUSE_LEAVE, handleLeave);
+
       /* v8 ignore start */
-      destroy() {
+      return () => {
         node.removeEventListener(DOM_EVENTS.MOUSE_ENTER, handleEnter);
         node.removeEventListener(DOM_EVENTS.MOUSE_LEAVE, handleLeave);
         if (tooltipNode) handleLeave();
-      }
+      };
       /* v8 ignore stop */
     };
   }
@@ -540,9 +541,11 @@
                 {#if pipeline.processingActive && pipeline.directoryStatuses[dir] === 'processing'}
                   <div
                     class="queue-pill queue-pill-interactive"
-                    use:tooltipAction={/* v8 ignore next 3 */ () => {
-                      /* v8 ignore start */ return cachedDirectoryStats[dir]; /* v8 ignore stop */
-                    }}
+                    {@attach tooltipAttachment(
+                      /* v8 ignore next 3 */ () => {
+                        /* v8 ignore start */ return cachedDirectoryStats[dir]; /* v8 ignore stop */
+                      }
+                    )}
                   >
                     <span class="pill-text">
                       {pipeline.completedFilesPerDir[dir] || 0} / {cachedDirectoryStats[dir]
@@ -552,9 +555,9 @@
                 {:else}
                   <div
                     class="queue-pill queue-pill-interactive"
-                    use:tooltipAction={() => {
+                    {@attach tooltipAttachment(() => {
                       /* v8 ignore start */ return cachedDirectoryStats[dir]; /* v8 ignore stop */
-                    }}
+                    })}
                   >
                     <span class="pill-text">
                       {cachedDirectoryStats[dir].file_count}{pillFilesSuffix(

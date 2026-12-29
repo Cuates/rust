@@ -79,21 +79,30 @@ export function handleKeydown(event: KeyboardEvent): void {
   }
 }
 
-export function isConflict(newPattern: string, ignoreId?: string): boolean {
-  // Check against our registry based on the parsed version to normalize text.
+/**
+ * True when `newPattern` is already used by another shortcut. `bindings` (id to pattern) adds the
+ * saved settings to the live registry, which only holds the shortcuts of the page that is open.
+ */
+export function isConflict(
+  newPattern: string,
+  ignoreId?: string,
+  bindings: Record<string, string> = {}
+): boolean {
   const n = parseShortcutPattern(newPattern);
-  for (const shortcut of registry) {
-    if (shortcut.id === ignoreId) continue;
-    const e = parseShortcutPattern(shortcut.pattern);
-    if (
+  const patterns = [
+    ...registry.filter((s) => s.id !== ignoreId).map((s) => s.pattern),
+    ...Object.entries(bindings)
+      .filter(([id]) => id !== ignoreId)
+      .map(([, pattern]) => pattern)
+  ];
+  return patterns.some((pattern) => {
+    const e = parseShortcutPattern(pattern);
+    return (
       e.key === n.key &&
       e.ctrl === n.ctrl &&
       e.meta === n.meta &&
       e.shift === n.shift &&
       e.alt === n.alt
-    ) {
-      return true;
-    }
-  }
-  return false;
+    );
+  });
 }

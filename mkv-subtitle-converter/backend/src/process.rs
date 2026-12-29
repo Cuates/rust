@@ -634,6 +634,7 @@ pub async fn process_one_loose_srt<R: tauri::Runtime>(
             language,
             report,
             source,
+            replaced_existing,
         } => {
             let ass_name = output
                 .file_name()
@@ -660,8 +661,9 @@ pub async fn process_one_loose_srt<R: tauri::Runtime>(
                 );
             }
 
-            // A cancelled run removes its outputs, but never one whose source is already gone.
-            if source != SourceFate::Deleted {
+            // A cancelled run removes the outputs it created, but never one whose source is already
+            // gone and never one that replaced a file the user already had.
+            if source != SourceFate::Deleted && !replaced_existing {
                 let state = app.state::<AppState>();
                 state
                     .process
@@ -712,6 +714,21 @@ pub async fn process_one_loose_srt<R: tauri::Runtime>(
 /// Skip and KeepBoth keep using the history.
 pub fn should_skip_for_history(policy: crate::models::CollisionPolicy, in_history: bool) -> bool {
     in_history && policy != crate::models::CollisionPolicy::Overwrite
+}
+
+/// True when `dir` holds at least one `.ass` file written for the MKV with this file stem
+/// (`<stem>_track...ass`, including numbered names). A history record whose outputs are gone no
+/// longer counts as "already converted".
+pub fn has_embedded_outputs(dir: &Path, file_stem: &str) -> bool {
+    let prefix = format!("{file_stem}_track");
+    std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .any(|e| {
+            let name = e.file_name().to_string_lossy().into_owned();
+            name.starts_with(&prefix) && name.to_ascii_lowercase().ends_with(".ass")
+        })
 }
 
 pub async fn process_one_mkv_file<R: tauri::Runtime>(
@@ -769,7 +786,13 @@ pub async fn process_one_mkv_file<R: tauri::Runtime>(
         Err(_) => (0, 0),
     };
 
-    let in_history = history_cache.contains(&(path_str.clone(), original_size, modified_ts));
+    let mut in_history = history_cache.contains(&(path_str.clone(), original_size, modified_ts));
+    if in_history {
+        let (dir, stem) = (output_dir.to_path_buf(), file_stem.clone());
+        in_history = tokio::task::spawn_blocking(move || has_embedded_outputs(&dir, &stem))
+            .await
+            .unwrap_or(true);
+    }
     if should_skip_for_history(resolver.policy(), in_history) {
         append_log(
             app,
@@ -1097,6 +1120,20 @@ pub async fn process_one_mkv_file<R: tauri::Runtime>(
 mod tests {
     use super::*;
     use crate::subtitle::{convert_srt_to_ass, format_srt_time_to_ass, strip_srt_html};
+
+    #[test]
+    fn history_needs_an_existing_output() {
+        let dir = tempfile::tempdir().unwrap();
+        let d = dir.path();
+        assert!(!has_embedded_outputs(d, "Movie"));
+        std::fs::write(d.join("Movie_track2_x_default0_forced0.eng.ass"), b"x").unwrap();
+        std::fs::write(d.join("Other_track1_x.eng.ass"), b"x").unwrap();
+        assert!(has_embedded_outputs(d, "Movie"));
+        assert!(!has_embedded_outputs(d, "Mov"));
+        std::fs::remove_file(d.join("Movie_track2_x_default0_forced0.eng.ass")).unwrap();
+        std::fs::write(d.join("Movie_track2_x_default0_forced0.eng (2).ASS"), b"x").unwrap();
+        assert!(has_embedded_outputs(d, "Movie"));
+    }
 
     #[test]
     fn test_embedded_track_filenames_are_stable() {
