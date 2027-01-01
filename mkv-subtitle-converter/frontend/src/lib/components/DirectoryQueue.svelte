@@ -636,8 +636,8 @@
                 </span>
               {/if}
               <div class="folder-name-group">
-                <span class="folder-name" title={folder}>
-                  {baseName(folder)}
+                <span class="folder-name-line">
+                  <span class="folder-name" title={folder}>{baseName(folder)}</span>
                   {#if directoryStatuses[folder] === 'processing' && folderCounts[folder] !== undefined}
                     <span
                       class="badge badge-outline"
@@ -1179,13 +1179,17 @@
     min-width: 0; // prevent text overflow pushing layout
   }
 
-  .folder-name {
+  .folder-name-line {
     font-size: 0.95rem;
     font-weight: 500;
     color: var(--text-primary);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  .folder-name {
+    font-size: inherit;
   }
 
   .folder-path {

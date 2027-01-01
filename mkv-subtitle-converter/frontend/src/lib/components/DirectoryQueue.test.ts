@@ -649,6 +649,14 @@ describe('DirectoryQueue Component', () => {
       config.conversion_mode = 'embedded';
     });
 
+    it('does not nest the pill inside the element that shows the path tooltip', async () => {
+      config.conversion_mode = 'both';
+      render(DirectoryQueue, { props: baseProps });
+      const pill = await screen.findByText('5 MKV · 2 SRT');
+      expect(pill.closest('[title]')).toBeNull();
+      expect(screen.getAllByTitle('/test/folder').length).toBeGreaterThan(0);
+    });
+
     it('keeps the tooltip open while the pointer is on it', async () => {
       config.conversion_mode = 'both';
       render(DirectoryQueue, { props: baseProps });
