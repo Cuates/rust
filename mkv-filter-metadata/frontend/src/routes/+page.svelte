@@ -248,6 +248,8 @@
         active_directory?: string;
         current_filename?: string;
         file_completed?: string;
+        file_started?: string;
+        file_path?: string;
         root_directory?: string;
         success?: boolean;
         scan_total?: number;
@@ -255,11 +257,12 @@
         if (event.payload.scan_total !== undefined) {
           pipeline.totalFilesCount = event.payload.scan_total;
           pipeline.completedFilesCount = 0;
-          pipeline.activeFiles = {};
+          pipeline.clearActiveFiles();
         }
         if (event.payload.file_completed !== undefined) {
           pipeline.completedFilesCount++;
           delete pipeline.activeFiles[event.payload.file_completed];
+          delete pipeline.activeFileRoots[event.payload.file_completed];
 
           if (event.payload.root_directory !== undefined) {
             const rootDir = event.payload.root_directory;
@@ -278,22 +281,29 @@
             }
           }
         }
+        if (event.payload.file_started !== undefined) {
+          const startedPath = event.payload.file_started;
+          pipeline.activeFiles[startedPath] = 0;
+          if (event.payload.root_directory !== undefined) {
+            const startedRoot = event.payload.root_directory;
+            pipeline.activeFileRoots[startedPath] = startedRoot;
+            if (pipeline.directoryStatuses[startedRoot] === 'pending') {
+              pipeline.directoryStatuses[startedRoot] = 'processing';
+            }
+          }
+        }
         if (
           event.payload.intra_progress !== undefined &&
-          event.payload.current_filename !== undefined
+          event.payload.file_path !== undefined &&
+          event.payload.file_path in pipeline.activeFiles
         ) {
-          pipeline.activeFiles[event.payload.current_filename] = event.payload.intra_progress;
+          pipeline.activeFiles[event.payload.file_path] = event.payload.intra_progress;
         }
         if (event.payload.total_files !== undefined)
           pipeline.totalFilesCount = event.payload.total_files;
 
         if (event.payload.active_directory !== undefined) {
-          const activeDir = event.payload.active_directory;
-          pipeline.currentActiveDirectory = activeDir;
-          const rootDir = config.input_directories.find((root) => activeDir.startsWith(root));
-          if (rootDir && pipeline.directoryStatuses[rootDir] === 'pending') {
-            pipeline.directoryStatuses[rootDir] = 'processing';
-          }
+          pipeline.currentActiveDirectory = event.payload.active_directory;
         }
       });
 
@@ -402,7 +412,7 @@
     }
 
     pipeline.processingActive = true;
-    pipeline.activeFiles = {};
+    pipeline.clearActiveFiles();
     pipeline.completedFilesCount = 0;
     pipeline.completedFilesPerDir = {};
     pipeline.totalFilesCount = 0;
@@ -486,7 +496,7 @@
       pipeline.storageOutputBytes = summary.output_size_bytes;
 
       pipeline.completedFilesCount = pipeline.totalFilesCount;
-      pipeline.activeFiles = {};
+      pipeline.clearActiveFiles();
 
       try {
         if (config.notifications) {
@@ -523,7 +533,7 @@
       pipeline.statsRefreshCount++;
       stopPipelineTimer();
 
-      pipeline.activeFiles = {};
+      pipeline.clearActiveFiles();
 
       for (const key in pipeline.directoryStatuses) {
         if (

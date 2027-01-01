@@ -65,9 +65,37 @@ describe('pipeline.svelte', () => {
   it('activeTaskList should map active files', () => {
     pipeline.activeFiles = { fileA: 10, fileB: 90 };
     expect(pipeline.activeTaskList).toEqual([
-      { filename: 'fileA', progress: 10 },
-      { filename: 'fileB', progress: 90 }
+      { path: 'fileA', filename: 'fileA', progress: 10 },
+      { path: 'fileB', filename: 'fileB', progress: 90 }
     ]);
+  });
+
+  it('keeps same-named files of different folders apart', () => {
+    pipeline.totalFilesCount = 4;
+    pipeline.activeFiles = {
+      'C:\\a\\Show E15.mkv': 40,
+      'C:\\b\\Show E15.mkv': 60,
+      '/c/Show E16.mkv': 20,
+      '/d/Show E16.mkv': 80
+    };
+    expect(pipeline.currentFileIndex).toBe(4);
+    expect(pipeline.overallProgress).toBe(50);
+    expect(pipeline.activeTaskList.map((t) => t.filename)).toEqual([
+      'Show E15.mkv',
+      'Show E15.mkv',
+      'Show E16.mkv',
+      'Show E16.mkv'
+    ]);
+  });
+
+  it('hasActiveFile is true only for folders with a running file', () => {
+    pipeline.activeFiles = { '/a/x.mkv': 0 };
+    pipeline.activeFileRoots = { '/a/x.mkv': '/a' };
+    expect(pipeline.hasActiveFile('/a')).toBe(true);
+    expect(pipeline.hasActiveFile('/b')).toBe(false);
+    pipeline.clearActiveFiles();
+    expect(pipeline.activeFiles).toEqual({});
+    expect(pipeline.hasActiveFile('/a')).toBe(false);
   });
 
   it('currentFilename should return the last active file', () => {

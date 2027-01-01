@@ -91,7 +91,7 @@ struct RetryAssContext<'a> {
     file_path: &'a std::path::Path,
     output_file_path: &'a std::path::Path,
     subtitle_maps: &'a [String],
-    file_name: &'a str,
+    file_key: &'a str,
     mode: ConversionMode,
     reencode_config: Option<ReencodeConfig<'a>>,
 }
@@ -105,7 +105,7 @@ async fn retry_with_ass_conversion<'a, R: tauri::Runtime>(
         file_path,
         output_file_path,
         subtitle_maps,
-        file_name,
+        file_key,
         mode,
         reencode_config,
     } = context;
@@ -133,7 +133,7 @@ async fn retry_with_ass_conversion<'a, R: tauri::Runtime>(
         crate::constants::BINARY_FFMPEG,
         retry_args,
         output_file_path.to_path_buf().into(),
-        file_name,
+        file_key,
     )
     .await
 }
@@ -144,7 +144,7 @@ async fn run_mkvmerge_fallback<R: tauri::Runtime>(
     file_path: &std::path::Path,
     output_file_path: &std::path::Path,
     subtitle_maps: &[String],
-    file_name: &str,
+    file_key: &str,
 ) -> Result<bool, AppError> {
     append_log(
         app,
@@ -183,7 +183,7 @@ async fn run_mkvmerge_fallback<R: tauri::Runtime>(
         crate::constants::BINARY_MKVMERGE,
         mkvmerge_args,
         output_file_path.to_path_buf().into(),
-        file_name,
+        file_key,
     )
     .await?;
 
@@ -500,6 +500,7 @@ fn summary_header_for(successful: usize, failed: usize, skipped: usize) -> &'sta
 fn failed_process_result<R: tauri::Runtime>(
     app: &AppHandle<R>,
     file_name: &str,
+    file_key: &str,
     root_dir: &str,
     error: &AppError,
 ) -> ProcessResult {
@@ -515,7 +516,7 @@ fn failed_process_result<R: tauri::Runtime>(
     let _ = app.emit(
         crate::constants::EVENT_PROCESS_PROGRESS,
         serde_json::json!({
-            "file_completed": file_name,
+            "file_completed": file_key,
             "root_directory": root_dir,
             "success": false
         }),
@@ -567,14 +568,6 @@ async fn process_one_file<R: tauri::Runtime>(
         .unwrap_or("Unknown")
         .to_string();
 
-    let _ = app.emit(
-        crate::constants::EVENT_PROCESS_PROGRESS,
-        serde_json::json!({
-            "intra_progress": 0.0,
-            "current_filename": &file_name
-        }),
-    );
-
     let path_str = file_path.to_string_lossy().to_string();
     let (original_size, modified_timestamp) = match std::fs::metadata(&file_path) {
         Ok(m) => {
@@ -619,7 +612,7 @@ async fn process_one_file<R: tauri::Runtime>(
     append_log(
         &app,
         format!(
-            "[{}/{}] Processing file: {}",
+            "[{}/{}] Preparing file: {}",
             current_index, total_files, file_name
         ),
     );
@@ -733,6 +726,16 @@ async fn process_one_file<R: tauri::Runtime>(
         return Err(AppError::Aborted);
     }
 
+    // The file counts as running only from here, when its first sidecar is about to start.
+    let _ = app.emit(
+        crate::constants::EVENT_PROCESS_PROGRESS,
+        serde_json::json!({
+            "file_started": &path_str,
+            "current_filename": &file_name,
+            "root_directory": &queue_dir
+        }),
+    );
+
     let run_result: Result<bool, AppError> = async {
         let mut file_success;
 
@@ -756,7 +759,7 @@ async fn process_one_file<R: tauri::Runtime>(
                 crate::constants::BINARY_FFMPEG,
                 ffmpeg_args,
                 temp_output.path().to_path_buf().into(),
-                &file_name,
+                &path_str,
             )
             .await?;
             file_success = success;
@@ -771,7 +774,7 @@ async fn process_one_file<R: tauri::Runtime>(
                         file_path: &file_path,
                         output_file_path: temp_output.path(),
                         subtitle_maps: &subtitle_maps,
-                        file_name: &file_name,
+                        file_key: &path_str,
                         mode: ConversionMode::Reencode,
                         reencode_config: Some(ReencodeConfig {
                             video_codec: &payload.video_codec,
@@ -807,7 +810,7 @@ async fn process_one_file<R: tauri::Runtime>(
                 crate::constants::BINARY_FFMPEG,
                 ffmpeg_copy_args,
                 temp_output.path().to_path_buf().into(),
-                &file_name,
+                &path_str,
             )
             .await?;
             file_success = success;
@@ -820,7 +823,7 @@ async fn process_one_file<R: tauri::Runtime>(
                         file_path: &file_path,
                         output_file_path: temp_output.path(),
                         subtitle_maps: &subtitle_maps,
-                        file_name: &file_name,
+                        file_key: &path_str,
                         mode: ConversionMode::Remux,
                         reencode_config: None,
                     },
@@ -840,7 +843,7 @@ async fn process_one_file<R: tauri::Runtime>(
                     &file_path,
                     temp_output.path(),
                     &subtitle_maps,
-                    &file_name,
+                    &path_str,
                 )
                 .await?;
                 if file_success {
@@ -920,7 +923,7 @@ async fn process_one_file<R: tauri::Runtime>(
     let _ = app.emit(
         crate::constants::EVENT_PROCESS_PROGRESS,
         serde_json::json!({
-            "file_completed": file_name,
+            "file_completed": &path_str,
             "root_directory": root_dir,
             "success": res.success
         }),
@@ -1243,6 +1246,7 @@ pub async fn process_video_pipeline<R: tauri::Runtime>(
             .and_then(|n| n.to_str())
             .unwrap_or("Unknown")
             .to_string();
+        let failure_file_key = file_path.to_string_lossy().to_string();
 
         set.spawn(async move {
             let state = app_clone.state::<AppState>();
@@ -1266,6 +1270,7 @@ pub async fn process_video_pipeline<R: tauri::Runtime>(
                 Err(e) => Ok(failed_process_result(
                     &app_clone,
                     &failure_file_name,
+                    &failure_file_key,
                     &failure_root_dir,
                     &e,
                 )),

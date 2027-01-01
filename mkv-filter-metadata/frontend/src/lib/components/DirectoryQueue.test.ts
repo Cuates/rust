@@ -232,6 +232,29 @@ describe('DirectoryQueue.svelte', () => {
     expect(addToast).toHaveBeenCalledWith(expect.stringContaining('Only folders'), 'warning');
   });
 
+  it('spins a row only while one of its own files is running', async () => {
+    config.input_directories = ['/folder1', '/folder2'];
+    pipeline.directoryStatuses['/folder1'] = 'processing';
+    pipeline.directoryStatuses['/folder2'] = 'processing';
+    pipeline.activeFiles = { '/folder1/a.mkv': 10 };
+    pipeline.activeFileRoots = { '/folder1/a.mkv': '/folder1' };
+    pipeline.processingActive = true;
+    vi.mocked(invoke).mockResolvedValue({
+      exists: true,
+      file_count: 2,
+      total_size_bytes: 1000,
+      history_skipped_count: 0,
+      history_skipped_bytes: 0,
+      files: []
+    });
+    const { container } = render(DirectoryQueue);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    const items = container.querySelectorAll('.queue-item');
+    expect(items[0].querySelector('.spinner')).not.toBeNull();
+    expect(items[1].querySelector('.spinner')).toBeNull();
+  });
+
   it('shows processing status and handles dragging flags', async () => {
     config.input_directories = ['/folder1'];
     pipeline.directoryStatuses['/folder1'] = 'processing';
