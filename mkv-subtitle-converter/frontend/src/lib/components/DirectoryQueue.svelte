@@ -893,7 +893,7 @@
     max-width: 90vw;
     pointer-events: auto;
 
-    &.visible {
+    &:global(.visible) {
       opacity: 1;
     }
 
