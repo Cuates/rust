@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.6.2] - 2027-01-01
+
+### Fixed
+
+- The window no longer flashes at startup: it gets the theme background and title bar color before it is shown, and the saved window size and position are still restored. If the page fails to show the window, it appears after 3 seconds anyway.
+- Switching themes no longer flickers, because colors no longer fade while the native title bar changes at once.
+
 ## [2.6.1] - 2027-01-01
 
 ### Fixed
