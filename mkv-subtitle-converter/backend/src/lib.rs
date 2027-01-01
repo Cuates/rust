@@ -13,11 +13,25 @@ use tauri::{Emitter, Manager};
 /// Tauri event emitted when the SQLite history database fails to initialize.
 pub const EVENT_DB_INIT_FAILED: &str = "db-init-failed";
 
+/// Label Tauri gives the window in `tauri.conf.json` when none is set.
+pub const MAIN_WINDOW_LABEL: &str = "main";
+/// How long the page gets to show the window before the backend does it.
+pub const WINDOW_SHOW_FALLBACK: std::time::Duration = std::time::Duration::from_secs(3);
+
 pub fn app_builder<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
     builder
         .manage(AppState::default())
         .plugin(tauri_plugin_store::Builder::new().build())
-        .plugin(tauri_plugin_window_state::Builder::default().build())
+        .plugin(
+            // Visibility stays out of the saved state: the plugin would show the window before
+            // the page has applied its theme, flashing the native default colors.
+            tauri_plugin_window_state::Builder::default()
+                .with_state_flags(
+                    tauri_plugin_window_state::StateFlags::all()
+                        - tauri_plugin_window_state::StateFlags::VISIBLE,
+                )
+                .build(),
+        )
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
@@ -54,6 +68,19 @@ pub fn app_builder<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Buil
                     let _ = handle.emit(EVENT_DB_INIT_FAILED, msg);
                 }
             }
+
+            // The page normally shows the window once its theme is applied. If it fails to load
+            // or throws first, show the window anyway so the app is never running hidden.
+            let fallback_handle = handle.clone();
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(WINDOW_SHOW_FALLBACK).await;
+                if let Some(window) = fallback_handle.get_webview_window(MAIN_WINDOW_LABEL)
+                    && !window.is_visible().unwrap_or(true)
+                {
+                    tracing::warn!("Page did not show the window in time; showing it");
+                    let _ = window.show();
+                }
+            });
 
             Ok(())
         })

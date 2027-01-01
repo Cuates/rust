@@ -67,3 +67,18 @@ export const DOM_EVENTS = {
 
 /** Shown in the queue pill tooltip when the selected source matches no file. */
 export const QUEUE_TOOLTIP_EMPTY = 'No matching files';
+
+/** Native window color per resolved theme; must match `--bg-canvas` in styles/_variables.scss. */
+export const WINDOW_BACKGROUND: Record<'dark' | 'light', string> = {
+  dark: '#0e1117',
+  light: '#f0f2f5'
+};
+
+/** Longest wait for a painted frame before the window is shown, in case frames don't fire while it is hidden. */
+export const PAINT_WAIT_TIMEOUT_MS = 150;
+
+/** Set on the root element for the frames of a theme switch, so colors change all at once. */
+export const THEME_SWITCHING_CLASS = 'theme-switching';
+
+/** localStorage key holding the chosen theme so app.html can apply it before the first paint. */
+export const THEME_STORAGE_KEY = 'mkv-subtitle-converter-theme';

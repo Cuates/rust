@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The window no longer flashes white at startup in the Dark theme.
+- The window no longer shows before the saved theme is applied, so there is no dark flash or dark title bar in the Light theme when Windows is in dark mode.
+- Themes switch without the page fading behind the title bar.
+
 ## [1.13.0] - 2027-01-01
 
 ### Added
