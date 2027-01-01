@@ -64,9 +64,20 @@
       const startTheme = document.documentElement.classList.contains('dark-mode')
         ? 'dark'
         : 'light';
-      appWindow
-        .setBackgroundColor(WINDOW_BACKGROUND[startTheme])
-        .catch((e) => console.error('Failed to set window background', e))
+      // The title bar follows Windows until a theme is set, so apply the remembered choice
+      // before showing; 'system' (or nothing saved) hands control back to Windows.
+      let saved: string | null = null;
+      try {
+        saved = localStorage.getItem('app-theme');
+      } catch {
+        // Storage can be unavailable; Windows decides then.
+      }
+      const savedTheme = saved === 'light' || saved === 'dark' ? saved : null;
+      Promise.all([
+        appWindow.setTheme(savedTheme),
+        appWindow.setBackgroundColor(WINDOW_BACKGROUND[startTheme])
+      ])
+        .catch((e) => console.error('Failed to set window theme', e))
         .then(() => appWindow.show())
         .catch((e) => {
           console.error(e);
