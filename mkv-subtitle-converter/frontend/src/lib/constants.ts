@@ -79,3 +79,6 @@ export const PAINT_WAIT_TIMEOUT_MS = 150;
 
 /** Set on the root element for the frames of a theme switch, so colors change all at once. */
 export const THEME_SWITCHING_CLASS = 'theme-switching';
+
+/** localStorage key holding the chosen theme so app.html can apply it before the first paint. */
+export const THEME_STORAGE_KEY = 'mkv-subtitle-converter-theme';

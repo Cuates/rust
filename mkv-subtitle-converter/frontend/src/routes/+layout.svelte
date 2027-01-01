@@ -31,7 +31,8 @@
     EVENT_DB_INIT_FAILED,
     WINDOW_BACKGROUND,
     PAINT_WAIT_TIMEOUT_MS,
-    THEME_SWITCHING_CLASS
+    THEME_SWITCHING_CLASS,
+    THEME_STORAGE_KEY
   } from '#lib/constants.ts';
 
   let { children } = $props();
@@ -69,6 +70,8 @@
   let appliedTheme: string | undefined;
 
   $effect(() => {
+    // Until the saved config is loaded the theme from app.html stays; the default would replace it.
+    if (!configState.isLoaded) return;
     // Colors would fade over 0.3 s while the native title bar flips at once, so switch without
     // transitions and restore them after the new colors have painted.
     const root = document.documentElement;
@@ -80,6 +83,12 @@
     }
     appliedTheme = resolvedTheme;
     root.setAttribute('data-theme', resolvedTheme);
+    root.style.backgroundColor = WINDOW_BACKGROUND[resolvedTheme];
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, config.theme);
+    } catch {
+      // Storage can be unavailable; the next launch follows Windows then.
+    }
     syncNativeTitleBar(config.theme);
   });
 
@@ -141,6 +150,9 @@
         await win.setFocus();
       } catch {
         /* browser preview */
+      } finally {
+        // app.html switched the fade off while the window was hidden.
+        document.documentElement.classList.remove(THEME_SWITCHING_CLASS);
       }
 
       // Theme is automatically applied by $effect now.
