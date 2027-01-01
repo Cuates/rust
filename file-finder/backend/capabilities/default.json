@@ -8,6 +8,7 @@
     "core:event:allow-unlisten",
     "core:window:allow-theme",
     "core:window:allow-set-theme",
+    "core:window:allow-set-background-color",
     "core:window:allow-show",
     "dialog:allow-open"
   ]

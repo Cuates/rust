@@ -29,6 +29,7 @@
   import { cleanRootPath, defaultExportName, parseList } from '../lib/search-input';
   import {
     THEME_STORAGE_KEY,
+    WINDOW_BACKGROUND,
     readStoredTheme,
     resolveTheme,
     toWindowTheme,
@@ -150,8 +151,13 @@
     if ('__TAURI_INTERNALS__' in window) {
       // The window starts hidden so it never flashes at the wrong size; the saved size and
       // position are restored before this runs.
-      getCurrentWindow()
-        .show()
+      // The native surface is painted before the page, so match it to the theme first. A failed
+      // color call must not keep the window hidden.
+      const appWindow = getCurrentWindow();
+      appWindow
+        .setBackgroundColor(WINDOW_BACKGROUND[resolvedTheme])
+        .catch((error) => console.error('Failed to set window background', error))
+        .then(() => appWindow.show())
         .catch((error) => console.error('Failed to show window', error));
       getCurrentWindow()
         .onThemeChanged(({ payload }) => {
