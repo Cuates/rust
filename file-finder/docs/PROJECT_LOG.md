@@ -134,7 +134,7 @@ allowBuilds:
 
 * Moved search logic from `lib.rs` to `search.rs` and added backend and frontend tests.
 * Unreadable paths are skipped and listed in `skippedPaths`; previously one of them ended the scan.
-* Exclusions ignore letter case, never apply to the chosen folder, and are rejected when invalid.
+* Exclusions match folder names only, ignore letter case, never apply to the chosen folder, and are rejected when invalid.
 * The save dialog now opens from Rust, and a content security policy is set.
 * Replaced the unmaintained `chrono` crate with `jiff`.
 

@@ -260,6 +260,7 @@ fn reveal_saved_file(state: State<'_, SearchState>) -> Result<(), SearchError> {
 pub fn run() {
     tauri::Builder::default()
         .manage(SearchState::default())
+        .plugin(tauri_plugin_window_state::Builder::default().build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
