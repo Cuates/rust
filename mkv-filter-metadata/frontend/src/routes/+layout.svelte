@@ -20,6 +20,7 @@
   import CommandPalette from '#lib/components/CommandPalette.svelte';
   import { paletteState, registerCommand } from '#lib/stores/commands.svelte.ts';
   import { showErrorBanner } from '#lib/utils/errorBanner.ts';
+  import { WINDOW_BACKGROUND } from '#lib/utils/windowBackground.ts';
 
   let { children } = $props();
 
@@ -39,6 +40,7 @@
       } else {
         await appWindow.setTheme(theme);
       }
+      await appWindow.setBackgroundColor(WINDOW_BACKGROUND[theme]);
     } catch (e) {
       console.error(e);
     }
@@ -55,9 +57,17 @@
       showErrorBanner('PROMISE ERROR', String(event.reason));
     });
 
+    // The native surface paints before the page, so match it to the early-paint theme first.
+    // A failed color call must not keep the window hidden.
     try {
-      getCurrentWindow()
-        .show()
+      const appWindow = getCurrentWindow();
+      const startTheme = document.documentElement.classList.contains('dark-mode')
+        ? 'dark'
+        : 'light';
+      appWindow
+        .setBackgroundColor(WINDOW_BACKGROUND[startTheme])
+        .catch((e) => console.error('Failed to set window background', e))
+        .then(() => appWindow.show())
         .catch((e) => {
           console.error(e);
           addToast(`Failed to show window: ${e}`, 'error');
@@ -103,7 +113,7 @@
     // Keep the early-paint colour in step with the theme, and remember the choice so the
     // next launch paints the right theme before the saved settings have loaded.
     document.documentElement.style.backgroundColor =
-      themeToApply === 'dark' ? '#0f111a' : '#f1f5f9';
+      WINDOW_BACKGROUND[themeToApply === 'dark' ? 'dark' : 'light'];
     try {
       localStorage.setItem('app-theme', config.theme);
     } catch {

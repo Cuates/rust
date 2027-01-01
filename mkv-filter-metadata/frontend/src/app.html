@@ -15,7 +15,8 @@
               ? saved === 'dark'
               : window.matchMedia('(prefers-color-scheme: dark)').matches;
           document.documentElement.className = isDark ? 'dark-mode' : 'light-mode';
-          document.documentElement.style.backgroundColor = isDark ? '#0f111a' : '#f1f5f9';
+          // Keep in step with WINDOW_BACKGROUND in lib/utils/windowBackground.ts.
+          document.documentElement.style.backgroundColor = isDark ? '#0b0d12' : '#f3f5f9';
         } catch (e) {}
       })();
     </script>
