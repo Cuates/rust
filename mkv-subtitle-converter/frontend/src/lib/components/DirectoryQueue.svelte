@@ -877,76 +877,78 @@
     display: inline-block;
   }
 
-  :global(.global-queue-tooltip) {
-    display: none;
-    position: absolute;
-    z-index: 9999;
-    background-color: var(--tooltip-bg);
-    color: var(--tooltip-text);
-    border: 1px solid var(--border-color);
-    border-radius: 10px;
-    padding: 0.5rem;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
-    opacity: 0;
-    transition: opacity 0.15s ease-in-out;
-    width: max-content;
-    max-width: 90vw;
-    pointer-events: auto;
+  :global {
+    .global-queue-tooltip {
+      display: none;
+      position: absolute;
+      z-index: 9999;
+      background-color: var(--tooltip-bg);
+      color: var(--tooltip-text);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 0.5rem;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+      opacity: 0;
+      transition: opacity 0.15s ease-in-out;
+      width: max-content;
+      max-width: 90vw;
+      pointer-events: auto;
 
-    &:global(.visible) {
-      opacity: 1;
-    }
-
-    :global(.tooltip-empty-msg) {
-      color: var(--text-secondary);
-      font-style: italic;
-      margin: 0;
-      padding: 0.2rem;
-      font-size: 0.75rem;
-      white-space: nowrap;
-    }
-
-    :global(.tooltip-file-list) {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      max-height: 200px;
-      overflow-y: auto;
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
-
-      &::-webkit-scrollbar {
-        width: 6px;
-      }
-      &::-webkit-scrollbar-track {
-        background: transparent;
-      }
-      &::-webkit-scrollbar-thumb {
-        background-color: var(--border-color);
-        border-radius: 3px;
-      }
-    }
-
-    :global(.tooltip-file-item) {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 1rem;
-      font-size: 0.75rem;
-      padding: 0.15rem 0;
-
-      :global(.file-name) {
-        color: var(--tooltip-text);
-        white-space: pre-wrap;
-        word-wrap: break-word;
+      &.visible {
+        opacity: 1;
       }
 
-      :global(.file-size) {
+      .tooltip-empty-msg {
         color: var(--text-secondary);
+        font-style: italic;
+        margin: 0;
+        padding: 0.2rem;
+        font-size: 0.75rem;
         white-space: nowrap;
-        font-variant-numeric: tabular-nums;
-        flex-shrink: 0;
+      }
+
+      .tooltip-file-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        max-height: 200px;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+
+        &::-webkit-scrollbar {
+          width: 6px;
+        }
+        &::-webkit-scrollbar-track {
+          background: transparent;
+        }
+        &::-webkit-scrollbar-thumb {
+          background-color: var(--border-color);
+          border-radius: 3px;
+        }
+      }
+
+      .tooltip-file-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 1rem;
+        font-size: 0.75rem;
+        padding: 0.15rem 0;
+
+        .file-name {
+          color: var(--tooltip-text);
+          white-space: pre-wrap;
+          word-wrap: break-word;
+        }
+
+        .file-size {
+          color: var(--text-secondary);
+          white-space: nowrap;
+          font-variant-numeric: tabular-nums;
+          flex-shrink: 0;
+        }
       }
     }
   }
