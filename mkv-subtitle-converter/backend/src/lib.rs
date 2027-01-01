@@ -74,11 +74,11 @@ pub fn app_builder<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Buil
             let fallback_handle = handle.clone();
             tauri::async_runtime::spawn(async move {
                 tokio::time::sleep(WINDOW_SHOW_FALLBACK).await;
-                if let Some(window) = fallback_handle.get_webview_window(MAIN_WINDOW_LABEL) {
-                    if !window.is_visible().unwrap_or(true) {
-                        tracing::warn!("Page did not show the window in time; showing it");
-                        let _ = window.show();
-                    }
+                if let Some(window) = fallback_handle.get_webview_window(MAIN_WINDOW_LABEL)
+                    && !window.is_visible().unwrap_or(true)
+                {
+                    tracing::warn!("Page did not show the window in time; showing it");
+                    let _ = window.show();
                 }
             });
 
