@@ -69,7 +69,7 @@ Memory use grows with the number of matching files, because the tree is held in 
 
 - **Extensions** match in any letter case, with or without the leading dot.
 - **File names that are not matched:** a file whose whole name is the extension (such as `.xml`) has no extension in the operating system's sense, so it is never matched. A name that ends in a dot (such as `report.xml.`) is not matched either.
-- **Exclusions** are glob patterns matched against file and folder names, ignoring letter case. They never apply to the chosen folder itself. Note that `*temp*` also excludes names such as `templates`. Case is folded by simple lowercasing, so `straße` and `STRASSE` count as different names.
+- **Exclusions** are glob patterns matched against the whole name of a folder, ignoring letter case. Files are never excluded by name, and exclusions never apply to the chosen folder itself. A plain `temp` skips only folders named `temp`; use `*temp*` to skip every folder with that text in its name, which also catches names such as `templates` or `Bone Temple (2026)`. Case is folded by simple lowercasing, so `straße` and `STRASSE` count as different names.
 - **Unreadable paths** are skipped, and the export lists them in `skippedPaths`:
 
 ```json
@@ -93,6 +93,7 @@ The field is left out when nothing was skipped.
 * [x] **Custom Filters**: Extension-based filtering and glob-pattern exclusions.
 * [x] **Deterministic Output**: JSON keys and files are sorted alphanumerically for consistent diffing.
 * [x] **Dynamic Theming**: Light, System, or Dark mode from a switch in the header. Dark is the default, the choice is saved, and System follows the OS live. The OS title bar follows the active theme.
+* [x] **Remembers the Window**: The window reopens at its last size, position and maximized state.
 
 ## Developer Commands
 

@@ -39,7 +39,7 @@
   const STOPPED_ANNOUNCEMENT = 'Generation stopped.';
   let rootPath = $state('');
   let fileTypes = $state('.xml');
-  let excludes = $state('*temp*, *backup*');
+  let excludes = $state('temp, tmp, backup, backups');
   // The app has no server rendering, so the saved choice is available on the first render.
   let themePref = $state<ThemePreference>(readStoredTheme(localStorage));
   let systemPrefersDark = $state(true);
@@ -148,6 +148,11 @@
 
     let unlistenTheme: (() => void) | undefined;
     if ('__TAURI_INTERNALS__' in window) {
+      // The window starts hidden so it never flashes at the wrong size; the saved size and
+      // position are restored before this runs.
+      getCurrentWindow()
+        .show()
+        .catch((error) => console.error('Failed to show window', error));
       getCurrentWindow()
         .onThemeChanged(({ payload }) => {
           if (themePref === 'system') systemPrefersDark = payload === 'dark';
@@ -347,14 +352,14 @@
         </div>
 
         <div class="field">
-          <label for="exclude-input">Exclusion patterns</label>
+          <label for="exclude-input">Folder exclusion patterns</label>
           <div class="input-wrapper">
             <input
               id="exclude-input"
               bind:value={excludes}
               oninput={clearResults}
               disabled={isSearching}
-              placeholder="*temp*, *backup*"
+              placeholder="temp, tmp, backup, backups"
               autocomplete="off"
             />
             {#if excludes && !isSearching}
