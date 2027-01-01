@@ -134,6 +134,21 @@ pub fn run() {
                     let _ = handle.emit(crate::constants::EVENT_DB_INIT_FAILED, e.to_string());
                 }
             }
+            // The page normally shows the window once its theme is applied. If it fails to load
+            // or throws first, show the window anyway so the app is never running hidden.
+            let fallback_handle = handle.clone();
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(crate::constants::WINDOW_SHOW_FALLBACK).await;
+                if let Some(window) =
+                    fallback_handle.get_webview_window(crate::constants::MAIN_WINDOW_LABEL)
+                {
+                    if !window.is_visible().unwrap_or(true) {
+                        tracing::warn!("Page did not show the window in time; showing it");
+                        let _ = window.show();
+                    }
+                }
+            });
+
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
