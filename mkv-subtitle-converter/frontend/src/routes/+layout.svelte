@@ -7,7 +7,7 @@
   import '@fontsource/jetbrains-mono/400.css';
   import '@fontsource/jetbrains-mono/500.css';
   import '../styles/app.scss';
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { goto } from '$app/navigation';
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import { invoke } from '@tauri-apps/api/core';
@@ -29,7 +29,9 @@
     CMD_GET_HISTORY_NOTICE,
     EVENT_PROCESS_LOG,
     EVENT_DB_INIT_FAILED,
-    WINDOW_BACKGROUND
+    WINDOW_BACKGROUND,
+    PAINT_WAIT_TIMEOUT_MS,
+    THEME_SWITCHING_CLASS
   } from '#lib/constants.ts';
 
   let { children } = $props();
@@ -47,6 +49,15 @@
     }
   }
 
+  // Resolves after two animation frames, so the window opens on a painted page. The timeout keeps
+  // it from staying hidden if frames don't fire while it is hidden.
+  function waitForPaint(): Promise<void> {
+    return new Promise((resolve) => {
+      setTimeout(resolve, PAINT_WAIT_TIMEOUT_MS);
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    });
+  }
+
   let systemPrefersDark = $state(
     typeof window !== 'undefined' ? window.matchMedia('(prefers-color-scheme: dark)').matches : true
   );
@@ -55,8 +66,20 @@
     config.theme === 'system' ? (systemPrefersDark ? 'dark' : 'light') : config.theme
   );
 
+  let appliedTheme: string | undefined;
+
   $effect(() => {
-    document.documentElement.setAttribute('data-theme', resolvedTheme);
+    // Colors would fade over 0.3 s while the native title bar flips at once, so switch without
+    // transitions and restore them after the new colors have painted.
+    const root = document.documentElement;
+    if (appliedTheme !== undefined && appliedTheme !== resolvedTheme) {
+      root.classList.add(THEME_SWITCHING_CLASS);
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => root.classList.remove(THEME_SWITCHING_CLASS))
+      );
+    }
+    appliedTheme = resolvedTheme;
+    root.setAttribute('data-theme', resolvedTheme);
     syncNativeTitleBar(config.theme);
   });
 
@@ -105,11 +128,15 @@
       // window hidden.
       try {
         const win = getCurrentWindow();
+        // Apply the saved theme to the title bar and the page before showing, so neither flashes.
+        await syncNativeTitleBar(config.theme);
         try {
           await win.setBackgroundColor(WINDOW_BACKGROUND[resolvedTheme]);
         } catch {
           /* cosmetic only */
         }
+        await tick();
+        await waitForPaint();
         await win.show();
         await win.setFocus();
       } catch {

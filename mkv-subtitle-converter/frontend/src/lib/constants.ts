@@ -73,3 +73,9 @@ export const WINDOW_BACKGROUND: Record<'dark' | 'light', string> = {
   dark: '#0e1117',
   light: '#f0f2f5'
 };
+
+/** Longest wait for a painted frame before the window is shown, in case frames don't fire while it is hidden. */
+export const PAINT_WAIT_TIMEOUT_MS = 150;
+
+/** Set on the root element for the frames of a theme switch, so colors change all at once. */
+export const THEME_SWITCHING_CLASS = 'theme-switching';
