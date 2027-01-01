@@ -2,6 +2,11 @@ export type ThemePreference = 'light' | 'system' | 'dark';
 export type ResolvedTheme = 'light' | 'dark';
 
 export const THEME_STORAGE_KEY = 'file-finder-theme';
+/** Native window color per theme; must match `--bg` in styles/app.scss. */
+export const WINDOW_BACKGROUND: Record<ResolvedTheme, string> = {
+  dark: '#202020',
+  light: '#f3f3f3'
+};
 export const DEFAULT_THEME: ThemePreference = 'dark';
 
 export function parseThemePreference(value: unknown): ThemePreference {
