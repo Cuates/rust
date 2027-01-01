@@ -12,6 +12,7 @@
     "core:window:allow-close",
     "core:window:allow-destroy",
     "core:window:allow-set-theme",
+    "core:window:allow-set-background-color",
     "notification:default",
     "store:default",
     "core:window:allow-show",

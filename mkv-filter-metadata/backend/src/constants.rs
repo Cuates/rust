@@ -83,3 +83,8 @@ mod tests {
         assert_eq!(FFMPEG_ARG_100M, "100M");
     }
 }
+
+/// Label Tauri gives the window in `tauri.conf.json` when none is set.
+pub const MAIN_WINDOW_LABEL: &str = "main";
+/// How long the page gets to show the window before the backend does it.
+pub const WINDOW_SHOW_FALLBACK: std::time::Duration = std::time::Duration::from_secs(3);
