@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.6.1] - 2027-01-01
+
 ### Fixed
 
 - A queue row now spins only while one of its own files is actually being processed. Before, a file counted as running as soon as it took a worker slot, so a second folder could spin while its files were still waiting. Running files are now tracked by full path, so same-named files in different folders get their own progress bar, count and ring share, and finishing one no longer clears the other. Files skipped as already processed no longer leave a stale entry in the progress list.
