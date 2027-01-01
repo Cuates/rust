@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The window no longer flashes white at startup in the Dark theme.
+
 ## [1.13.0] - 2027-01-01
 
 ### Added

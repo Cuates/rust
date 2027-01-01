@@ -28,7 +28,8 @@
     CMD_GET_SIDECAR_VERSION,
     CMD_GET_HISTORY_NOTICE,
     EVENT_PROCESS_LOG,
-    EVENT_DB_INIT_FAILED
+    EVENT_DB_INIT_FAILED,
+    WINDOW_BACKGROUND
   } from '#lib/constants.ts';
 
   let { children } = $props();
@@ -91,21 +92,28 @@
         removeThemeListener = () => mql.removeEventListener('change', onSystemThemeChange!);
       }
 
-      // Show the window now that the UI is ready (avoids blank-screen flash on startup).
-      try {
-        const win = getCurrentWindow();
-        await win.show();
-        await win.setFocus();
-      } catch {
-        /* browser preview */
-      }
-
       // Load persisted config from tauri-plugin-store.
       try {
         await loadConfig();
         initConfigWatcher();
       } catch {
         /* store unavailable in browser */
+      }
+
+      // Show the window once the config (and so the theme) is loaded. The native surface paints
+      // before the page, so match it to the theme first; a failed color call must not keep the
+      // window hidden.
+      try {
+        const win = getCurrentWindow();
+        try {
+          await win.setBackgroundColor(WINDOW_BACKGROUND[resolvedTheme]);
+        } catch {
+          /* cosmetic only */
+        }
+        await win.show();
+        await win.setFocus();
+      } catch {
+        /* browser preview */
       }
 
       // Theme is automatically applied by $effect now.

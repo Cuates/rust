@@ -67,3 +67,9 @@ export const DOM_EVENTS = {
 
 /** Shown in the queue pill tooltip when the selected source matches no file. */
 export const QUEUE_TOOLTIP_EMPTY = 'No matching files';
+
+/** Native window color per resolved theme; must match `--bg-canvas` in styles/_variables.scss. */
+export const WINDOW_BACKGROUND: Record<'dark' | 'light', string> = {
+  dark: '#0e1117',
+  light: '#f0f2f5'
+};
