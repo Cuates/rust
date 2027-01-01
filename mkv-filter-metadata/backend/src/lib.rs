@@ -141,11 +141,10 @@ pub fn run() {
                 tokio::time::sleep(crate::constants::WINDOW_SHOW_FALLBACK).await;
                 if let Some(window) =
                     fallback_handle.get_webview_window(crate::constants::MAIN_WINDOW_LABEL)
+                    && !window.is_visible().unwrap_or(true)
                 {
-                    if !window.is_visible().unwrap_or(true) {
-                        tracing::warn!("Page did not show the window in time; showing it");
-                        let _ = window.show();
-                    }
+                    tracing::warn!("Page did not show the window in time; showing it");
+                    let _ = window.show();
                 }
             });
 
