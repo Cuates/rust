@@ -621,7 +621,10 @@ pub async fn process_one_loose_srt<R: tauri::Runtime>(
         LooseOutcome::ExistingSkipped => {
             append_log(
                 app,
-                format!("  | [SKIPPED] Output already exists, skipped: {}", file_name),
+                format!(
+                    "  | [SKIPPED] Output already exists, skipped: {}",
+                    file_name
+                ),
             );
             finish(None);
             Ok((Vec::new(), Vec::new(), FileOutcome::ExistingSkipped))
@@ -791,7 +794,10 @@ pub async fn process_one_mkv_file<R: tauri::Runtime>(
     if should_skip_for_history(resolver.policy(), in_history) {
         append_log(
             app,
-            format!("[SKIPPED] Skipping previously converted file: {}", file_name),
+            format!(
+                "[SKIPPED] Skipping previously converted file: {}",
+                file_name
+            ),
         );
         let processed = files_processed.fetch_add(1, Ordering::Relaxed) + 1;
         let converted = tracks_converted.load(Ordering::Relaxed);
