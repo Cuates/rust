@@ -8,7 +8,9 @@ pub mod subtitle;
 pub mod work;
 
 use crate::models::AppState;
+use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{Emitter, Manager};
+use tauri_plugin_window_state::{AppHandleExt, StateFlags};
 
 /// Tauri event emitted when the SQLite history database fails to initialize.
 pub const EVENT_DB_INIT_FAILED: &str = "db-init-failed";
@@ -18,18 +20,22 @@ pub const MAIN_WINDOW_LABEL: &str = "main";
 /// How long the page gets to show the window before the backend does it.
 pub const WINDOW_SHOW_FALLBACK: std::time::Duration = std::time::Duration::from_secs(3);
 
+/// Set once the user closes the window, so the show fallback never brings it back.
+static CLOSING: AtomicBool = AtomicBool::new(false);
+
+/// Visibility stays out of the saved window state: the plugin would show the window before the
+/// page has applied its theme, flashing the native default colors.
+fn window_state_flags() -> StateFlags {
+    StateFlags::all() - StateFlags::VISIBLE
+}
+
 pub fn app_builder<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
     builder
         .manage(AppState::default())
         .plugin(tauri_plugin_store::Builder::new().build())
         .plugin(
-            // Visibility stays out of the saved state: the plugin would show the window before
-            // the page has applied its theme, flashing the native default colors.
             tauri_plugin_window_state::Builder::default()
-                .with_state_flags(
-                    tauri_plugin_window_state::StateFlags::all()
-                        - tauri_plugin_window_state::StateFlags::VISIBLE,
-                )
+                .with_state_flags(window_state_flags())
                 .build(),
         )
         .plugin(tauri_plugin_shell::init())
@@ -75,6 +81,7 @@ pub fn app_builder<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Buil
             tauri::async_runtime::spawn(async move {
                 tokio::time::sleep(WINDOW_SHOW_FALLBACK).await;
                 if let Some(window) = fallback_handle.get_webview_window(MAIN_WINDOW_LABEL)
+                    && !CLOSING.load(Ordering::SeqCst)
                     && !window.is_visible().unwrap_or(true)
                 {
                     tracing::warn!("Page did not show the window in time; showing it");
@@ -89,6 +96,14 @@ pub fn app_builder<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Buil
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
+
+                // Save the size and position first, then hide the window so closing feels instant
+                // while the cleanup below finishes out of sight.
+                CLOSING.store(true, Ordering::SeqCst);
+                if let Err(e) = window.app_handle().save_window_state(window_state_flags()) {
+                    tracing::warn!("Could not save the window state: {}", e);
+                }
+                let _ = window.hide();
 
                 let window_clone = window.clone();
                 tauri::async_runtime::spawn(async move {
