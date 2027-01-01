@@ -49,6 +49,7 @@
   // Resolves after the page has painted a frame, so the window opens on the right theme.
   // The timeout keeps the window from staying hidden if frames don't fire while it is hidden.
   const PAINT_WAIT_TIMEOUT_MS = 150;
+  const THEME_SWITCHING_CLASS = 'theme-switching';
   function waitForPaint(): Promise<void> {
     return new Promise((resolve) => {
       setTimeout(resolve, PAINT_WAIT_TIMEOUT_MS);
@@ -127,11 +128,12 @@
     const themeToApply = getResolvedTheme();
     const isSystem = config.theme === 'system';
 
-    if (themeToApply === 'dark') {
-      document.documentElement.className = 'dark-mode';
-    } else {
-      document.documentElement.className = 'light-mode';
-    }
+    // Colors would fade over 0.3 s while the native title bar flips at once, so switch without
+    // transitions and restore them after the new colors have painted.
+    document.documentElement.className = `${themeToApply === 'dark' ? 'dark-mode' : 'light-mode'} ${THEME_SWITCHING_CLASS}`;
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => document.documentElement.classList.remove(THEME_SWITCHING_CLASS))
+    );
     // Keep the early-paint colour in step with the theme, and remember the choice so the
     // next launch paints the right theme before the saved settings have loaded.
     document.documentElement.style.backgroundColor =

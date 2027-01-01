@@ -19,6 +19,14 @@ html,
     border-color 0.3s ease;
 }
 
+/* Set by +layout.svelte for the frames of a theme switch, so colors change all at once. */
+.theme-switching,
+.theme-switching *,
+.theme-switching *::before,
+.theme-switching *::after {
+  transition: none !important;
+}
+
 *,
 *::before,
 *::after {
