@@ -2006,7 +2006,7 @@ dependencies = [
 
 [[package]]
 name = "mkv-filter-metadata-rust"
-version = "2.6.1"
+version = "2.6.2"
 dependencies = [
  "libc",
  "mockall",
