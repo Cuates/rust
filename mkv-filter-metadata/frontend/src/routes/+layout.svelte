@@ -46,6 +46,16 @@
     }
   }
 
+  // Resolves after the page has painted a frame, so the window opens on the right theme.
+  // The timeout keeps the window from staying hidden if frames don't fire while it is hidden.
+  const PAINT_WAIT_TIMEOUT_MS = 150;
+  function waitForPaint(): Promise<void> {
+    return new Promise((resolve) => {
+      setTimeout(resolve, PAINT_WAIT_TIMEOUT_MS);
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    });
+  }
+
   onMount(() => {
     window.onerror = function (msg, url, lineNo, columnNo, error) {
       console.error('GLOBAL ERROR:', msg, error);
@@ -78,6 +88,7 @@
         appWindow.setBackgroundColor(WINDOW_BACKGROUND[startTheme])
       ])
         .catch((e) => console.error('Failed to set window theme', e))
+        .then(waitForPaint)
         .then(() => appWindow.show())
         .catch((e) => {
           console.error(e);
