@@ -218,10 +218,13 @@ pub fn run(
     let mut results = DirectoryResult::default();
     let mut skipped_paths = Vec::new();
 
-    // Depth 0 is the folder the user picked, so exclusions never apply to it.
-    let entries = WalkDir::new(&request.root)
-        .into_iter()
-        .filter_entry(|e| e.depth() == 0 || !request.is_excluded(&e.file_name().to_string_lossy()));
+    // Exclusions apply to folder names only. Depth 0 is the folder the user picked, so it is
+    // never excluded, and a file is never excluded by its name.
+    let entries = WalkDir::new(&request.root).into_iter().filter_entry(|e| {
+        e.depth() == 0
+            || !e.file_type().is_dir()
+            || !request.is_excluded(&e.file_name().to_string_lossy())
+    });
 
     for entry in entries {
         if cancel.load(Ordering::SeqCst) {
@@ -411,7 +414,37 @@ mod tests {
     fn exclusions_ignore_case() {
         let dir = tree(&["Temp/a.xml", "TEMP2/a.xml", "ÉTÉ/a.xml", "ok/a.xml"]);
         assert_eq!(found(dir.path(), &[".xml"], &["*temp*"]), 2);
+        assert_eq!(found(dir.path(), &[".xml"], &["TEMP"]), 3);
         assert_eq!(found(dir.path(), &[".xml"], &["*TeMp*", "été"]), 1);
+    }
+
+    #[test]
+    fn exclusions_apply_to_folder_names_only() {
+        let dir = tree(&[
+            "node_modules/a.xml",
+            "cache_notes.xml",
+            "a_cache/keep.xml",
+            "Bone Temple (2026)/movie.xml",
+            "Temple.xml",
+        ]);
+        // A plain pattern is a whole-name match, so it never catches a longer folder name.
+        assert_eq!(found(dir.path(), &[".xml"], &["node_modules", "cache"]), 4);
+        assert_eq!(found(dir.path(), &[".xml"], &["temp"]), 5);
+        // A wildcard widens the match, but files are still never excluded by name.
+        assert_eq!(found(dir.path(), &[".xml"], &["*cache*"]), 4);
+        assert_eq!(found(dir.path(), &[".xml"], &["*temp*"]), 4);
+        assert_eq!(found(dir.path(), &[".xml"], &["*.xml"]), 5);
+    }
+
+    #[test]
+    fn temp_and_backup_folders_are_skipped_at_any_depth() {
+        let dir = tree(&[
+            "Temp/a.xml",
+            "BACKUP/b.xml",
+            "x/y/backup/c.xml",
+            "Movies/Bone Temple (2026)/d.xml",
+        ]);
+        assert_eq!(found(dir.path(), &[".xml"], &["temp", "backup"]), 1);
     }
 
     #[test]
