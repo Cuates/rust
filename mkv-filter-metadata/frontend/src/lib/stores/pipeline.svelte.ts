@@ -1,5 +1,5 @@
 import type { DirectoryStats } from '../types';
-import { formatDuration } from '../utils/formatters';
+import { fileNameOf, formatDuration } from '../utils/formatters';
 
 export const pipeline = $state({
   consoleLogs: [] as { id: number; text: string }[],
@@ -21,7 +21,20 @@ export const pipeline = $state({
   totalFilesCount: 0,
   completedFilesCount: 0,
   completedFilesPerDir: {} as Record<string, number>,
+  /** Progress of each running file, keyed by the file's full path. */
   activeFiles: {} as Record<string, number>,
+  /** The queue folder each running file belongs to, keyed by the file's full path. */
+  activeFileRoots: {} as Record<string, string>,
+
+  clearActiveFiles() {
+    this.activeFiles = {};
+    this.activeFileRoots = {};
+  },
+
+  /** True while at least one file of this queue folder has its sidecar running. */
+  hasActiveFile(dir: string) {
+    return Object.values<string>(this.activeFileRoots).includes(dir);
+  },
 
   get overallProgress() {
     if (this.totalFilesCount === 0) return 0;
@@ -52,20 +65,21 @@ export const pipeline = $state({
   },
 
   get activeTaskList() {
-    return Object.entries(this.activeFiles).map(([filename, progress]) => ({
-      filename,
+    return Object.entries<number>(this.activeFiles).map(([path, progress]) => ({
+      path,
+      filename: fileNameOf(path),
       progress
     }));
   },
 
   get currentFilename() {
     const keys = Object.keys(this.activeFiles);
-    return keys.length > 0 ? keys[keys.length - 1] : '';
+    return keys.length > 0 ? fileNameOf(keys[keys.length - 1]) : '';
   },
 
   get intraFileProgress() {
-    const name = this.currentFilename;
-    return name ? this.activeFiles[name] || 0 : 0;
+    const keys = Object.keys(this.activeFiles);
+    return keys.length > 0 ? this.activeFiles[keys[keys.length - 1]] || 0 : 0;
   },
 
   startTime: 0,

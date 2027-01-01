@@ -377,7 +377,7 @@ describe('Main Page (+page.svelte)', () => {
           root_directory: '/mock/dir',
           success: false,
           intra_progress: 50,
-          current_filename: 'file2.mkv',
+          file_path: '/mock/dir/file2.mkv',
           total_files: 10,
           active_directory: '/mock/dir'
         }
@@ -707,21 +707,65 @@ describe('Main Page (+page.svelte)', () => {
     pipeline.directoryStatuses['/mock/dir'] = 'pending';
     config.input_directories = ['/mock/dir'];
 
-    // 261: active_directory makes it processing
+    // Taking a slot alone does not make the folder processing
     if (eventHandlers['process-progress']) {
       eventHandlers['process-progress']({
-        payload: { active_directory: '/mock/dir/subdir' }
+        payload: { active_directory: '/mock/dir' }
+      });
+    }
+    expect(pipeline.directoryStatuses['/mock/dir']).toBe('pending');
+
+    // file_started makes it processing
+    if (eventHandlers['process-progress']) {
+      eventHandlers['process-progress']({
+        payload: {
+          file_started: '/mock/dir/file1.mkv',
+          current_filename: 'file1.mkv',
+          root_directory: '/mock/dir'
+        }
       });
     }
     expect(pipeline.directoryStatuses['/mock/dir']).toBe('processing');
+    expect(pipeline.hasActiveFile('/mock/dir')).toBe(true);
 
     // 243: file_completed makes it done
     if (eventHandlers['process-progress']) {
       eventHandlers['process-progress']({
-        payload: { file_completed: 'file1.mkv', root_directory: '/mock/dir' }
+        payload: { file_completed: '/mock/dir/file1.mkv', root_directory: '/mock/dir' }
       });
     }
     expect(pipeline.directoryStatuses['/mock/dir']).toBe('done');
+    expect(pipeline.hasActiveFile('/mock/dir')).toBe(false);
+  });
+
+  it('tracks same-named files of two folders by full path', async () => {
+    render(Page);
+    await new Promise((r) => setTimeout(r, 50));
+    config.input_directories = ['/a', '/b'];
+    pipeline.directoryStatuses['/a'] = 'pending';
+    pipeline.directoryStatuses['/b'] = 'pending';
+    const send = (payload: Record<string, string | number | boolean>) =>
+      eventHandlers['process-progress']({ payload });
+
+    send({ file_started: '/a/E15.mkv', current_filename: 'E15.mkv', root_directory: '/a' });
+    send({ intra_progress: 40, file_path: '/a/E15.mkv' });
+    expect(pipeline.hasActiveFile('/a')).toBe(true);
+    expect(pipeline.hasActiveFile('/b')).toBe(false);
+    expect(pipeline.directoryStatuses['/b']).toBe('pending');
+
+    send({ file_started: '/b/E15.mkv', current_filename: 'E15.mkv', root_directory: '/b' });
+    send({ intra_progress: 70, file_path: '/b/E15.mkv' });
+    expect(pipeline.activeFiles).toEqual({ '/a/E15.mkv': 40, '/b/E15.mkv': 70 });
+
+    // Finishing one does not touch the same-named file of the other folder
+    send({ file_completed: '/a/E15.mkv', root_directory: '/a', success: true });
+    expect(pipeline.activeFiles).toEqual({ '/b/E15.mkv': 70 });
+    expect(pipeline.hasActiveFile('/a')).toBe(false);
+    expect(pipeline.hasActiveFile('/b')).toBe(true);
+
+    // A late progress event of a finished file is ignored
+    send({ intra_progress: 99, file_path: '/a/E15.mkv' });
+    expect(pipeline.activeFiles).toEqual({ '/b/E15.mkv': 70 });
   });
 
   it('handles GET_DIRECTORY_STATS throwing during executePipeline', async () => {

@@ -46,7 +46,7 @@
             </span>
           </div>
         </div>
-        {#each pipeline.activeTaskList as activeFile (activeFile.filename)}
+        {#each pipeline.activeTaskList as activeFile (activeFile.path)}
           <div class="progress-bar-track intra-track">
             <div class="progress-bar-fill intra-fill" style="width: {activeFile.progress}%;"></div>
           </div>

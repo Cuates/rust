@@ -87,7 +87,7 @@
     pipeline.consoleLogs = [];
     pipeline.totalFilesCount = 0;
     pipeline.completedFilesCount = 0;
-    pipeline.activeFiles = {};
+    pipeline.clearActiveFiles();
     pipeline.runningTimeFormatted = '0ms';
     pipeline.directoryStatuses = {};
     pipeline.directoryErrors = {};
@@ -508,7 +508,7 @@
         >
           <div class="queue-item-line-1">
             <div class="queue-path-wrapper">
-              {#if pipeline.directoryStatuses[dir] === 'processing'}
+              {#if pipeline.directoryStatuses[dir] === 'processing' && pipeline.hasActiveFile(dir)}
                 <div class="status-indicator processing" title="Processing...">
                   <svg class="spinner" viewBox="0 0 50 50">
                     <circle class="path" cx="25" cy="25" r="20" fill="none" stroke-width="5"

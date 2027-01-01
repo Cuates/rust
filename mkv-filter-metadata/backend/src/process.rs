@@ -572,7 +572,7 @@ pub async fn run_sidecar_command<R: tauri::Runtime>(
     binary_name: &str,
     args: Vec<String>,
     _task_id: std::sync::Arc<std::path::PathBuf>,
-    file_name: &str,
+    file_key: &str,
 ) -> Result<(bool, Vec<String>), AppError> {
     let is_mkvmerge = binary_name == crate::constants::BINARY_MKVMERGE;
     static FPS_REGEX: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
@@ -604,7 +604,7 @@ pub async fn run_sidecar_command<R: tauri::Runtime>(
     let mut last_progress_emit = std::time::Instant::now();
     let mut last_error_log_emit = std::time::Instant::now();
     let app_handle_cloned = app.clone();
-    let file_name_str = file_name.to_string();
+    let file_key_str = file_key.to_string();
 
     macro_rules! emit_progress_throttled {
         ($percent:expr) => {
@@ -613,7 +613,7 @@ pub async fn run_sidecar_command<R: tauri::Runtime>(
                     crate::constants::EVENT_PROCESS_PROGRESS,
                     serde_json::json!({
                         "intra_progress": $percent,
-                        "current_filename": &file_name_str
+                        "file_path": &file_key_str
                     }),
                 ) {
                     tracing::warn!("Failed to emit EVENT_PROCESS_PROGRESS: {}", e);

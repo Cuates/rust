@@ -33,3 +33,9 @@ export function formatDuration(ms: number): string {
 export function pillFilesSuffix(count: number): string {
   return count === 1 ? UI_STRINGS.PILL_FILE_SUFFIX : UI_STRINGS.PILL_FILES_SUFFIX;
 }
+
+/** Last segment of a file path, for display. Handles both Windows and POSIX separators. */
+export function fileNameOf(path: string): string {
+  const parts = path.split(/[\\/]/);
+  return parts[parts.length - 1] || path;
+}
