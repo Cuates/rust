@@ -893,7 +893,7 @@ dependencies = [
 
 [[package]]
 name = "file-finder-rust"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "glob",
  "jiff",
