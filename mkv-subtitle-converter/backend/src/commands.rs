@@ -144,7 +144,7 @@ pub async fn process_mkv_directory<R: tauri::Runtime>(
             local_timestamp(SESSION_TIME_FORMAT)
         ),
     );
-    append_log(&app, "🚀 Initializing Core Engine Components...");
+    append_log(&app, "[INFO] Initializing Core Engine Components...");
 
     // Loose-only runs never touch FFmpeg, so they do not look the sidecars up.
     if mode.includes_embedded() {
@@ -155,8 +155,8 @@ pub async fn process_mkv_directory<R: tauri::Runtime>(
 
         for (binary, res) in [("ffmpeg", ffmpeg_res), ("ffprobe", ffprobe_res)] {
             match res {
-                Ok(ver) => append_log(&app, format!("📦 Sidecar {}: {}", binary, ver)),
-                Err(_) => append_log(&app, format!("📦 Sidecar {}: Unknown", binary)),
+                Ok(ver) => append_log(&app, format!("[INFO] Sidecar {}: {}", binary, ver)),
+                Err(_) => append_log(&app, format!("[INFO] Sidecar {}: Unknown", binary)),
             }
         }
     }
@@ -186,7 +186,7 @@ pub async fn process_mkv_directory<R: tauri::Runtime>(
             append_log(
                 &app,
                 format!(
-                    "  ℹ Removed {} leftover temporary file(s) from an earlier run",
+                    "  [INFO] Removed {} leftover temporary file(s) from an earlier run",
                     swept
                 ),
             );
@@ -525,7 +525,7 @@ pub async fn process_mkv_directory<R: tauri::Runtime>(
     if cancelled {
         append_log(
             &app,
-            "🛑 Processing aborted. Temporary files have been removed; finished subtitles were kept.",
+            "[STOPPED] Processing aborted. Temporary files have been removed; finished subtitles were kept.",
         );
         flush_log_writer(&app);
         let _ = on_progress.send(IpcPayloadData::Cancelled("Interrupted.".into()));

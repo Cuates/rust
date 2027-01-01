@@ -30,7 +30,7 @@ pub enum FileOutcome {
 pub fn append_log<R: tauri::Runtime>(app: &AppHandle<R>, message: impl AsRef<str>) {
     let msg = message.as_ref();
 
-    if msg.contains("[ERROR]") || msg.contains("[FATAL]") || msg.contains('❌') {
+    if msg.contains("[ERROR]") || msg.contains("[FATAL]") {
         tracing::error!("{}", msg);
     } else if msg.starts_with("---")
         || msg.starts_with('[')
@@ -523,7 +523,7 @@ pub async fn process_one_loose_srt<R: tauri::Runtime>(
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
-    append_log(app, format!("📄 Loose SRT: {}", file_name));
+    append_log(app, format!("[INFO] Loose SRT: {}", file_name));
 
     {
         let state = app.state::<AppState>();
@@ -621,7 +621,7 @@ pub async fn process_one_loose_srt<R: tauri::Runtime>(
         LooseOutcome::ExistingSkipped => {
             append_log(
                 app,
-                format!("  | ⏭️  Output already exists, skipped: {}", file_name),
+                format!("  | [SKIPPED] Output already exists, skipped: {}", file_name),
             );
             finish(None);
             Ok((Vec::new(), Vec::new(), FileOutcome::ExistingSkipped))
@@ -630,7 +630,7 @@ pub async fn process_one_loose_srt<R: tauri::Runtime>(
             append_log(
                 app,
                 format!(
-                    "  | ⚠️  No usable subtitle cues in {} ({} unreadable block(s)); source kept",
+                    "  | [WARNING] No usable subtitle cues in {} ({} unreadable block(s)); source kept",
                     file_name, report.dropped_cues
                 ),
             );
@@ -653,7 +653,7 @@ pub async fn process_one_loose_srt<R: tauri::Runtime>(
                 append_log(
                     app,
                     format!(
-                        "  | ⚠️  Encoding of {} was not valid UTF-8; read as Windows-1252",
+                        "  | [WARNING] Encoding of {} was not valid UTF-8; read as Windows-1252",
                         file_name
                     ),
                 );
@@ -662,7 +662,7 @@ pub async fn process_one_loose_srt<R: tauri::Runtime>(
                 append_log(
                     app,
                     format!(
-                        "  | ⚠️  {} block(s) in {} could not be converted",
+                        "  | [WARNING] {} block(s) in {} could not be converted",
                         report.dropped_cues, file_name
                     ),
                 );
@@ -672,21 +672,21 @@ pub async fn process_one_loose_srt<R: tauri::Runtime>(
                 SourceFate::Kept => {}
                 SourceFate::KeptUnsafe(reason) => append_log(
                     app,
-                    format!("  | ⚠️  Source kept ({}): {}", reason, file_name),
+                    format!("  | [WARNING] Source kept ({}): {}", reason, file_name),
                 ),
                 SourceFate::Deleted => {
                     sources_deleted.fetch_add(1, Ordering::Relaxed);
-                    append_log(app, format!("  | 🗑️  Source deleted: {}", file_name));
+                    append_log(app, format!("  | [DELETED] Source deleted: {}", file_name));
                 }
                 SourceFate::DeleteFailed(e) => append_log(
                     app,
                     format!(
-                        "  | ⚠️  Converted, but could not delete source {}: {}",
+                        "  | [WARNING] Converted, but could not delete source {}: {}",
                         file_name, e
                     ),
                 ),
             }
-            append_log(app, format!("  | ✅ Converted: {}", ass_name));
+            append_log(app, format!("  | [SUCCESS] Converted: {}", ass_name));
             finish(Some(file_name.clone()));
 
             Ok((
@@ -791,7 +791,7 @@ pub async fn process_one_mkv_file<R: tauri::Runtime>(
     if should_skip_for_history(resolver.policy(), in_history) {
         append_log(
             app,
-            format!("⏭️  Skipping previously converted file: {}", file_name),
+            format!("[SKIPPED] Skipping previously converted file: {}", file_name),
         );
         let processed = files_processed.fetch_add(1, Ordering::Relaxed) + 1;
         let converted = tracks_converted.load(Ordering::Relaxed);
@@ -804,7 +804,7 @@ pub async fn process_one_mkv_file<R: tauri::Runtime>(
         return Ok((Vec::new(), Vec::new(), FileOutcome::HistorySkipped));
     }
 
-    append_log(app, format!("🔍 Probing: {}", file_name));
+    append_log(app, format!("[INFO] Probing: {}", file_name));
 
     let streams = match run_ffprobe_subtitle_streams(app, file_path, cancel_token).await {
         Ok(s) => s,
@@ -839,7 +839,7 @@ pub async fn process_one_mkv_file<R: tauri::Runtime>(
             append_log(
                 app,
                 format!(
-                    "  ℹ Skipping unsupported codec '{}' on stream {} in {}",
+                    "  [INFO] Skipping unsupported codec '{}' on stream {} in {}",
                     stream.codec, stream.index, file_name
                 ),
             );
@@ -854,7 +854,7 @@ pub async fn process_one_mkv_file<R: tauri::Runtime>(
     if valid_tracks.is_empty() {
         append_log(
             app,
-            format!("  ℹ No convertible subtitle tracks in {}", file_name),
+            format!("  [INFO] No convertible subtitle tracks in {}", file_name),
         );
         let processed = files_processed.fetch_add(1, Ordering::Relaxed) + 1;
         let converted = tracks_converted.load(Ordering::Relaxed);
@@ -972,7 +972,7 @@ pub async fn process_one_mkv_file<R: tauri::Runtime>(
                         append_log(
                             &app_clone,
                             format!(
-                                "  | ⚠️  Stream {} of {}: {} unreadable block(s){}",
+                                "  | [WARNING] Stream {} of {}: {} unreadable block(s){}",
                                 stream.index,
                                 file_name_clone,
                                 report.dropped_cues,
@@ -1013,7 +1013,7 @@ pub async fn process_one_mkv_file<R: tauri::Runtime>(
                 append_log(
                     app,
                     format!(
-                        "✓ Converted stream {} [lang: {}] → {}",
+                        "[SUCCESS] Converted stream {} [lang: {}] → {}",
                         stream.index, stream.language, ass_filename
                     ),
                 );
@@ -1046,7 +1046,7 @@ pub async fn process_one_mkv_file<R: tauri::Runtime>(
                 append_log(
                     app,
                     format!(
-                        "  | ⏭️  Stream {} of {}: {} already exists, skipped",
+                        "  | [SKIPPED] Stream {} of {}: {} already exists, skipped",
                         stream.index, file_name, ass_filename
                     ),
                 );
@@ -1055,7 +1055,7 @@ pub async fn process_one_mkv_file<R: tauri::Runtime>(
                 append_log(
                     app,
                     format!(
-                        "  ℹ Stream {} in {} produced an empty subtitle track — skipped.",
+                        "  [INFO] Stream {} in {} produced an empty subtitle track — skipped.",
                         stream.index, file_name
                     ),
                 );

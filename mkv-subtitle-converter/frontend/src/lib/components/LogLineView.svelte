@@ -1,13 +1,8 @@
 <script lang="ts">
-  import Check from '@lucide/svelte/icons/check';
   import CircleCheck from '@lucide/svelte/icons/circle-check';
   import CircleX from '@lucide/svelte/icons/circle-x';
-  import FileText from '@lucide/svelte/icons/file-text';
   import Info from '@lucide/svelte/icons/info';
   import OctagonX from '@lucide/svelte/icons/octagon-x';
-  import Package from '@lucide/svelte/icons/package';
-  import Rocket from '@lucide/svelte/icons/rocket';
-  import Search from '@lucide/svelte/icons/search';
   import SkipForward from '@lucide/svelte/icons/skip-forward';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
@@ -20,14 +15,9 @@
     warn: TriangleAlert,
     trash: Trash2,
     success: CircleCheck,
-    check: Check,
     error: CircleX,
     skip: SkipForward,
     info: Info,
-    rocket: Rocket,
-    package: Package,
-    file: FileText,
-    probe: Search,
     abort: OctagonX
   };
 

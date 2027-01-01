@@ -56,10 +56,10 @@ describe('TerminalLog Component', () => {
   it('applies correct CSS classes based on log content', () => {
     const logs = [
       '[ERROR] Something went wrong',
-      '[WARN] A warning occurred',
+      '[WARNING] A warning occurred',
       'Converted track 1 successfully',
       '--- Section Header ---',
-      'ℹ Info line'
+      '[INFO] Info line'
     ];
 
     const { container } = render(TerminalLog, {

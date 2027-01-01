@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The window now remembers its size, position and maximized state between sessions.
+
+### Changed
+
+- The header, the Settings page title and the About dialog label now say "MKV Subtitle Extractor Converter".
+- The count pills in the folder queue open a tooltip that stays open while the pointer is on it, lists the files of the selected source with their sizes, and can be scrolled.
+- The count pill follows the selected source at all times. Counts left by the previous run no longer override it once the run has finished.
+- Log messages are written with text labels such as [SUCCESS], [WARNING], [ERROR], [SKIPPED], [INFO], [DELETED] and [STOPPED] instead of emoji. The log view still shows an icon in place of each label, and saved and copied logs keep the labels.
+
 ## [1.12.0] - 2026-12-29
 
 ### Added

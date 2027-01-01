@@ -98,7 +98,7 @@ describe('+page.svelte', () => {
 
   it('renders the header and main layout', () => {
     render(Page);
-    expect(screen.getByText('MKV Subtitle Extractor')).toBeInTheDocument();
+    expect(screen.getByText('MKV Subtitle Extractor Converter')).toBeInTheDocument();
     expect(
       screen.getByText('Batch-convert embedded and loose subtitles to ASS format')
     ).toBeInTheDocument();
@@ -218,7 +218,7 @@ describe('+page.svelte', () => {
     await fireEvent.click(aboutBtn);
 
     expect(screen.getByText('About')).toBeInTheDocument();
-    expect(screen.getByText('MKV Subtitle Extractor Converter')).toBeInTheDocument();
+    expect(screen.getAllByText('MKV Subtitle Extractor Converter')).toHaveLength(2);
   });
 
   it('opens Clear History modal and invokes clear command on confirm', async () => {

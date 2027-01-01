@@ -11,13 +11,20 @@
   import Upload from '@lucide/svelte/icons/upload';
   import X from '@lucide/svelte/icons/x';
   import { flip } from 'svelte/animate';
+  import type { Attachment } from 'svelte/attachments';
   import { tick } from 'svelte';
-  import { baseName } from '#lib/utils/formatters.ts';
+  import { baseName, formatBytes } from '#lib/utils/formatters.ts';
   import { invoke } from '@tauri-apps/api/core';
   import { config } from '#lib/stores/config.svelte.ts';
   import { matchesShortcut } from '#lib/stores/shortcuts.svelte.ts';
-  import { CMD_GET_DIRECTORY_STATS, CMD_READ_REPORT_FILE } from '#lib/constants.ts';
-  import type { DirectoryStats } from '#lib/types/ipc.ts';
+  import {
+    CMD_GET_DIRECTORY_STATS,
+    CMD_READ_REPORT_FILE,
+    DOM_EVENTS,
+    QUEUE_TOOLTIP_EMPTY,
+    UI_CONSTANTS
+  } from '#lib/constants.ts';
+  import type { DirectoryStats, FileStat } from '#lib/types/ipc.ts';
 
   interface ReportItem {
     path?: string;
@@ -70,7 +77,7 @@
   interface FolderStats {
     mkv: number;
     srt: number;
-    names: string[];
+    files: FileStat[];
   }
   // Keyed by folder and the include-subfolders flag. Stats are always requested for both
   // sources, so switching the conversion mode only changes what is displayed, not what is fetched.
@@ -109,7 +116,7 @@
           statsCache[key] = {
             mkv: stats.mkvCount ?? 0,
             srt: stats.srtCount ?? 0,
-            names: stats.files.map((f) => f.name)
+            files: stats.files
           };
         }
       } catch (e) {
@@ -133,16 +140,21 @@
   });
 
   /** The files a run in the current mode would pick up, by extension. */
-  function namesInMode(st: FolderStats): string[] {
+  function filesInMode(st: FolderStats): FileStat[] {
     const mode = config.conversion_mode;
-    return st.names.filter((n) => {
-      const lower = n.toLowerCase();
+    return st.files.filter((f) => {
+      const lower = f.name.toLowerCase();
       return (
         (mode !== 'loose' && lower.endsWith('.mkv')) ||
         (mode !== 'embedded' && lower.endsWith('.srt'))
       );
     });
   }
+
+  const filesFor = (folder: string): FileStat[] => {
+    const st = statsFor(folder);
+    return st ? filesInMode(st) : [];
+  };
 
   /** "12 MKV", "3 SRT" or "12 MKV · 3 SRT", depending on the mode. Empty when nothing matches. */
   function countLabel(st: FolderStats | undefined): string {
@@ -166,12 +178,97 @@
     }
   });
 
-  function getTooltip(folder: string): string | undefined {
-    const st = statsFor(folder);
-    const files = st ? namesInMode(st) : undefined;
-    if (!files || files.length === 0) return undefined;
-    if (files.length <= 10) return files.join('\n');
-    return [...files.slice(0, 10), `...and ${files.length - 10} more`].join('\n');
+  // One tooltip element shared by every pill, attached to the body. Unlike a native `title`, it
+  // stays open while the pointer is over it, so long lists can be scrolled.
+  let tooltipNode: HTMLElement | null = null;
+
+  function hideTooltip() {
+    if (!tooltipNode) return;
+    tooltipNode.classList.remove('visible');
+    setTimeout(() => {
+      if (tooltipNode && !tooltipNode.classList.contains('visible')) {
+        tooltipNode.style.display = 'none';
+      }
+    }, UI_CONSTANTS.TOOLTIP_HIDE_DELAY_MS);
+  }
+
+  function createTooltipNode(): HTMLElement {
+    if (tooltipNode) return tooltipNode;
+    const node = document.createElement('div');
+    node.className = 'global-queue-tooltip';
+    node.addEventListener(DOM_EVENTS.MOUSE_ENTER, () => node.classList.add('visible'));
+    node.addEventListener(DOM_EVENTS.MOUSE_LEAVE, hideTooltip);
+    document.body.appendChild(node);
+    tooltipNode = node;
+    return node;
+  }
+
+  $effect(() => () => {
+    tooltipNode?.remove();
+    tooltipNode = null;
+  });
+
+  function tooltipAttachment(getFiles: () => FileStat[]): Attachment<HTMLElement> {
+    return (node) => {
+      const handleEnter = () => {
+        const files = getFiles();
+        const tNode = createTooltipNode();
+        tNode.replaceChildren();
+
+        if (files.length === 0) {
+          const p = document.createElement('p');
+          p.className = 'tooltip-empty-msg';
+          p.textContent = QUEUE_TOOLTIP_EMPTY;
+          tNode.appendChild(p);
+        } else {
+          const ul = document.createElement('ul');
+          ul.className = 'tooltip-file-list';
+          for (const file of files) {
+            const li = document.createElement('li');
+            li.className = 'tooltip-file-item';
+
+            const nameSpan = document.createElement('span');
+            nameSpan.className = 'file-name';
+            nameSpan.textContent = file.name;
+
+            const sizeSpan = document.createElement('span');
+            sizeSpan.className = 'file-size';
+            sizeSpan.textContent = formatBytes(file.sizeBytes);
+
+            li.append(nameSpan, sizeSpan);
+            ul.appendChild(li);
+          }
+          tNode.appendChild(ul);
+        }
+
+        tNode.style.display = 'block';
+        const rect = node.getBoundingClientRect();
+        tNode.style.top = `${rect.bottom + window.scrollY + UI_CONSTANTS.TOOLTIP_OFFSET_PX}px`;
+        tNode.style.left = `${rect.left + window.scrollX + rect.width / 2}px`;
+        tNode.style.transform = 'translateX(-50%)';
+
+        requestAnimationFrame(() => {
+          tNode.classList.add('visible');
+          const tRect = tNode.getBoundingClientRect();
+          const margin = UI_CONSTANTS.TOOLTIP_BOUNDARY_MARGIN;
+          if (tRect.right > window.innerWidth - margin) {
+            tNode.style.left = `${window.scrollX + window.innerWidth - margin - tRect.width}px`;
+            tNode.style.transform = 'none';
+          } else if (tRect.left < margin) {
+            tNode.style.left = `${window.scrollX + margin}px`;
+            tNode.style.transform = 'none';
+          }
+        });
+      };
+
+      node.addEventListener(DOM_EVENTS.MOUSE_ENTER, handleEnter);
+      node.addEventListener(DOM_EVENTS.MOUSE_LEAVE, hideTooltip);
+      return () => {
+        node.removeEventListener(DOM_EVENTS.MOUSE_ENTER, handleEnter);
+        node.removeEventListener(DOM_EVENTS.MOUSE_LEAVE, hideTooltip);
+        hideTooltip();
+      };
+    };
   }
 
   async function fetchReportData(folder: string) {
@@ -541,16 +638,18 @@
               <div class="folder-name-group">
                 <span class="folder-name" title={folder}>
                   {baseName(folder)}
-                  {#if folderCounts[folder] !== undefined}
-                    <span class="badge badge-outline" title={getTooltip(folder)}>
-                      {#if directoryStatuses[folder] === 'processing'}
-                        {completedFilesPerDir[folder] || 0} / {folderCounts[folder]} files
-                      {:else}
-                        {folderCounts[folder]} files
-                      {/if}
+                  {#if directoryStatuses[folder] === 'processing' && folderCounts[folder] !== undefined}
+                    <span
+                      class="badge badge-outline"
+                      {@attach tooltipAttachment(() => filesFor(folder))}
+                    >
+                      {completedFilesPerDir[folder] || 0} / {folderCounts[folder]} files
                     </span>
                   {:else if countLabel(statsFor(folder))}
-                    <span class="badge badge-outline" title={getTooltip(folder)}>
+                    <span
+                      class="badge badge-outline"
+                      {@attach tooltipAttachment(() => filesFor(folder))}
+                    >
                       {countLabel(statsFor(folder))}
                     </span>
                   {/if}
@@ -776,6 +875,80 @@
     min-width: 20px;
     text-align: center;
     display: inline-block;
+  }
+
+  :global(.global-queue-tooltip) {
+    display: none;
+    position: absolute;
+    z-index: 9999;
+    background-color: var(--tooltip-bg);
+    color: var(--tooltip-text);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 0.5rem;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+    opacity: 0;
+    transition: opacity 0.15s ease-in-out;
+    width: max-content;
+    max-width: 90vw;
+    pointer-events: auto;
+
+    &.visible {
+      opacity: 1;
+    }
+
+    :global(.tooltip-empty-msg) {
+      color: var(--text-secondary);
+      font-style: italic;
+      margin: 0;
+      padding: 0.2rem;
+      font-size: 0.75rem;
+      white-space: nowrap;
+    }
+
+    :global(.tooltip-file-list) {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      max-height: 200px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+
+      &::-webkit-scrollbar {
+        width: 6px;
+      }
+      &::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      &::-webkit-scrollbar-thumb {
+        background-color: var(--border-color);
+        border-radius: 3px;
+      }
+    }
+
+    :global(.tooltip-file-item) {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      font-size: 0.75rem;
+      padding: 0.15rem 0;
+
+      :global(.file-name) {
+        color: var(--tooltip-text);
+        white-space: pre-wrap;
+        word-wrap: break-word;
+      }
+
+      :global(.file-size) {
+        color: var(--text-secondary);
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+        flex-shrink: 0;
+      }
+    }
   }
 
   .badge-outline {

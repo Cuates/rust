@@ -5,11 +5,11 @@ import LogLineView from './LogLineView.svelte';
 
 describe('LogLineView', () => {
   it('draws an icon in place of the marker and keeps the rest of the text', () => {
-    const { container } = render(LogLineView, { line: '  | ⚠️  Source kept: a.srt' });
+    const { container } = render(LogLineView, { line: '  | [WARNING] Source kept: a.srt' });
     expect(screen.getByRole('img', { name: 'warn' })).toBeInTheDocument();
     expect(container.querySelector('svg')).not.toBeNull();
     expect(container).toHaveTextContent('| Source kept: a.srt');
-    expect(container).not.toHaveTextContent('⚠');
+    expect(container).not.toHaveTextContent('[WARNING]');
   });
 
   it('renders a line without a marker as plain text', () => {
