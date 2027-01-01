@@ -51,3 +51,19 @@ export const UI_STRINGS = {
   },
   styleChip: 'Trebuchet MS · 20 pt · white'
 } as const;
+
+/** Timings and offsets (in ms and px) for the queue pill tooltip. */
+export const UI_CONSTANTS = {
+  TOOLTIP_HIDE_DELAY_MS: 150,
+  TOOLTIP_OFFSET_PX: 8,
+  TOOLTIP_BOUNDARY_MARGIN: 10
+} as const;
+
+/** DOM event names used by the queue pill tooltip. */
+export const DOM_EVENTS = {
+  MOUSE_ENTER: 'mouseenter',
+  MOUSE_LEAVE: 'mouseleave'
+} as const;
+
+/** Shown in the queue pill tooltip when the selected source matches no file. */
+export const QUEUE_TOOLTIP_EMPTY = 'No matching files';

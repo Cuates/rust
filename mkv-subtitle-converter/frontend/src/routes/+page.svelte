@@ -408,7 +408,7 @@
     <div class="header-brand">
       <img class="header-icon" src="/app-icon.svg" alt="" width="35" height="35" />
       <div>
-        <h1 class="header-title">MKV Subtitle Extractor</h1>
+        <h1 class="header-title">MKV Subtitle Extractor Converter</h1>
         <p class="header-subtitle">Batch-convert embedded and loose subtitles to ASS format</p>
       </div>
     </div>

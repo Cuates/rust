@@ -72,7 +72,7 @@
   onclick={onClose}
   role="dialog"
   aria-modal="true"
-  aria-label="About MKV Subtitle Extractor"
+  aria-label="About MKV Subtitle Extractor Converter"
   tabindex="-1"
   bind:this={modalContainer}
 >

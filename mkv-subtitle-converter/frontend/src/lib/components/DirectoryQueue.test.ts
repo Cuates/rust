@@ -3,10 +3,12 @@ import '@testing-library/jest-dom/vitest';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import { invoke } from '@tauri-apps/api/core';
 import DirectoryQueue from './DirectoryQueue.svelte';
+import { config } from '#lib/stores/config.svelte.ts';
 
 // Mock the formatters to avoid complex logic in the component test
 vi.mock('#lib/utils/formatters.ts', () => ({
-  baseName: (path: string) => path.split(/[/\\\\]/).pop() || path
+  baseName: (path: string) => path.split(/[/\\\\]/).pop() || path,
+  formatBytes: (bytes: number) => `${bytes} B`
 }));
 
 vi.mock('@tauri-apps/api/core', () => {
@@ -25,7 +27,10 @@ vi.mock('@tauri-apps/api/core', () => {
           fileCount: 5,
           mkvCount: 5,
           srtCount: 2,
-          files: [{ name: 'file1.mkv' }, { name: 'a.srt' }]
+          files: [
+            { name: 'file1.mkv', sizeBytes: 1024 },
+            { name: 'a.srt', sizeBytes: 12 }
+          ]
         });
       }
       if (cmd === 'read_report_file') {
@@ -608,5 +613,68 @@ describe('DirectoryQueue Component', () => {
     if (closeBtn) await fireEvent.click(closeBtn);
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  describe('queue pill', () => {
+    const baseProps = {
+      folders: ['/test/folder'],
+      onAdd: vi.fn(),
+      onRemove: vi.fn(),
+      onClearAll: vi.fn(),
+      onReorder: vi.fn()
+    };
+
+    it.each([
+      ['embedded', '5 MKV'],
+      ['loose', '2 SRT'],
+      ['both', '5 MKV · 2 SRT']
+    ] as const)('shows %s counts before any run', async (mode, label) => {
+      config.conversion_mode = mode;
+      render(DirectoryQueue, { props: baseProps });
+      expect(await screen.findByText(label)).toBeInTheDocument();
+    });
+
+    it('follows the selected source, even after a run left per-folder counts', async () => {
+      config.conversion_mode = 'embedded';
+      const props = {
+        ...baseProps,
+        folderCounts: { '/test/folder': 7 },
+        directoryStatuses: { '/test/folder': 'done' }
+      };
+      render(DirectoryQueue, { props });
+      expect(await screen.findByText('5 MKV')).toBeInTheDocument();
+      expect(screen.queryByText('7 files')).toBeNull();
+      config.conversion_mode = 'loose';
+      expect(await screen.findByText('2 SRT')).toBeInTheDocument();
+      config.conversion_mode = 'embedded';
+    });
+
+    it('does not nest the pill inside the element that shows the path tooltip', async () => {
+      config.conversion_mode = 'both';
+      render(DirectoryQueue, { props: baseProps });
+      const pill = await screen.findByText('5 MKV · 2 SRT');
+      expect(pill.closest('[title]')).toBeNull();
+      expect(screen.getAllByTitle('/test/folder').length).toBeGreaterThan(0);
+    });
+
+    it('keeps the tooltip open while the pointer is on it', async () => {
+      config.conversion_mode = 'both';
+      render(DirectoryQueue, { props: baseProps });
+      const pill = await screen.findByText('5 MKV · 2 SRT');
+      await fireEvent.mouseEnter(pill);
+      const tip = document.querySelector('.global-queue-tooltip') as HTMLElement;
+      expect(tip).not.toBeNull();
+      expect(tip.textContent).toContain('file1.mkv');
+      expect(tip.textContent).toContain('1024 B');
+      expect(tip.title).toBe('');
+      await fireEvent.mouseLeave(pill);
+      await fireEvent.mouseEnter(tip);
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      expect(tip.classList.contains('visible')).toBe(true);
+      expect(tip.style.display).toBe('block');
+      await fireEvent.mouseLeave(tip);
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      expect(tip.style.display).toBe('none');
+    });
   });
 });

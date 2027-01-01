@@ -123,7 +123,7 @@
 </script>
 
 <svelte:head>
-  <title>Settings - MKV Subtitle Extractor</title>
+  <title>Settings - MKV Subtitle Extractor Converter</title>
 </svelte:head>
 
 <main class="page">
