@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.13.2] - 2027-01-02
+
+### Changed
+
+- The About page shows the FFmpeg and FFprobe versions sooner: both are read at the same time, cached between launches, and shown in a short form with the full text in a tooltip.
+
 ## [1.13.1] - 2027-01-01
 
 ### Fixed
