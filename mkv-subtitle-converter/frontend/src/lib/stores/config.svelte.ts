@@ -1,4 +1,5 @@
 import { load, type Store } from '@tauri-apps/plugin-store';
+import { readCachedToolVersions } from '#lib/utils/version.ts';
 import type { AppConfig } from '#lib/types.ts';
 import { DEFAULT_CONFIG } from '#lib/types.ts';
 import { CollisionPolicySchema, ConversionModeSchema } from '#lib/types/ipc.ts';
@@ -118,8 +119,9 @@ export function initConfigWatcher(): void {
 }
 
 // Global app/UI state
+const cachedTools = readCachedToolVersions();
 export const appState = $state({
-  ffmpegVersion: '',
-  ffprobeVersion: '',
+  ffmpegVersion: cachedTools.ffmpeg,
+  ffprobeVersion: cachedTools.ffprobe,
   appVersion: __APP_VERSION__
 });

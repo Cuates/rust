@@ -46,6 +46,16 @@ describe('AboutModal Component', () => {
     expect(screen.getByText('Technology Stack')).toBeInTheDocument();
   });
 
+  it('shows the short tool version with the full line as a tooltip', () => {
+    const banner = 'ffmpeg version 9.1-essentials_build-www.gyan.dev Copyright (c) 2000-2026';
+    appState.ffmpegVersion = banner;
+    render(AboutModal, { props: { onClose: vi.fn() } });
+
+    expect(screen.getByText(/9\.1$/)).toBeInTheDocument();
+    expect(screen.queryByText(/gyan/)).not.toBeInTheDocument();
+    expect(document.querySelector(`li[title="${banner}"]`)).not.toBeNull();
+  });
+
   it('calls onClose when close button is clicked', async () => {
     const onClose = vi.fn();
     render(AboutModal, {

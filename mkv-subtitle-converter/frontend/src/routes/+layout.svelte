@@ -21,6 +21,7 @@
     initConfigWatcher
   } from '#lib/stores/config.svelte.ts';
   import { toast } from '#lib/stores/toast.svelte.ts';
+  import { cacheToolVersions } from '#lib/utils/version.ts';
   import { appendLog } from '#lib/stores/pipeline.svelte.ts';
   import ToastContainer from '#lib/components/ToastContainer.svelte';
   import {
@@ -124,6 +125,20 @@
         removeThemeListener = () => mql.removeEventListener('change', onSystemThemeChange!);
       }
 
+      // Ask both sidecars for their version at once, before anything else waits. The last known
+      // values are already shown from the cache; this replaces them. Not awaited.
+      void (async () => {
+        const [ffmpeg, ffprobe] = await Promise.all(
+          ['ffmpeg', 'ffprobe'].map((binaryName) =>
+            invoke<string>(CMD_GET_SIDECAR_VERSION, { binaryName }).catch(() => '')
+          )
+        );
+        // Sidecars may not be available in dev mode; keep whatever is cached then.
+        if (ffmpeg) appState.ffmpegVersion = ffmpeg;
+        if (ffprobe) appState.ffprobeVersion = ffprobe;
+        cacheToolVersions({ ffmpeg: appState.ffmpegVersion, ffprobe: appState.ffprobeVersion });
+      })();
+
       // Load persisted config from tauri-plugin-store.
       try {
         await loadConfig();
@@ -162,18 +177,6 @@
         await invoke(CMD_INIT_SESSION_LOG);
       } catch {
         /* ok */
-      }
-
-      // Query sidecar versions for the About modal.
-      try {
-        appState.ffmpegVersion = await invoke<string>(CMD_GET_SIDECAR_VERSION, {
-          binaryName: 'ffmpeg'
-        });
-        appState.ffprobeVersion = await invoke<string>(CMD_GET_SIDECAR_VERSION, {
-          binaryName: 'ffprobe'
-        });
-      } catch {
-        /* sidecars may not be available in dev mode */
       }
 
       // The history database may have been reset or be unavailable. The backend noted it at

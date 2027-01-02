@@ -6,6 +6,7 @@
   import ScanSearch from '@lucide/svelte/icons/scan-search';
   import X from '@lucide/svelte/icons/x';
   import { appState } from '#lib/stores/config.svelte.ts';
+  import { shortToolVersion } from '#lib/utils/version.ts';
   import { openUrl } from '@tauri-apps/plugin-opener';
 
   async function openExternal(url: string) {
@@ -128,13 +129,13 @@
               <span class="tech-icon"><Hexagon size={16} /></span> <strong>Node.js:</strong>
               {__NODE_VERSION__}
             </li>
-            <li>
+            <li title={appState.ffmpegVersion || undefined}>
               <span class="tech-icon"><Clapperboard size={16} /></span> <strong>FFmpeg:</strong>
-              {appState.ffmpegVersion || 'Loading...'}
+              {shortToolVersion(appState.ffmpegVersion) || appState.ffmpegVersion || 'Loading...'}
             </li>
-            <li>
+            <li title={appState.ffprobeVersion || undefined}>
               <span class="tech-icon"><ScanSearch size={16} /></span> <strong>FFprobe:</strong>
-              {appState.ffprobeVersion || 'Loading...'}
+              {shortToolVersion(appState.ffprobeVersion) || appState.ffprobeVersion || 'Loading...'}
             </li>
           </ul>
         </div>
