@@ -52,6 +52,17 @@ describe('AboutModal.svelte', () => {
     expect(screen.getByText('v86.0', { exact: false })).toBeInTheDocument();
   });
 
+  it('shows the short version with the full banner as tooltip', () => {
+    appState.ffmpegVersion = 'ffmpeg version 9.1-essentials_build-www.gyan.dev Copyright (c) 2000';
+    appState.ffprobeVersion = 'ffprobe version 9.1-essentials_build-www.gyan.dev';
+    appState.mkvmergeVersion = "mkvmerge v104.0 ('Chimera') 64-bit";
+
+    render(AboutModal, { props: { show: true, onClose: vi.fn() } });
+    expect(screen.getAllByText('9.1').length).toBe(2);
+    const mkv = screen.getByText('v104.0');
+    expect(mkv).toHaveAttribute('title', "mkvmerge v104.0 ('Chimera') 64-bit");
+  });
+
   it('calls onClose when backdrop or close button is clicked', async () => {
     const onClose = vi.fn();
     const { container } = render(AboutModal, { props: { show: true, onClose } });

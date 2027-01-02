@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { formatBytes, formatDuration, buildTooltip, pillFilesSuffix } from './formatters';
+import {
+  formatBytes,
+  formatDuration,
+  buildTooltip,
+  pillFilesSuffix,
+  shortSidecarVersion
+} from './formatters';
 
 describe('formatters', () => {
   describe('formatBytes', () => {
@@ -84,5 +90,20 @@ describe('pillFilesSuffix', () => {
     expect(pillFilesSuffix(1)).toBe(' file');
     expect(pillFilesSuffix(0)).toBe(' files');
     expect(pillFilesSuffix(2)).toBe(' files');
+  });
+});
+
+describe('shortSidecarVersion', () => {
+  it('keeps only the version number of each banner', () => {
+    expect(
+      shortSidecarVersion(
+        'ffmpeg version 9.1-essentials_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers'
+      )
+    ).toBe('9.1');
+    expect(shortSidecarVersion("mkvmerge v104.0 ('Chimera') 64-bit")).toBe('v104.0');
+  });
+
+  it('returns the text unchanged when it has no version number', () => {
+    expect(shortSidecarVersion('Error or Embedded')).toBe('Error or Embedded');
   });
 });

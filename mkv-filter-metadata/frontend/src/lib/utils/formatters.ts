@@ -39,3 +39,10 @@ export function fileNameOf(path: string): string {
   const parts = path.split(/[\\/]/);
   return parts[parts.length - 1] || path;
 }
+
+const VERSION_NUMBER_PATTERN = /v?\d+(?:\.\d+)+/;
+
+/** Short form of a sidecar's version banner ("9.1", "v104.0"); the banner itself when none is found. */
+export function shortSidecarVersion(banner: string): string {
+  return banner.match(VERSION_NUMBER_PATTERN)?.[0] ?? banner;
+}

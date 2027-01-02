@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { tick } from 'svelte';
 import { render, fireEvent, screen } from '@testing-library/svelte';
 import ConfigPanel from './ConfigPanel.svelte';
 import { config, appState } from '#lib/stores/config.svelte.ts';
@@ -114,5 +115,19 @@ describe('ConfigPanel.svelte', () => {
       target: { value: 'libx265' }
     });
     expect(config.reencode_concurrency).toBe(2);
+  });
+
+  it('keeps a saved GPU encoder while the encoder probe is still running', async () => {
+    appState.hardwareEncoders = { nvenc: false, amf: false, qsv: false, videotoolbox: false };
+    config.video_codec = 'h264_nvenc';
+    render(ConfigPanel, { props: { onclearhistory: vi.fn() } });
+    expect(config.video_codec).toBe('h264_nvenc');
+
+    appState.hardwareEncoders = { nvenc: true, amf: false, qsv: false, videotoolbox: false };
+    await tick();
+    await new Promise((r) => setTimeout(r, 0));
+
+    expect(config.video_codec).toBe('h264_nvenc');
+    expect((screen.getByLabelText('Video Encoder') as HTMLSelectElement).value).toBe('h264_nvenc');
   });
 });
