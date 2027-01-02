@@ -8,6 +8,7 @@
   import { fade, scale } from 'svelte/transition';
   import { openUrl } from '@tauri-apps/plugin-opener';
   import { appState } from '#lib/stores/config.svelte.ts';
+  import { shortSidecarVersion } from '#lib/utils/formatters.ts';
 
   async function openExternal(url: string) {
     try {
@@ -143,15 +144,27 @@
               </li>
               <li>
                 <span class="tech-icon"><Clapperboard size={16} /></span> <strong>FFmpeg:</strong>
-                {appState.ffmpegVersion || 'Loading...'}
+                <span title={appState.ffmpegVersion}>
+                  {appState.ffmpegVersion
+                    ? shortSidecarVersion(appState.ffmpegVersion)
+                    : 'Loading...'}
+                </span>
               </li>
               <li>
                 <span class="tech-icon"><ScanSearch size={16} /></span> <strong>FFprobe:</strong>
-                {appState.ffprobeVersion || 'Loading...'}
+                <span title={appState.ffprobeVersion}>
+                  {appState.ffprobeVersion
+                    ? shortSidecarVersion(appState.ffprobeVersion)
+                    : 'Loading...'}
+                </span>
               </li>
               <li>
                 <span class="tech-icon"><Boxes size={16} /></span> <strong>MKVMerge:</strong>
-                {appState.mkvmergeVersion || 'Loading...'}
+                <span title={appState.mkvmergeVersion}>
+                  {appState.mkvmergeVersion
+                    ? shortSidecarVersion(appState.mkvmergeVersion)
+                    : 'Loading...'}
+                </span>
               </li>
             </ul>
           </div>

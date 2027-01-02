@@ -187,7 +187,24 @@
       track(await listen(event, handler, options));
     let scrollTimeout: ReturnType<typeof setTimeout> | null = null;
 
-    const init = async () => {
+    const loadSidecarVersion = async (tool: SidecarTool) => {
+      let version: string;
+      try {
+        const rawVer = await invoke<string>(TAURI_COMMANDS.GET_SIDECAR_VERSION, {
+          binaryName: tool
+        });
+        version = z.string().parse(rawVer).trim();
+      } catch {
+        version = 'Error or Embedded';
+      }
+      if (tool === 'ffmpeg') appState.ffmpegVersion = version;
+      if (tool === 'ffprobe') appState.ffprobeVersion = version;
+      if (tool === 'mkvmerge') appState.mkvmergeVersion = version;
+    };
+
+    // Probing GPU encoders starts real encode sessions and can take seconds, so it runs
+    // in the background; the encoder list simply fills in once it finishes.
+    const loadEncoderCapabilities = async () => {
       try {
         const rawEncoders = await invoke<EncoderCapabilities>(
           TAURI_COMMANDS.GET_ENCODER_CAPABILITIES
@@ -196,24 +213,11 @@
       } catch (e) {
         emitLog(`[ERROR] Failed querying hardware encoder API integrations: ${e}`);
       }
+    };
 
-      const tools = ['ffmpeg', 'ffprobe', 'mkvmerge'];
-      for (const tool of tools) {
-        try {
-          const rawVer = await invoke<string>(TAURI_COMMANDS.GET_SIDECAR_VERSION, {
-            binaryName: tool
-          });
-          const ver = z.string().parse(rawVer).trim();
-          if (tool === 'ffmpeg') appState.ffmpegVersion = ver;
-          if (tool === 'ffprobe') appState.ffprobeVersion = ver;
-          if (tool === 'mkvmerge') appState.mkvmergeVersion = ver;
-        } catch {
-          const errStr = 'Error or Embedded';
-          if (tool === 'ffmpeg') appState.ffmpegVersion = errStr;
-          if (tool === 'ffprobe') appState.ffprobeVersion = errStr;
-          if (tool === 'mkvmerge') appState.mkvmergeVersion = errStr;
-        }
-      }
+    const init = async () => {
+      void loadEncoderCapabilities();
+      await Promise.all(SIDECAR_TOOLS.map(loadSidecarVersion));
 
       await listenTracked(TAURI_EVENTS.DRAG_ENTER, () => {
         if (!pipeline.processingActive) isDraggingOS = true;
@@ -383,9 +387,12 @@
     };
   });
 
+  const SIDECAR_TOOLS = ['ffmpeg', 'ffprobe', 'mkvmerge'] as const;
+  type SidecarTool = (typeof SIDECAR_TOOLS)[number];
+
   async function displaySidecarVersions() {
     emitLog(LOG_MESSAGES.QUERYING_SIDECAR);
-    const tools = ['ffmpeg', 'ffprobe', 'mkvmerge'];
+    const tools = SIDECAR_TOOLS;
     for (const tool of tools) {
       try {
         const rawVer = await invoke<string>(TAURI_COMMANDS.GET_SIDECAR_VERSION, {
