@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.6.3] - 2027-01-02
+
 ### Fixed
 
 - The FFmpeg, FFprobe and MKVMerge versions in the About window now appear right away. Before, they waited for the GPU encoder check at startup, which can take seconds. The encoder check now runs in the background, so GPU encoders show up in the Video Encoder list once it finishes; a saved GPU encoder choice is kept meanwhile.
