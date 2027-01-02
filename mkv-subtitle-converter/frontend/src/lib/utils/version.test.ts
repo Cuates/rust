@@ -14,3 +14,15 @@ describe('shortToolVersion', () => {
     expect(shortToolVersion('Unknown')).toBe('');
   });
 });
+
+describe('tool version cache', () => {
+  it('round-trips and tolerates damage', async () => {
+    const { cacheToolVersions, readCachedToolVersions } = await import('./version.ts');
+    localStorage.clear();
+    expect(readCachedToolVersions()).toEqual({ ffmpeg: '', ffprobe: '' });
+    cacheToolVersions({ ffmpeg: 'ffmpeg version 9.1', ffprobe: 'ffprobe version 9.1' });
+    expect(readCachedToolVersions().ffmpeg).toBe('ffmpeg version 9.1');
+    localStorage.setItem('mkv-subtitle-converter-tool-versions', '{bad');
+    expect(readCachedToolVersions()).toEqual({ ffmpeg: '', ffprobe: '' });
+  });
+});

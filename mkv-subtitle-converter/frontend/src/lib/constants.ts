@@ -82,3 +82,5 @@ export const THEME_SWITCHING_CLASS = 'theme-switching';
 
 /** localStorage key holding the chosen theme so app.html can apply it before the first paint. */
 export const THEME_STORAGE_KEY = 'mkv-subtitle-converter-theme';
+/** Last FFmpeg/FFprobe version lines, so About shows them at once on the next launch. */
+export const TOOL_VERSIONS_STORAGE_KEY = 'mkv-subtitle-converter-tool-versions';
